@@ -27,8 +27,14 @@
   --color-sun: #d98f0e;
   --color-espresso: #2e1a16;
 
-  --font-serif: 'Bodoni Moda', Georgia, serif;
-  --font-sans: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+  /*
+   * ONE typeface across the whole app. Neue Montreal is a paid font, so 'Instrument Sans' (free, Google Fonts)
+   * is the stand-in. Neue Montreal is listed first: once you self-host it (see "Self-hosting Neue Montreal"
+   * at the bottom of this file) it takes over everywhere with no other change.
+   * `font-serif` is kept as an alias so existing classes keep working.
+   */
+  --font-sans: 'Neue Montreal', 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif: 'Neue Montreal', 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   --breakpoint-xs: 26rem;
 }
@@ -46,8 +52,9 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   h1, h2, h3, h4 {
-    font-family: var(--font-serif);
-    font-weight: 400;
+    font-family: var(--font-sans);
+    font-weight: 500;
+    letter-spacing: -0.02em;
   }
   ::selection {
     background: var(--color-gold-light);
@@ -204,7 +211,7 @@
     text-transform: uppercase;
     color: var(--color-gold);
   }
-  .price { font-family: var(--font-serif); }
+  .price { font-family: var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
   .divider { height: 1px; background: var(--color-line); margin: 18px 0; }
   .card {
     border: 1px solid var(--color-line);
@@ -235,3 +242,19 @@
   .sw-vase { background: radial-gradient(circle at 50% 30%, #f4ecd8, #cbbf9e 60%, #a89a76 100%); }
   .sw-map { background: linear-gradient(160deg, #2e5f4f, #173226); }
 }
+
+/* ─────────────────── Landing intro ───────────────────
+ * While the landing page shows its full-screen circular menu (see pages/LandingPage.tsx) the topbar is hidden;
+ * it fades back in as the video shrinks into place. */
+[data-anim='topbar'] { transition: opacity 600ms ease; }
+html[data-intro] [data-anim='topbar'] { opacity: 0; pointer-events: none; }
+
+/* ───────────── Self-hosting Neue Montreal ─────────────
+ * 1. Buy/download the web fonts and put the .woff2 files in /public/fonts.
+ * 2. Uncomment and adjust:
+ *
+ * @font-face { font-family: 'Neue Montreal'; src: url('/fonts/NeueMontreal-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+ * @font-face { font-family: 'Neue Montreal'; src: url('/fonts/NeueMontreal-Italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+ * @font-face { font-family: 'Neue Montreal'; src: url('/fonts/NeueMontreal-Medium.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+ * @font-face { font-family: 'Neue Montreal'; src: url('/fonts/NeueMontreal-Bold.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
+ */

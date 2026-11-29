@@ -47,7 +47,7 @@ export default function ProductPage() {
   return (
     <article className="pt-1 lg:grid lg:grid-cols-2 lg:gap-14 lg:pt-6">
       <div>
-        <Media src={product.imageUrls[imageIndex] ?? product.imageUrls[0]} seed={product.slug} alt={product.title} className="aspect-[4/5] w-full max-h-[78dvh]" />
+        <Media src={product.imageUrls[imageIndex] ?? product.imageUrls[0]} seed={product.slug} alt={product.title} locked={product.status === 'archived'} className="aspect-[4/5] w-full max-h-[78dvh]" />
         {product.imageUrls.length > 1 ? (
           <ul aria-label="Photos" className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">
             {product.imageUrls.map((url, i) => (

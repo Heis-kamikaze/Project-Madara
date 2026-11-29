@@ -10,14 +10,15 @@ interface Props {
   status: string
 }
 
-/** "Just the piece, with the price": photo and price only. */
+/** "Just the piece, with the price": photo and price only. Archived pieces are greyed out with a lock. */
 export default function ProductCard({ slug, title, priceNgn, imageUrl, status }: Props) {
+  const archived = status === 'archived'
   return (
     <article data-status={status}>
-      <Link to={`/pieces/${slug}`} className="block" aria-label={title}>
-        <Media src={imageUrl} seed={slug} alt={title} className="aspect-[4/5] w-full" />
-        <p className="price mt-2 text-[13px] lg:text-[15px]">
-          {status === 'sold_out' ? 'Sold out' : status === 'archived' ? 'Archived' : formatNaira(priceNgn)}
+      <Link to={`/pieces/${slug}`} className="block" aria-label={archived ? `${title} (archived)` : title}>
+        <Media src={imageUrl} seed={slug} alt={title} locked={archived} className="aspect-[4/5] w-full" />
+        <p className={`price mt-2 text-[13px] lg:text-[15px] ${archived || status === 'sold_out' ? 'text-ink-faint' : ''}`}>
+          {status === 'sold_out' ? 'Sold out' : archived ? 'Archived' : formatNaira(priceNgn)}
         </p>
       </Link>
     </article>
