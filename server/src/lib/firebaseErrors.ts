@@ -28,6 +28,7 @@ function normalizeCode(code: unknown): number | null {
   if (typeof code === 'number') return code;
 
   if (typeof code === 'string') {
+    if (/^\d+$/.test(code)) return Number(code);
     const normalized = code
       .toLowerCase()
       .replace(/^firestore\//, '')
@@ -136,7 +137,7 @@ function classifyFirebaseError(
     case 9: {
       // FAILED_PRECONDITION does not always indicate an index.
       const isIndexError =
-        /requires? an index|index is missing|missing.*index|index.*building|index.*not.*ready|create_composite=|create_field=/i
+        /requires? an index|index is missing|missing.*index|index.*building|index.*not.*ready|index.*cannot be used|create_composite=|create_field=/i
           .test(message);
 
       if (!isIndexError) return null;

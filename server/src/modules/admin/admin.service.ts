@@ -2,39 +2,44 @@ import { AggregateField, db } from '../../config/firebase';
 import { ROLE_PERMISSIONS, ROLES } from '../../config/permissions';
 import { paginate } from '../../lib/firestore';
 
+import { collectMetrics } from './stats-metrics';
+import { describeFirebaseError } from '../../lib/firebaseErrors';
+import { logger } from '../../lib/logger';
+
 const count = async (col: string, field?: string, value?: string) => {
   const base = db.collection(col);
-  const q = field ? base.where(field, '==', value as string) : base;
+  const q = field !== undefined && value !== undefined ? base.where(field, '==', value) : base;
   return (await q.count().get()).data().count;
 };
 
-/** Numbers for the admin dashboard home. Every figure is a Firestore aggregation (no documents are downloaded). */
+/** Keep paid count independent of the totalNgn field and revenue index. */
 export async function stats() {
   const paid = db.collection('orders').where('paymentStatus', '==', 'paid');
-  const [paidAgg, totalOrders, pending, attention, activePieces, soldOutPieces, activeCollections, archivedCollections, requested, confirmed, openChats, customers] =
-    await Promise.all([
-      paid.aggregate({ orders: AggregateField.count(), revenueNgn: AggregateField.sum('totalNgn') }).get(),
-      count('orders'),
-      count('orders', 'status', 'pending_payment'),
-      count('orders', 'status', 'needs_attention'),
-      count('products', 'status', 'active'),
-      count('products', 'status', 'sold_out'),
-      count('collections', 'status', 'active'),
-      count('collections', 'status', 'archived'),
-      count('consultations', 'status', 'requested'),
-      count('consultations', 'status', 'confirmed'),
-      count('supportConversations', 'status', 'open'),
-      count('users', 'role', 'customer'),
-    ]);
-
-  const p = paidAgg.data();
+  const m = await collectMetrics({
+    revenueNgn: async () => (await paid.aggregate({ revenueNgn: AggregateField.sum('totalNgn') }).get()).data().revenueNgn,
+    paid: () => count('orders', 'paymentStatus', 'paid'),
+    totalOrders: () => count('orders'),
+    pending: () => count('orders', 'status', 'pending_payment'),
+    attention: () => count('orders', 'status', 'needs_attention'),
+    activePieces: () => count('products', 'status', 'active'),
+    soldOutPieces: () => count('products', 'status', 'sold_out'),
+    activeCollections: () => count('collections', 'status', 'active'),
+    archivedCollections: () => count('collections', 'status', 'archived'),
+    requested: () => count('consultations', 'status', 'requested'),
+    confirmed: () => count('consultations', 'status', 'confirmed'),
+    openChats: () => count('supportConversations', 'status', 'open'),
+    customers: () => count('users', 'role', 'customer'),
+  }, (metric, error) => {
+    const failure = describeFirebaseError(error);
+    logger.error(`[admin.stats] ${metric}: ${failure?.code ?? 'METRIC_FAILED'}`, failure?.hint ?? error);
+  });
   return {
-    orders: { total: totalOrders, paid: p.orders, pendingPayment: pending, needsAttention: attention, revenueNgn: p.revenueNgn ?? 0 },
-    pieces: { active: activePieces, soldOut: soldOutPieces },
-    collections: { active: activeCollections, archived: archivedCollections },
-    consultations: { requested, confirmed },
-    support: { openConversations: openChats },
-    customers,
+    orders: { total: m.totalOrders, paid: m.paid, pendingPayment: m.pending, needsAttention: m.attention, revenueNgn: m.revenueNgn },
+    pieces: { active: m.activePieces, soldOut: m.soldOutPieces },
+    collections: { active: m.activeCollections, archived: m.archivedCollections },
+    consultations: { requested: m.requested, confirmed: m.confirmed },
+    support: { openConversations: m.openChats },
+    customers: m.customers,
   };
 }
 

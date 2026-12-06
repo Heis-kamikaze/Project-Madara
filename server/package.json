@@ -14,7 +14,9 @@
     "indexes:deploy": "npx --yes firebase-tools@latest deploy --only firestore:indexes",
     "indexes:list": "npx --yes firebase-tools@latest firestore:indexes",
     "test:indexes": "node tests/firestore-indexes.test.cjs",
-    "test:piece-map": "node tests/piece-map.test.cjs"
+    "test:piece-map": "node tests/piece-map.test.cjs",
+    "test:admin-stats": "node tests/admin-stats.test.cjs",
+    "indexes:check": "tsx src/scripts/check-indexes.ts"
   },
   "dependencies": {
     "cloudinary": "^2.11.0",

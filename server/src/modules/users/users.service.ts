@@ -1,7 +1,7 @@
 import { FieldValue, adminAuth, db } from '../../config/firebase';
 import { type Role, isRole } from '../../config/permissions';
 import { conflict, forbidden, notFound } from '../../lib/errors';
-import { snapToObject } from '../../lib/firestore';
+import { paginate, snapToObject } from '../../lib/firestore';
 import type { Address, UserProfile } from '../../types/models';
 import type { AuthUser } from '../../types/express';
 
@@ -46,25 +46,8 @@ export async function updateProfile(
 }
 
 export async function listUsers(opts: { role?: Role; limit: number; cursor?: string }) {
-  if (opts.role) {
-    // Equality-only query: no composite index needed; sorted in memory.
-    const snaps = await users.where('role', '==', opts.role).limit(opts.limit).get();
-    const items = snaps.docs
-      .map((d) => snapToObject<UserProfile>(d))
-      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-    return { items, nextCursor: null as string | null };
-  }
-  let q = users.orderBy('createdAt', 'desc');
-  if (opts.cursor) {
-    const c = await users.doc(opts.cursor).get();
-    if (c.exists) q = q.startAfter(c);
-  }
-  const snaps = await q.limit(opts.limit + 1).get();
-  const docs = snaps.docs.slice(0, opts.limit);
-  return {
-    items: docs.map((d) => snapToObject<UserProfile>(d)),
-    nextCursor: snaps.docs.length > opts.limit ? docs[docs.length - 1].id : null,
-  };
+  const base = opts.role ? users.where('role', '==', opts.role) : users;
+  return paginate<UserProfile>(base.orderBy('createdAt', 'desc'), users, opts.limit, opts.cursor);
 }
 
 export async function getUser(uid: string): Promise<UserProfile> {
@@ -97,9 +80,15 @@ export async function setRole(actor: AuthUser, targetUid: string, role: Role): P
   if (currentRole === role) throw conflict(`User already has the ${role} role`, 'ROLE_UNCHANGED');
 
   await adminAuth.setCustomUserClaims(targetUid, { ...(target.customClaims ?? {}), role });
-  await users.doc(targetUid).set(
-    { email: target.email ?? null, displayName: target.displayName ?? null, role, updatedAt: FieldValue.serverTimestamp() },
-    { merge: true },
-  );
+  const ref = users.doc(targetUid);
+  await db.runTransaction(async (tx) => {
+    const profile = await tx.get(ref);
+    tx.set(ref, {
+      email: target.email ?? null, displayName: target.displayName ?? null, role,
+      ...(!profile.exists ? { phone: null, marketingOptIn: false, address: null } : {}),
+      ...(!profile.data()?.createdAt ? { createdAt: FieldValue.serverTimestamp() } : {}),
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+  });
   return snapToObject<UserProfile>(await users.doc(targetUid).get());
 }

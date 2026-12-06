@@ -364,12 +364,12 @@ export interface SupportMessage {
 
 // ── Admin ────────────────────────────────────────────────────────────
 export interface AdminStats {
-  orders: { total: number; paid: number; pendingPayment: number; needsAttention: number; revenueNgn: number }
-  pieces: { active: number; soldOut: number }
-  collections: { active: number; archived: number }
-  consultations: { requested: number; confirmed: number }
-  support: { openConversations: number }
-  customers: number
+  orders: { total: number | null; paid: number | null; pendingPayment: number | null; needsAttention: number | null; revenueNgn: number | null }
+  pieces: { active: number | null; soldOut: number | null }
+  collections: { active: number | null; archived: number | null }
+  consultations: { requested: number | null; confirmed: number | null }
+  support: { openConversations: number | null }
+  customers: number | null
 }
 
 export interface AuditLog {

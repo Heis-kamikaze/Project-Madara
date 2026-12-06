@@ -73,6 +73,9 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     const err = json && 'error' in json ? json.error : undefined
     throw new ApiError(res.status, err?.code ?? 'HTTP_ERROR', err?.message ?? res.statusText, err?.details)
   }
+  if (!json || typeof json !== 'object' || !Object.prototype.hasOwnProperty.call(json, 'data') || !('data' in json) || json.data === undefined) {
+    throw new ApiError(res.status, 'INVALID_RESPONSE', 'The server returned an unexpected response. Please try again.')
+  }
   return json as ApiEnvelope<T>
 }
 

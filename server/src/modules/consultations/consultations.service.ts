@@ -18,8 +18,7 @@ export interface CreateConsultationInput {
 }
 
 export async function create(user: AuthUser, input: CreateConsultationInput): Promise<Consultation> {
-  const mine = await consultations.where('userId', '==', user.uid).limit(50).get();
-  const open = mine.docs.filter((d) => ['requested', 'confirmed'].includes(d.data().status as string)).length;
+  const open = (await consultations.where('userId', '==', user.uid).where('status', 'in', ['requested', 'confirmed']).count().get()).data().count;
   if (open >= MAX_OPEN_PER_USER) {
     throw conflict(`You already have ${MAX_OPEN_PER_USER} open consultations. Please wait for them to be completed or cancel one.`, 'TOO_MANY_OPEN');
   }

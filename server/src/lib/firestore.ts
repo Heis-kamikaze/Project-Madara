@@ -5,6 +5,7 @@ import {
   type Query,
   Timestamp,
 } from 'firebase-admin/firestore';
+import { badRequest } from './errors';
 
 /** Recursively converts Firestore Timestamps to ISO-8601 strings. */
 export function serialize<T>(value: T): T {
@@ -20,7 +21,7 @@ export function serialize<T>(value: T): T {
 
 /** Existing snapshot → `{ id, ...fields }` with ISO date strings. */
 export function snapToObject<T = Record<string, unknown>>(snap: DocumentSnapshot): T & { id: string } {
-  return { id: snap.id, ...serialize((snap.data() ?? {}) as DocumentData) } as T & { id: string };
+  return { ...serialize((snap.data() ?? {}) as DocumentData), id: snap.id } as T & { id: string };
 }
 
 export function toTimestamp(iso: string | null | undefined): Timestamp | null {
@@ -45,7 +46,8 @@ export async function paginate<T>(
   let q = query;
   if (cursor) {
     const cursorSnap = await collection.doc(cursor).get();
-    if (cursorSnap.exists) q = q.startAfter(cursorSnap);
+    if (!cursorSnap.exists) throw badRequest('Pagination cursor no longer exists. Refresh the list.', undefined, 'INVALID_CURSOR');
+    q = q.startAfter(cursorSnap);
   }
   const snaps = await q.limit(limit + 1).get();
   const docs = snaps.docs.slice(0, limit);

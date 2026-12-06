@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
-import { api, type Query } from '../lib/api'
+import { api, ApiError, type Query } from '../lib/api'
 import type { ApiEnvelope } from '../types/api'
 
 interface GetOptions {
@@ -34,8 +34,12 @@ export function usePaged<T>(key: QueryKey, path: string, query: Query = {}, enab
     queryKey: [...key, query],
     enabled,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam, signal }) => api.get<T[]>(path, { ...query, cursor: pageParam }, signal),
-    getNextPageParam: (last) => (typeof last.meta?.nextCursor === 'string' ? last.meta.nextCursor : undefined),
+    queryFn: async ({ pageParam, signal }) => {
+      const page = await api.get<T[]>(path, { ...query, cursor: pageParam }, signal)
+      if (!Array.isArray(page.data)) throw new ApiError(200, 'INVALID_RESPONSE', 'The server returned an invalid list. Please try again.')
+      return page
+    },
+    getNextPageParam: (last) => (typeof last.meta?.nextCursor === 'string' && last.meta.nextCursor ? last.meta.nextCursor : undefined),
   })
   return { ...q, items: q.data?.pages.flatMap((page) => page.data) ?? [] }
 }
@@ -51,7 +55,9 @@ export function useApiMutation<TInput, TOutput>(
     mutationFn: fn,
     meta: { toast },
     onSuccess: async () => {
-      await Promise.all(invalidate.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+      const affectsStats = invalidate.some((key) => ['orders', 'products', 'collections', 'consultations', 'support', 'users'].includes(String(key[0])))
+      const keys = affectsStats ? [...invalidate, ['admin', 'stats']] : invalidate
+      await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
     },
   })
 }

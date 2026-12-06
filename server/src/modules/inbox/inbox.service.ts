@@ -60,14 +60,8 @@ export async function sendMessage(uid: string, message: NewMessage, opts: { mirr
 }
 
 export async function list(uid: string, opts: { unreadOnly: boolean; limit: number }): Promise<InboxMessage[]> {
-  if (opts.unreadOnly) {
-    const snaps = await inboxOf(uid).where('read', '==', false).limit(100).get();
-    return snaps.docs
-      .map((d) => snapToObject<InboxMessage>(d))
-      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
-      .slice(0, opts.limit);
-  }
-  const snaps = await inboxOf(uid).orderBy('createdAt', 'desc').limit(opts.limit).get();
+  const base = opts.unreadOnly ? inboxOf(uid).where('read', '==', false) : inboxOf(uid);
+  const snaps = await base.orderBy('createdAt', 'desc').limit(opts.limit).get();
   return snaps.docs.map((d) => snapToObject<InboxMessage>(d));
 }
 
