@@ -1,3 +1,5 @@
+import SkeletonVideo from '../../components/ui/SkeletonVideo'
+import SkeletonImage from '../../components/ui/SkeletonImage'
 import { useState, type FormEvent } from 'react'
 import { useCollections } from '../../api/collections'
 import { uploadMedia } from '../../api/media'
@@ -5,7 +7,7 @@ import { useLanding, useUpdateLanding } from '../../api/site'
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import Field from '../../components/ui/Field'
 import FileUpload from '../../components/ui/FileUpload'
-import Loading from '../../components/ui/Loading'
+import Loading, { PendingLabel } from '../../components/ui/Loading'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import type { LandingConfig } from '../../types/api'
 
@@ -46,7 +48,7 @@ function LandingForm({ initial }: { initial: LandingConfig }) {
         <input value={subheadline} onChange={(e) => setSubheadline(e.target.value)} maxLength={240} />
       </Field>
       <Field label="Featured collection">
-        <select value={featured} onChange={(e) => setFeatured(e.target.value)}>
+        <select disabled={collections.isLoading} value={featured} onChange={(e) => setFeatured(e.target.value)}>
           <option value="">None</option>
           {collections.data?.map((c) => (
             <option key={c.id} value={c.id}>
@@ -56,8 +58,10 @@ function LandingForm({ initial }: { initial: LandingConfig }) {
         </select>
       </Field>
 
-      <h2>Background video</h2>
-      {video ? <video src={video} poster={poster ?? undefined} muted controls width={320} /> : <p>No video set.</p>}
+      {collections.isLoading ? <Loading variant="inline" label="Loading collections" /> : null}
+      <ErrorMessage error={collections.error} />
+      <h2 data-anim="content">Background video</h2>
+      {video ? <SkeletonVideo src={video} poster={poster ?? undefined} muted controls width={320} /> : <p>No video set.</p>}
       <FileUpload label="Upload a video (mp4 or webm)" accept="video/mp4,video/webm" upload={(f) => uploadMedia('landing', f)} onUploaded={setVideo} />
       {video ? (
         <button type="button" onClick={() => setVideo(null)}>
@@ -65,10 +69,10 @@ function LandingForm({ initial }: { initial: LandingConfig }) {
         </button>
       ) : null}
       <FileUpload label="Poster image (shown while the video loads)" accept="image/jpeg,image/png,image/webp,image/avif" upload={(f) => uploadMedia('landing', f)} onUploaded={setPoster} />
-      {poster ? <img src={poster} alt="" width={160} /> : null}
+      {poster ? <SkeletonImage src={poster} alt="" width={160} /> : null}
 
       <button type="submit" disabled={update.isPending}>
-        {update.isPending ? 'Saving…' : 'Save landing page'}
+        {update.isPending ? <PendingLabel label="Saving…">Save landing page</PendingLabel> : 'Save landing page'}
       </button>
       {saved ? <p role="status">Saved.</p> : null}
       <ErrorMessage error={update.error} />
@@ -81,8 +85,8 @@ export default function AdminSitePage() {
   const { data, isLoading, error } = useLanding()
   return (
     <div>
-      <h1>Landing page</h1>
-      {isLoading ? <Loading /> : null}
+      <h1 data-anim="content">Landing page</h1>
+      {isLoading ? <Loading variant="form" /> : null}
       <ErrorMessage error={error} />
       {data ? <LandingForm initial={data} /> : null}
     </div>

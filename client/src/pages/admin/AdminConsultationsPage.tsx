@@ -1,3 +1,4 @@
+import SkeletonImage from '../../components/ui/SkeletonImage'
 import { IconArrow } from '../../components/icons'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -5,7 +6,7 @@ import { useAllConsultations, useUpdateConsultation } from '../../api/consultati
 import { useAuth } from '../../auth/useAuth'
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import LoadMore from '../../components/ui/LoadMore'
-import Loading from '../../components/ui/Loading'
+import Loading, { PendingLabel } from '../../components/ui/Loading'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { formatDate, fromLocalInput, humanize, toLocalInput } from '../../lib/format'
@@ -29,7 +30,7 @@ function ConsultationRow({ c }: { c: Consultation }) {
         </p>
         {c.notes ? <p style={{ whiteSpace: 'pre-wrap' }}>{c.notes}</p> : null}
         {c.measurements ? (
-          <ul>
+          <ul data-anim="content-list">
             {Object.entries(c.measurements).map(([k, v]) => (
               <li key={k}>
                 {k}: {v} cm
@@ -38,7 +39,7 @@ function ConsultationRow({ c }: { c: Consultation }) {
           </ul>
         ) : null}
         {c.referenceImageUrls.map((url) => (
-          <img key={url} src={url} alt="Reference" width={120} />
+          <SkeletonImage key={url} src={url} alt="Reference" width={120} />
         ))}
 
         {can('consultations:write') && open ? (
@@ -57,11 +58,11 @@ function ConsultationRow({ c }: { c: Consultation }) {
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} rows={2} />
             </label>
             <button type="submit" disabled={update.isPending}>
-              {c.status === 'requested' ? 'Confirm time' : 'Reschedule'}
+              {update.isPending ? <PendingLabel label="Updating consultation">{c.status === 'requested' ? 'Confirm time' : 'Reschedule'}</PendingLabel> : <>{c.status === 'requested' ? 'Confirm time' : 'Reschedule'}</>}
             </button>
             {c.status === 'confirmed' ? (
               <button type="button" disabled={update.isPending} onClick={() => update.mutate({ id: c.id, patch: { status: 'completed' } })}>
-                Mark completed
+                {update.isPending ? <PendingLabel label="Updating consultation">Mark completed</PendingLabel> : <>Mark completed</>}
               </button>
             ) : null}
             <button
@@ -69,7 +70,7 @@ function ConsultationRow({ c }: { c: Consultation }) {
               disabled={update.isPending}
               onClick={() => window.confirm('Cancel this consultation?') && update.mutate({ id: c.id, patch: { status: 'cancelled' } })}
             >
-              Cancel
+              {update.isPending ? <PendingLabel label="Cancelling consultation">Cancel</PendingLabel> : <>Cancel</>}
             </button>
           </form>
         ) : null}
@@ -91,7 +92,7 @@ export default function AdminConsultationsPage() {
 
   return (
     <div>
-      <h1>Consultations</h1>
+      <h1 data-anim="content">Consultations</h1>
       <label>
         <span>Status</span>
         <select value={status} onChange={(e) => setStatus(e.target.value as ConsultationStatus | '')}>
@@ -102,9 +103,9 @@ export default function AdminConsultationsPage() {
           <option value="cancelled">Cancelled</option>
         </select>
       </label>
-      {list.isLoading ? <Loading /> : null}
+      {list.isLoading ? <Loading variant="rows" /> : null}
       <ErrorMessage error={list.error} />
-      <ul>
+      <ul data-anim="content-list">
         {list.items.map((c) => (
           <ConsultationRow key={`${c.id}:${c.updatedAt}`} c={c} />
         ))}

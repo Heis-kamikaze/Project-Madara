@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useClosetItem, useUpdateClosetItem } from '../api/closet'
 import ErrorMessage from '../components/ui/ErrorMessage'
-import Loading from '../components/ui/Loading'
+import Loading, { PendingLabel } from '../components/ui/Loading'
 import Media from '../components/ui/Media'
 import StatusBadge from '../components/ui/StatusBadge'
 import { usePageTitle } from '../hooks/usePageTitle'
@@ -25,7 +25,7 @@ function NotesForm({ item }: { item: ClosetItem }) {
         <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} rows={3} />
       </label>
       <button type="submit" disabled={update.isPending} className="btn btn-outline btn-sm self-start">
-        Save notes
+        {update.isPending ? <PendingLabel label="Saving notes">Save notes</PendingLabel> : <>Save notes</>}
       </button>
       <ErrorMessage error={update.error} />
     </form>
@@ -40,7 +40,7 @@ export default function ClosetItemPage() {
 
   const motionRoot = usePageMotion({ revealKey: !isLoading && !error && item ? item.id : false })
 
-  if (isLoading) return <Loading />
+  if (isLoading) return <Loading variant="detail" />
   if (error || !item) return <ErrorMessage error={error ?? new Error('Item not found')} />
 
   return (
@@ -73,7 +73,7 @@ export default function ClosetItemPage() {
         </p>
 
         <button type="button" disabled={update.isPending} onClick={() => update.mutate({ id: item.id, patch: { isFavorite: !item.isFavorite } })} className="btn btn-outline btn-sm mt-5">
-          {item.isFavorite ? 'Remove from favourites' : 'Add to favourites'}
+          {update.isPending ? <PendingLabel label="Updating favourites">{item.isFavorite ? 'Remove from favourites' : 'Add to favourites'}</PendingLabel> : <>{item.isFavorite ? 'Remove from favourites' : 'Add to favourites'}</>}
         </button>
         <ErrorMessage error={update.error} />
         <div className="mt-8">

@@ -29,7 +29,7 @@ export default function ClosetPage() {
   return (
     <section ref={motionRoot} className="pt-2 lg:mx-auto lg:max-w-3xl lg:pt-6">
       <h1 className="sr-only">Closet</h1>
-      {isLoading ? <Loading /> : null}
+      {isLoading ? <Loading variant="rail" /> : null}
       <ErrorMessage error={error} />
       {items ? (
         <p className="text-[11.5px] text-ink-faint">
@@ -63,7 +63,7 @@ export default function ClosetPage() {
           </div>
 
           {selected ? (
-            <div className="mt-5" data-favorite={selected.isFavorite}>
+            <div key={selected.id} data-anim="content" className="mt-5" data-favorite={selected.isFavorite}>
               <p className="tag">Selected piece</p>
               <div className="mt-1.5 flex items-center justify-between gap-3">
                 <h2 className="font-sans text-[14px] font-semibold">{selected.title}</h2>

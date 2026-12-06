@@ -1,3 +1,4 @@
+import SkeletonImage from './SkeletonImage'
 import { swatchFor } from '../../lib/swatch'
 import { IconLock } from '../icons'
 
@@ -18,7 +19,7 @@ export default function Media({ src, seed, alt = '', className = '', locked = fa
     <div className={`swatch ${src || locked ? 'bg-bg-alt' : gradient} ${className}`} data-locked={locked || undefined}>
       {/* The artwork sits on its own layer so greying it out never greys the lock icon. */}
       <div className={`absolute inset-0 ${!src && locked ? gradient : ''} ${locked ? 'opacity-60 grayscale' : ''}`}>
-        {src ? <img src={src} alt={alt} loading="lazy" className="absolute inset-0 size-full object-cover" /> : null}
+        {src ? <SkeletonImage src={src} alt={alt} loading="lazy" className="absolute inset-0 size-full object-cover" /> : null}
       </div>
       {locked ? (
         <span role="img" aria-label="Archived" className="absolute inset-0 flex items-center justify-center bg-scrim/30">

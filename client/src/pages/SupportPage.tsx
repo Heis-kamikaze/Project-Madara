@@ -13,7 +13,7 @@ export default function SupportPage() {
     <section className="mx-auto max-w-md pt-4 lg:pt-12">
       <h1 className="sr-only">Help</h1>
       <div className="rounded-[18px] on-dark bg-dark-surface p-4 text-on-dark shadow-[0_20px_40px_rgb(0_0_0/0.2)]">
-        <p className="font-serif text-[15px] italic">Need Help?</p>
+        <p data-anim="content" className="font-serif text-[15px] italic">Need Help?</p>
         <p className="mb-3 mt-1 text-[10px] leading-snug text-white/55">We reply within 12 hours — sooner if it's about an order.</p>
         <HelpPanel initialMessage={params.get('message') ?? ''} />
       </div>

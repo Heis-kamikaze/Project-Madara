@@ -6,7 +6,7 @@ import { useCart } from '../cart/useCart'
 import AddressForm from '../components/ui/AddressForm'
 import Field from '../components/ui/Field'
 import HelpLink from '../components/ui/HelpLink'
-import Loading from '../components/ui/Loading'
+import Loading, { PendingLabel } from '../components/ui/Loading'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { toAddress, toDraft, type AddressDraft } from '../lib/address'
 import { ApiError, errorMessage } from '../lib/api'
@@ -51,13 +51,13 @@ function CheckoutForm({ initialAddress }: { initialAddress: Address | null | und
     <section className="pt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-14 lg:pt-6">
       <h1 className="sr-only">Checkout</h1>
       <form onSubmit={onSubmit}>
-        <h2 className="font-serif text-[20px]">Delivery address</h2>
+        <h2 data-anim="content" className="font-serif text-[20px]">Delivery address</h2>
         <AddressForm value={address} onChange={setAddress} />
         <Field label="Notes for the team (optional)">
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} rows={3} />
         </Field>
         <button type="submit" disabled={busy} className="btn btn-block">
-          {busy ? 'Placing your order…' : 'Place order and pay'}
+          {busy ? <PendingLabel label="Placing your order…">Place order and pay</PendingLabel> : 'Place order and pay'}
         </button>
         {error ? <p role="alert">{errorMessage(error)}</p> : null}
         {showHelp ? <div><HelpLink /></div> : null}
@@ -70,7 +70,7 @@ function CheckoutForm({ initialAddress }: { initialAddress: Address | null | und
 
       <aside aria-label="Order summary" className="card mt-8 h-fit p-4 lg:mt-0">
         <p className="eyebrow mb-3">Your bag</p>
-        <ul className="divide-y divide-line">
+        <ul data-anim="content-list" className="divide-y divide-line">
           {items.map((i) => (
             <li key={`${i.productId}:${i.size ?? ''}`} className="flex justify-between gap-3 py-2 text-[12px]">
               <span>
@@ -100,13 +100,13 @@ export default function CheckoutPage() {
     return (
       <section className="pt-6 text-center">
         <h1 className="sr-only">Checkout</h1>
-        <p className="font-serif text-[17px] italic text-ink-soft">Your bag is empty.</p>
+        <p data-anim="content" className="font-serif text-[17px] italic text-ink-soft">Your bag is empty.</p>
         <Link to="/pieces" className="btn btn-outline btn-sm mt-5">
           Browse singles
         </Link>
       </section>
     )
   }
-  if (!me) return <Loading />
+  if (!me) return <Loading variant="form" />
   return <CheckoutForm initialAddress={me.profile?.address} />
 }

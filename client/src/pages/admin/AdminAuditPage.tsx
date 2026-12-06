@@ -1,7 +1,7 @@
 import { useAuditLogs } from '../../api/admin'
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import LoadMore from '../../components/ui/LoadMore'
-import Loading from '../../components/ui/Loading'
+import { TableSkeletonRows } from '../../components/ui/Loading'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { formatDate } from '../../lib/format'
 
@@ -10,8 +10,8 @@ export default function AdminAuditPage() {
   const logs = useAuditLogs()
   return (
     <div>
-      <h1>Audit log</h1>
-      {logs.isLoading ? <Loading /> : null}
+      <h1 data-anim="content">Audit log</h1>
+      {logs.isLoading ? <span role="status" className="sr-only">Loading records</span> : null}
       <ErrorMessage error={logs.error} />
       <table>
         <thead>
@@ -22,7 +22,8 @@ export default function AdminAuditPage() {
             <th>On</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody data-anim="content-list">
+          {logs.isLoading ? <TableSkeletonRows columns={4} /> : null}
           {logs.items.map((l) => (
             <tr key={l.id}>
               <td>{formatDate(l.createdAt, true)}</td>

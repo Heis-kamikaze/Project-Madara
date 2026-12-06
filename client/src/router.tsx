@@ -5,10 +5,14 @@ import AdminLayout from './components/layout/AdminLayout'
 import type { PageHandle } from './components/layout/pageMeta'
 import RootLayout from './components/layout/RootLayout'
 import RouteError from './components/layout/RouteError'
-import Loading from './components/ui/Loading'
+import RouteLoading from './components/layout/RouteLoading'
+import RouteMotion from './components/layout/RouteMotion'
 
 /** Code-splits a page: it is downloaded the first time its route is visited. */
-const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({ Component: (await load()).default })
+const page = (load: () => Promise<{ default: ComponentType }>) => async () => {
+  const Page = (await load()).default
+  return { Component: function AnimatedRoute() { return <RouteMotion><Page /></RouteMotion> } }
+}
 
 /**
  * `handle` tells the Topbar what to show:
@@ -26,7 +30,7 @@ export const router = createBrowserRouter([
     element: <RootLayout />,
     errorElement: <RouteError />,
     // Shown while the first lazy page chunk downloads on a fresh page load.
-    hydrateFallbackElement: <Loading />,
+    hydrateFallbackElement: <RouteLoading pathname={window.location.pathname} />,
     children: [
       // ── Main pages ────────────────────────────────────────────
       { index: true, handle: main('ARADAM', { home: true }), lazy: page(() => import('./pages/LandingPage')) },

@@ -1,3 +1,5 @@
+import SkeletonImage from '../../components/ui/SkeletonImage'
+import { PendingLabel } from '../../components/ui/Loading'
 import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useCreateCustomPiece, useSetClosetItemStatus } from '../../api/closet'
@@ -57,10 +59,10 @@ export default function AdminCustomPiecesPage() {
 
   return (
     <div>
-      <h1>Custom pieces</h1>
+      <h1 data-anim="content">Custom pieces</h1>
 
       <form onSubmit={onCreate}>
-        <h2>Add a custom piece to a customer's closet</h2>
+        <h2 data-anim="content">Add a custom piece to a customer's closet</h2>
         <Field label="Customer id" hint="Shown on the consultation and on People & roles">
           <input value={userId} onChange={(e) => setUserId(e.target.value)} required />
         </Field>
@@ -84,17 +86,17 @@ export default function AdminCustomPiecesPage() {
           <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
         </Field>
         <button type="submit" disabled={create.isPending}>
-          {create.isPending ? 'Creating…' : 'Create custom piece'}
+          {create.isPending ? <PendingLabel label="Creating…">Create custom piece</PendingLabel> : 'Create custom piece'}
         </button>
         <ErrorMessage error={create.error} />
       </form>
 
       {result ? (
-        <aside role="status">
+        <aside data-anim="content" role="status">
           <p>
             Created “{result.item.title}”. The customer was notified. Print this QR code for the packaging:
           </p>
-          <img src={result.code.qrUrl} alt={`QR code ${result.code.code}`} width={200} />
+          <SkeletonImage src={result.code.qrUrl} alt={`QR code ${result.code.code}`} width={200} height={200} />
           <p>
             <code>{result.code.code}</code> · closet item <code>{result.item.id}</code>
           </p>
@@ -102,7 +104,7 @@ export default function AdminCustomPiecesPage() {
       ) : null}
 
       <form onSubmit={onStatus}>
-        <h2>Update a custom piece's stage</h2>
+        <h2 data-anim="content">Update a custom piece's stage</h2>
         <Field label="Customer id">
           <input value={uid2} onChange={(e) => setUid2(e.target.value)} required />
         </Field>
@@ -117,7 +119,7 @@ export default function AdminCustomPiecesPage() {
           </select>
         </Field>
         <button type="submit" disabled={setStatus.isPending}>
-          Update and notify customer
+          {setStatus.isPending ? <PendingLabel label="Updating custom piece">Update and notify customer</PendingLabel> : <>Update and notify customer</>}
         </button>
         {setStatus.isSuccess ? <p role="status">Updated.</p> : null}
         <ErrorMessage error={setStatus.error} />

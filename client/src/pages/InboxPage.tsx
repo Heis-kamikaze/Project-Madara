@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useDeleteMessage, useInbox, useMarkAllRead, useMarkRead } from '../api/inbox'
 import { IconArrow, IconBox, IconMail } from '../components/icons'
 import ErrorMessage from '../components/ui/ErrorMessage'
-import Loading from '../components/ui/Loading'
+import Loading, { PendingLabel } from '../components/ui/Loading'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { timeAgo } from '../lib/swatch'
 import type { InboxType } from '../types/api'
@@ -36,11 +36,11 @@ export default function InboxPage() {
         <p className="text-[11px] text-ink-faint">Also sent to your email</p>
         {unread > 0 ? (
           <button type="button" disabled={markAll.isPending} onClick={() => markAll.mutate()} className="btn btn-outline btn-sm">
-            Mark all as read ({unread})
+            {markAll.isPending ? <PendingLabel label="Marking messages as read">Mark all as read ({unread})</PendingLabel> : <>Mark all as read ({unread})</>}
           </button>
         ) : null}
       </div>
-      {inbox.isLoading ? <Loading /> : null}
+      {inbox.isLoading ? <Loading variant="rows" /> : null}
       <ErrorMessage error={inbox.error ?? markRead.error ?? markAll.error ?? remove.error} />
       {!inbox.isLoading && messages.length === 0 ? <p className="mt-8 font-serif text-[15px] italic text-ink-soft">No messages yet.</p> : null}
 

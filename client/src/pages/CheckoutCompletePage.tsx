@@ -31,17 +31,17 @@ export default function CheckoutCompletePage() {
   if (!reference) {
     return (
       <section className={wrap}>
-        <h1 className="font-serif text-[24px]">Payment</h1>
+        <h1 data-anim="content" className="font-serif text-[24px]">Payment</h1>
         <p className="mt-3 text-[12.5px] leading-relaxed text-ink-soft">We could not find a payment reference. If you were charged, check your orders or contact us.</p>
         <Link to="/account/orders" className="btn btn-outline btn-sm mt-6">My orders</Link>
       </section>
     )
   }
-  if (verify.isLoading) return <Loading label="Confirming your payment…" />
+  if (verify.isLoading) return <Loading variant="notice" label="Confirming your payment…" />
   if (verify.error) {
     return (
       <section className={wrap}>
-        <h1 className="font-serif text-[24px]">We could not confirm your payment</h1>
+        <h1 data-anim="content" className="font-serif text-[24px]">We could not confirm your payment</h1>
         <ErrorMessage error={verify.error} />
         <p className="mt-3 text-[12.5px] leading-relaxed text-ink-soft">If you were charged, do not pay again. Your order will update automatically.</p>
         <Link to="/account/orders" className="btn btn-outline btn-sm mt-6">My orders</Link>
@@ -63,7 +63,7 @@ export default function CheckoutCompletePage() {
   if (result?.status === 'needs_attention') {
     return (
       <section className={wrap}>
-        <h1 className="font-serif text-[24px]">We are reviewing your order</h1>
+        <h1 data-anim="content" className="font-serif text-[24px]">We are reviewing your order</h1>
         <p className="mt-3 text-[12.5px] leading-relaxed text-ink-soft">We received your payment for order {result.orderNumber} but need to check something. Our team will contact you shortly.</p>
         <Link to={`/account/orders/${result.orderId}`} className="btn btn-outline btn-sm mt-6">View order</Link>
       </section>
@@ -71,7 +71,7 @@ export default function CheckoutCompletePage() {
   }
   return (
     <section className={wrap}>
-      <h1 className="font-serif text-[24px]">Payment not completed</h1>
+      <h1 data-anim="content" className="font-serif text-[24px]">Payment not completed</h1>
       <p className="mt-3 text-[12.5px] leading-relaxed text-ink-soft">Your payment for order {result?.orderNumber} did not go through. You can try again from the order page.</p>
       {result ? <Link to={`/account/orders/${result.orderId}`} className="btn mt-6">Back to the order</Link> : null}
     </section>

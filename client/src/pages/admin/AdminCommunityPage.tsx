@@ -7,7 +7,7 @@ import ErrorMessage from '../../components/ui/ErrorMessage'
 import Field from '../../components/ui/Field'
 import ImageUploader from '../../components/ui/ImageUploader'
 import LoadMore from '../../components/ui/LoadMore'
-import Loading from '../../components/ui/Loading'
+import Loading, { PendingLabel } from '../../components/ui/Loading'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { formatDate, humanize } from '../../lib/format'
 
@@ -40,9 +40,9 @@ export default function AdminCommunityPage() {
 
   return (
     <div>
-      <h1>Community</h1>
+      <h1 data-anim="content">Community</h1>
       <form onSubmit={onSubmit}>
-        <h2>Publish an update</h2>
+        <h2 data-anim="content">Publish an update</h2>
         <Field label="Type">
           <select value={type} onChange={(e) => setType(e.target.value as typeof type)}>
             <option value="news">News</option>
@@ -57,15 +57,15 @@ export default function AdminCommunityPage() {
         </Field>
         <ImageUploader label="Cover image (optional)" value={cover} onChange={(urls) => setCover(urls.slice(-1))} upload={(f) => uploadMedia('community', f)} max={1} />
         <button type="submit" disabled={create.isPending}>
-          {create.isPending ? 'Publishing…' : 'Publish'}
+          {create.isPending ? <PendingLabel label="Publishing…">Publish</PendingLabel> : 'Publish'}
         </button>
         <ErrorMessage error={create.error} />
       </form>
 
-      <h2>Recent posts</h2>
-      {posts.isLoading ? <Loading /> : null}
+      <h2 data-anim="content">Recent posts</h2>
+      {posts.isLoading ? <Loading variant="rows" /> : null}
       <ErrorMessage error={posts.error ?? hide.error ?? remove.error} />
-      <ul>
+      <ul data-anim="content-list">
         {posts.items.map((p) => (
           <li key={p.id}>
             <Link to={`/community/${p.id}`}>{p.title}</Link> · {humanize(p.type)} · {p.authorName} · {formatDate(p.publishedAt)}{' '}

@@ -1,3 +1,4 @@
+import SkeletonImage from '../components/ui/SkeletonImage'
 import { notify } from '../lib/toast'
 import { usePageMotion } from '../lib/usePageMotion'
 import { useState } from 'react'
@@ -24,7 +25,7 @@ export default function ProductPage() {
 
   const motionRoot = usePageMotion({ revealKey: !isLoading && !error && product ? product.id : false })
 
-  if (isLoading) return <Loading />
+  if (isLoading) return <Loading variant="detail" />
   if (error || !product) return <ErrorMessage error={error ?? new Error('Piece not found')} />
 
   const needsSize = product.sizes.length > 0
@@ -64,7 +65,7 @@ export default function ProductPage() {
                   onClick={() => setImageIndex(i)}
                   className={`block size-16 overflow-hidden rounded border ${i === imageIndex ? 'border-ink' : 'border-line opacity-70'}`}
                 >
-                  <img src={url} alt="" className="size-full object-cover" />
+                  <SkeletonImage src={url} alt="" className="size-full object-cover" />
                 </button>
               </li>
             ))}

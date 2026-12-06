@@ -14,10 +14,10 @@ export default function ConsultationsPage() {
     <section className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6">
       <h1 className="sr-only">Private salon bookings</h1>
       <Link to="/account/consultations/new" className="btn btn-sm">Book a consultation</Link>
-      {list.isLoading ? <Loading /> : null}
+      {list.isLoading ? <Loading variant="rows" /> : null}
       <ErrorMessage error={list.error} />
       {!list.isLoading && list.items.length === 0 ? <p className="mt-6 font-serif text-[15px] italic text-ink-soft">No bookings yet.</p> : null}
-      <ul className="mt-4 divide-y divide-line">
+      <ul data-anim="content-list" className="mt-4 divide-y divide-line">
         {list.items.map((c) => (
           <li key={c.id}>
             <Link to={`/account/consultations/${c.id}`} className="flex items-center justify-between gap-3 py-3.5">

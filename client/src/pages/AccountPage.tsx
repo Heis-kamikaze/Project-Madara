@@ -7,7 +7,7 @@ import { useAuth } from '../auth/useAuth'
 import AddressForm from '../components/ui/AddressForm'
 import ErrorMessage from '../components/ui/ErrorMessage'
 import Field from '../components/ui/Field'
-import Loading from '../components/ui/Loading'
+import Loading, { PendingLabel } from '../components/ui/Loading'
 import ThemeToggle from '../components/ui/ThemeToggle'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { toAddress, toDraft, type AddressDraft } from '../lib/address'
@@ -55,11 +55,11 @@ function ProfileForm({ me }: { me: AuthMe }) {
         <input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} />
         Send me news about new collections
       </label>
-      <h2 className="mt-2 font-serif text-[18px]">Delivery address</h2>
+      <h2 data-anim="content" className="mt-2 font-serif text-[18px]">Delivery address</h2>
       <p className="-mt-3 text-[11.5px] text-ink-faint">Saved here to speed up checkout. Leave it blank to remove it.</p>
       <AddressForm value={address} onChange={setAddress} />
       <button type="submit" disabled={update.isPending} className="btn self-start">
-        {update.isPending ? 'Saving…' : 'Save changes'}
+        {update.isPending ? <PendingLabel label="Saving…">Save changes</PendingLabel> : 'Save changes'}
       </button>
       {saved ? <p role="status">Saved.</p> : null}
       <ErrorMessage error={update.error} />
@@ -72,7 +72,7 @@ const rowClass = 'flex items-center justify-between py-3.5 text-[13px] hover:tex
 export default function AccountPage() {
   usePageTitle('Account')
   const { me, signOut } = useAuth()
-  if (!me) return <Loading />
+  if (!me) return <Loading variant="form" />
 
   return (
     <section className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6">
@@ -81,7 +81,7 @@ export default function AccountPage() {
       <p className="mt-0.5 text-[11.5px] text-ink-faint">{me.email}</p>
 
       <nav aria-label="Account" className="mt-6">
-        <ul className="divide-y divide-line border-y border-line">
+        <ul data-anim="content-list" className="divide-y divide-line border-y border-line">
           <li><Link to="/account/orders" className={rowClass}>My orders <IconArrow /></Link></li>
           <li><Link to="/account/consultations" className={rowClass}>Private salon bookings <IconArrow /></Link></li>
           <li><Link to="/closet" className={rowClass}>My closet <IconArrow /></Link></li>
@@ -90,11 +90,11 @@ export default function AccountPage() {
       </nav>
 
       <section aria-labelledby="appearance-heading" className="mt-10">
-        <h2 id="appearance-heading" className="mb-4 font-serif text-[18px]">Appearance</h2>
+        <h2 data-anim="content" id="appearance-heading" className="mb-4 font-serif text-[18px]">Appearance</h2>
         <ThemeToggle />
       </section>
 
-      <h2 className="mb-4 mt-10 font-serif text-[18px]">Your details</h2>
+      <h2 data-anim="content" className="mb-4 mt-10 font-serif text-[18px]">Your details</h2>
       <ProfileForm me={me} />
       <button type="button" onClick={() => void signOut()} className="btn btn-outline btn-sm mt-8">
         Sign out

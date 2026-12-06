@@ -13,12 +13,12 @@ export default function AdminDashboardPage() {
 
   return (
     <div>
-      <h1>Overview</h1>
+      <h1 data-anim="content">Overview</h1>
       {!canSeeStats ? <p>Welcome{me?.profile?.displayName ? `, ${me.profile.displayName}` : ''}. Use the menu to open the tools available to your role.</p> : null}
-      {canSeeStats && isLoading ? <Loading /> : null}
+      {canSeeStats && isLoading ? <Loading variant="stats" /> : null}
       <ErrorMessage error={error} />
       {s ? (
-        <dl>
+        <dl data-anim="content">
           <dt>Revenue (paid orders)</dt>
           <dd>{formatNaira(s.orders.revenueNgn)}</dd>
           <dt>Orders</dt>

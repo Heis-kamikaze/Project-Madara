@@ -15,6 +15,7 @@ type Options = {
 /** Local to each page; never selects labels in a different route or overlay. */
 export function usePageMotion<T extends HTMLElement = HTMLElement>({ revealKey = true, listKey = false, scroll = false, collectionIntro = false, closet = false, hero }: Options = {}) {
   const root = useRef<T>(null)
+  const revealed = useRef(new WeakSet<HTMLElement>())
 
   useGSAP(() => {
     if (!revealKey || !root.current) return
@@ -52,27 +53,30 @@ export function usePageMotion<T extends HTMLElement = HTMLElement>({ revealKey =
     const mm = gsap.matchMedia()
     mm.add(MOTION_OK, (context) => {
       const selector = closet ? '[data-anim="closet"] li' : '[data-anim="stagger"] > li'
-      const items = Array.from(el.querySelectorAll<HTMLElement>(selector))
+      const items = Array.from(el.querySelectorAll<HTMLElement>(selector)).filter(item => !revealed.current.has(item))
       if (!items.length) return
       if (!scroll) {
-        gsap.from(items, { opacity: 0, y: closet ? 12 : 28, duration: 0.6, ease: EASE, stagger: { amount: Math.min(0.45, (items.length - 1) * 0.06) } })
+        gsap.from(items, { opacity: 0.35, y: closet ? 12 : 28, duration: 0.6, ease: EASE, stagger: { amount: Math.min(0.45, (items.length - 1) * 0.06) }, onComplete: () => items.forEach(item => revealed.current.add(item)) })
         return
       }
       const visible = items.filter((item) => item.getBoundingClientRect().top < window.innerHeight * 0.92)
       const pending = items.filter((item) => !visible.includes(item))
-      if (visible.length) gsap.from(visible, { opacity: 0, y: 28, duration: 0.65, ease: EASE, stagger: { amount: Math.min(0.4, (visible.length - 1) * 0.06) } })
+      if (visible.length) gsap.from(visible, { opacity: 0.35, y: 28, duration: 0.65, ease: EASE, stagger: { amount: Math.min(0.4, (visible.length - 1) * 0.06) }, onComplete: () => visible.forEach(item => revealed.current.add(item)) })
       if (!pending.length) return
       gsap.set(pending, { opacity: 0, y: 30 })
       const waiting = new Set(pending)
       const enter = (batch: Element[]) => {
         const next = batch.filter((item): item is HTMLElement => item instanceof HTMLElement && waiting.delete(item))
-        if (next.length) context.add(() => gsap.to(next, { opacity: 1, y: 0, duration: 0.6, ease: EASE, stagger: { amount: Math.min(0.4, (next.length - 1) * 0.08) }, overwrite: true }))
+        if (next.length) context.add(() => gsap.to(next, { opacity: 1, y: 0, duration: 0.6, ease: EASE, stagger: { amount: Math.min(0.4, (next.length - 1) * 0.08) }, overwrite: true, onComplete: () => next.forEach(item => revealed.current.add(item)) }))
       }
       const triggers = ScrollTrigger.batch(pending, { start: 'top 92%', once: true, onEnter: enter })
       // Keyboard focus must never land on an invisible card.
       const focus = (event: FocusEvent) => {
         const item = event.target instanceof Element ? event.target.closest<HTMLElement>(selector) : null
-        if (item && waiting.delete(item)) context.add(() => gsap.set(item, { opacity: 1, y: 0, overwrite: true }))
+        if (item && waiting.delete(item)) {
+          revealed.current.add(item)
+          context.add(() => gsap.set(item, { opacity: 1, y: 0, overwrite: true }))
+        }
       }
       const refresh = () => ScrollTrigger.refresh()
       el.addEventListener('focusin', focus)

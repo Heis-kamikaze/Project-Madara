@@ -1,8 +1,9 @@
 import { useOrderMapPoints, useOrderMapRegions } from '../api/orderMap'
 import { useAuth } from '../auth/useAuth'
+import PieceRegistry from '../components/map/PieceRegistry'
 import OrderWorldMap from '../components/map/OrderWorldMap'
 import ErrorMessage from '../components/ui/ErrorMessage'
-import Loading from '../components/ui/Loading'
+import Loading, { PendingLabel } from '../components/ui/Loading'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { countryMarkers, preciseMarkers } from '../lib/orderMap'
 import { usePageMotion } from '../lib/usePageMotion'
@@ -18,11 +19,11 @@ function PublicOrderMap() {
   return (
     <>
       <p className="max-w-xl text-xs leading-relaxed text-white/75 lg:text-sm">Follow Aradam around the world. Each gold indicator represents the number of orders shipped or destined for a country; customer addresses and coordinates are never shown here.</p>
-      {query.isLoading ? <Loading label="Loading order destinations…" /> : null}
+      {query.isLoading ? <Loading variant="map" label="Loading order destinations…" /> : null}
       <ErrorMessage error={query.error} />
       {query.isError ? <button type="button" className="rounded-full border border-white/20 px-4 py-2 text-xs" onClick={() => void query.refetch()}>Retry order map</button> : null}
       {!query.isError && query.isSuccess ? <div className="flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-white/10 px-4 py-2">{format(total)} orders</span><span className="rounded-full bg-white/10 px-4 py-2">{format(markers.length)} countries</span></div> : null}
-      <OrderWorldMap markers={markers} precise={false} />
+      {!query.isLoading ? <OrderWorldMap markers={markers} precise={false} /> : null}
       {query.isSuccess && !markers.length ? <p className="text-xs text-white/70">No country-level order locations are available yet.</p> : null}
       {query.isSuccess && unknown > 0 ? <p className="text-xs text-white/70">{format(unknown)} orders have no recognized country and are not plotted.</p> : null}
     </>
@@ -41,14 +42,14 @@ function StaffOrderMap({ uid }: { uid: string }) {
   return (
     <>
       <p className="max-w-xl text-xs leading-relaxed text-white/75 lg:text-sm">Staff view · confidential shipping coordinates. Pins use verified latitude and longitude, not country estimates. Identical coordinates share a pin.</p>
-      {query.isLoading ? <Loading label="Loading staff order locations…" /> : null}
+      {query.isLoading ? <Loading variant="map" label="Loading staff order locations…" /> : null}
       <ErrorMessage error={query.error} />
       {query.isError ? <button type="button" className="rounded-full border border-white/20 px-4 py-2 text-xs" onClick={() => void query.refetch()}>Retry staff map</button> : null}
       {query.isSuccess ? <div className="flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-white/10 px-4 py-2">{format(plotted)} / {format(scanned)} loaded orders plotted</span><span className="rounded-full bg-white/10 px-4 py-2">{format(markers.length)} distinct locations</span></div> : null}
-      {query.isError ? <PublicOrderMap /> : <OrderWorldMap markers={markers} precise />}
+      {query.isLoading ? null : query.isError ? <PublicOrderMap /> : <OrderWorldMap markers={markers} precise />}
       {query.isSuccess && missing > 0 ? <p className="text-xs text-white/70">{format(missing)} loaded orders do not have verified coordinates and are not plotted.</p> : null}
       {query.isSuccess && !markers.length && !query.hasNextPage ? <p className="text-xs text-white/70">No verified order coordinates are available yet.</p> : null}
-      {query.isSuccess && query.hasNextPage ? <button type="button" disabled={query.isFetchingNextPage} className="rounded-full border border-white/20 px-4 py-2 text-xs disabled:opacity-50" onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading…' : 'Load more orders'}</button> : null}
+      {query.isSuccess && query.hasNextPage ? <button type="button" disabled={query.isFetchingNextPage} className="rounded-full border border-white/20 px-4 py-2 text-xs disabled:opacity-50" onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? <PendingLabel label="Loading…">Load more orders</PendingLabel> : 'Load more orders'}</button> : null}
     </>
   )
 }
@@ -57,7 +58,9 @@ export default function WorldPage() {
   usePageTitle('World of Aradam')
   const { status, firebaseUser, me, isStaff, can } = useAuth()
   const uid = firebaseUser?.uid
-  const precise = status === 'signedIn' && !!uid && me?.uid === uid && isStaff && can('orders:read')
+  const authorizedStaff = status === 'signedIn' && !!uid && me?.uid === uid && isStaff
+  const precise = authorizedStaff && can('orders:read')
+  const registry = authorizedStaff && can('authenticity:manage')
   // Animate the heading only: an interactive map should not shift underneath the pointer on scroll.
   const motionRoot = usePageMotion()
   return (
@@ -69,6 +72,10 @@ export default function WorldPage() {
         </div>
         {precise && uid ? <StaffOrderMap key={uid} uid={uid} /> : <PublicOrderMap />}
       </div>
+      {registry && uid ? <section className="mt-6 space-y-4 rounded-[22px] border border-line bg-card p-4 lg:mt-8 lg:p-8" aria-labelledby="world-piece-registry">
+        <div><p className="eyebrow">Staff · private registry</p><h2 id="world-piece-registry" className="mt-1 text-xl lg:text-2xl">Piece claims &amp; owner messaging</h2></div>
+        <PieceRegistry key={uid} uid={uid} world />
+      </section> : null}
     </section>
   )
 }

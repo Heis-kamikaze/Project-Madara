@@ -1,3 +1,4 @@
+import { PendingLabel } from './Loading'
 interface Props {
   hasNextPage: boolean
   isFetchingNextPage: boolean
@@ -8,7 +9,7 @@ export default function LoadMore({ hasNextPage, isFetchingNextPage, onClick }: P
   if (!hasNextPage) return null
   return (
     <button type="button" onClick={onClick} disabled={isFetchingNextPage} className="btn btn-outline btn-sm mx-auto mt-6">
-      {isFetchingNextPage ? 'Loading…' : 'Load more'}
+      {isFetchingNextPage ? <PendingLabel label="Loading…">Load more</PendingLabel> : 'Load more'}
     </button>
   )
 }

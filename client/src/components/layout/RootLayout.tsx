@@ -1,10 +1,16 @@
-import { Link, Outlet, ScrollRestoration } from 'react-router-dom'
+import RouteLoading from './RouteLoading'
+import { Link, Outlet, ScrollRestoration, useLocation, useNavigation } from 'react-router-dom'
 import { useAuth } from '../../auth/useAuth'
 import HelpOverlay from '../support/HelpOverlay'
 import Topbar from './Topbar'
 
+// const {status, isStaff} = useAuth()
+
 export default function RootLayout() {
   const { bootError } = useAuth()
+  const navigation = useNavigation()
+  const location = useLocation()
+  const pendingPath = navigation.state === 'loading' && navigation.location?.pathname !== location.pathname ? navigation.location?.pathname : undefined
   return (
     <div className="flex min-h-dvh flex-col">
       <Topbar />
@@ -15,7 +21,8 @@ export default function RootLayout() {
       ) : null}
       {/* <main className="mx-auto w-full max-w-[1280px] flex-1 pb-20"> */}
       <main className="mx-auto w-full max-w-[1280px] flex-1 px-[18px] pb-20 lg:px-10">
-        <Outlet />
+        {pendingPath ? <RouteLoading pathname={pendingPath} /> : null}
+        <div className={pendingPath ? 'hidden' : 'contents'}><Outlet /></div>
       </main>
       <footer className="border-t border-line px-[18px] py-6 text-[11px] text-ink-faint lg:px-10">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3">
@@ -24,7 +31,8 @@ export default function RootLayout() {
             <Link to="/about" className="hover:text-gold">About</Link>
             <Link to="/team" className="hover:text-gold">Team</Link>
             <Link to="/museum" className="hover:text-gold">Museum</Link>
-            <Link to="/account" className="hover:text-gold lg:hidden">Account</Link>
+            {/* {isStaff && <Link to="/admin" className="hover:text-gold lg:hidden">Admin</Link>} */}
+            
           </nav>
         </div>
       </footer>

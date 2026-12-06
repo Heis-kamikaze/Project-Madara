@@ -6,7 +6,7 @@ import { uploadMedia } from '../../api/media'
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import Field from '../../components/ui/Field'
 import ImageUploader from '../../components/ui/ImageUploader'
-import Loading from '../../components/ui/Loading'
+import Loading, { PendingLabel } from '../../components/ui/Loading'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { fromLocalInput, toLocalInput } from '../../lib/format'
 import type { Collection } from '../../types/api'
@@ -61,7 +61,7 @@ function CollectionForm({ initial }: { initial: Collection | null }) {
       <p>
         <Link to="/admin/collections"><span className="inline-flex items-center gap-1"><IconLeft /> Collections</span></Link>
       </p>
-      <h1>{initial ? `Edit “${initial.title}”` : 'New collection'}</h1>
+      <h1 data-anim="content">{initial ? `Edit “${initial.title}”` : 'New collection'}</h1>
       <form onSubmit={onSubmit}>
         <Field label="Title">
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required />
@@ -80,11 +80,11 @@ function CollectionForm({ initial }: { initial: Collection | null }) {
           <input type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} />
         </Field>
         <button type="submit" disabled={pending}>
-          {pending ? 'Saving…' : 'Save'}
+          {pending ? <PendingLabel label="Saving…">Save</PendingLabel> : 'Save'}
         </button>
         {initial?.status === 'draft' ? (
           <button type="button" disabled={publish.isPending} onClick={() => void onPublish()}>
-            Publish now
+            {publish.isPending ? <PendingLabel label="Publishing collection">Publish now</PendingLabel> : <>Publish now</>}
           </button>
         ) : null}
       </form>
@@ -98,7 +98,7 @@ export default function AdminCollectionFormPage() {
   const existing = useCollection(id)
   usePageTitle(id ? 'Edit collection · Admin' : 'New collection · Admin')
 
-  if (id && existing.isLoading) return <Loading />
+  if (id && existing.isLoading) return <Loading variant="form" />
   if (id && (existing.error || !existing.data)) return <ErrorMessage error={existing.error ?? new Error('Collection not found')} />
   return <CollectionForm key={id ?? 'new'} initial={existing.data?.collection ?? null} />
 }

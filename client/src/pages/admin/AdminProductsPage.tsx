@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useCollections } from '../../api/collections'
 import { useDeleteProduct, useProducts } from '../../api/products'
 import ErrorMessage from '../../components/ui/ErrorMessage'
-import Loading from '../../components/ui/Loading'
+import Loading, { TableSkeletonRows } from '../../components/ui/Loading'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { formatNaira } from '../../lib/format'
@@ -17,13 +17,13 @@ export default function AdminProductsPage() {
 
   return (
     <div>
-      <h1>Pieces</h1>
+      <h1 data-anim="content">Pieces</h1>
       <p>
         <Link to="/admin/pieces/new">New piece</Link>
       </p>
       <label>
         <span>Collection</span>
-        <select value={collectionId} onChange={(e) => setCollectionId(e.target.value)}>
+        <select disabled={collections.isLoading} value={collectionId} onChange={(e) => setCollectionId(e.target.value)}>
           <option value="">All</option>
           {collections.data?.map((c) => (
             <option key={c.id} value={c.id}>
@@ -32,7 +32,9 @@ export default function AdminProductsPage() {
           ))}
         </select>
       </label>
-      {isLoading ? <Loading /> : null}
+        {collections.isLoading ? <Loading variant="inline" label="Loading collections" /> : null}
+        <ErrorMessage error={collections.error} />
+      {isLoading ? <span role="status" className="sr-only">Loading records</span> : null}
       <ErrorMessage error={error ?? remove.error} />
       <table>
         <thead>
@@ -45,7 +47,8 @@ export default function AdminProductsPage() {
             <th />
           </tr>
         </thead>
-        <tbody>
+        <tbody data-anim="content-list">
+          {isLoading ? <TableSkeletonRows columns={6} /> : null}
           {data?.map((p) => (
             <tr key={p.id}>
               <td>

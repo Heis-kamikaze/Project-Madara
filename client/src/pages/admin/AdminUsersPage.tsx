@@ -4,7 +4,7 @@ import { useSetUserRole, useUsers } from '../../api/profile'
 import { useAuth } from '../../auth/useAuth'
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import LoadMore from '../../components/ui/LoadMore'
-import Loading from '../../components/ui/Loading'
+import Loading, { TableSkeletonRows } from '../../components/ui/Loading'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { formatDate, humanize } from '../../lib/format'
 import { ROLES, type Role } from '../../types/api'
@@ -24,7 +24,7 @@ export default function AdminUsersPage() {
 
   return (
     <div>
-      <h1>People & roles</h1>
+      <h1 data-anim="content">People & roles</h1>
       <label>
         <span>Role</span>
         <select value={filter} onChange={(e) => setFilter(e.target.value as Role | '')}>
@@ -37,7 +37,7 @@ export default function AdminUsersPage() {
         </select>
       </label>
 
-      {users.isLoading ? <Loading /> : null}
+      {users.isLoading ? <span role="status" className="sr-only">Loading records</span> : null}
       <ErrorMessage error={users.error ?? setRole.error} />
       {setRole.isSuccess ? <p role="status">Role updated. The person must sign out and back in (or reload) for it to take effect.</p> : null}
 
@@ -51,7 +51,8 @@ export default function AdminUsersPage() {
             <th>Role</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody data-anim="content-list">
+          {users.isLoading ? <TableSkeletonRows columns={5} /> : null}
           {users.items.map((u) => {
             const locked = !canManage || u.id === me?.uid || !assignable(u.role)
             return (
@@ -90,7 +91,9 @@ export default function AdminUsersPage() {
 
       <details>
         <summary>What can each role do?</summary>
-        <ul>
+        {matrix.isLoading ? <Loading variant="rows" count={3} label="Loading role permissions" /> : null}
+        <ErrorMessage error={matrix.error} />
+        <ul data-anim="content-list">
           {matrix.data?.map((row) => (
             <li key={row.role}>
               <strong>{humanize(row.role)}:</strong> {row.permissions.length > 0 ? row.permissions.join(', ') : 'no staff tools'}

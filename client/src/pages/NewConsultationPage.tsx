@@ -1,3 +1,4 @@
+import { PendingLabel } from '../components/ui/Loading'
 import { usePageMotion } from '../lib/usePageMotion'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -137,7 +138,7 @@ export default function NewConsultationPage() {
         <ImageUploader label="Inspiration or reference images (optional)" value={images} onChange={setImages} upload={uploadReferenceImage} max={8} />
 
         <button type="submit" disabled={create.isPending || !slot} className="btn btn-block">
-          {create.isPending ? 'Sending…' : confirmLabel}
+          {create.isPending ? <PendingLabel label="Sending…">{confirmLabel}</PendingLabel> : confirmLabel}
         </button>
         <ErrorMessage error={create.error} />
       </form>

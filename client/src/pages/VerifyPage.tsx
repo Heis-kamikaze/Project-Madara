@@ -5,7 +5,7 @@ import { useClaimPiece, useVerifyCode } from '../api/authenticity'
 import { useAuth } from '../auth/useAuth'
 import ErrorMessage from '../components/ui/ErrorMessage'
 import Field from '../components/ui/Field'
-import Loading from '../components/ui/Loading'
+import Loading, { PendingLabel } from '../components/ui/Loading'
 import Media from '../components/ui/Media'
 import { usePageTitle } from '../hooks/usePageTitle'
 
@@ -25,7 +25,7 @@ export default function VerifyPage() {
 
   const motionRoot = usePageMotion({ revealKey: !verify.isLoading && !verify.error && verify.data?.valid ? `${code}:${!!claim.data?.data}` : false })
 
-  if (verify.isLoading) return <Loading label="Checking this piece…" />
+  if (verify.isLoading) return <Loading variant="notice" label="Checking this piece…" />
   if (verify.error) return <ErrorMessage error={verify.error} />
 
   const result = verify.data
@@ -56,7 +56,7 @@ export default function VerifyPage() {
     return (
       <section className="mx-auto max-w-md pt-6 text-center lg:pt-14">
         <p className="eyebrow">Authentication</p>
-        <h1 className="mt-2 font-serif text-[22px] lg:text-[32px]">We could not verify this piece</h1>
+        <h1 data-anim="content" className="mt-2 font-serif text-[22px] lg:text-[32px]">We could not verify this piece</h1>
         <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">This code was not recognised. Check the QR code or the code printed on your packaging, or contact us if you think this is a mistake.</p>
         <Link to="/pieces" className="btn btn-outline btn-sm mt-6">
           Back to the atelier
@@ -89,7 +89,7 @@ export default function VerifyPage() {
         <span className="size-1.5 rounded-full bg-espresso" /> {result.claimed ? 'Authenticated by its owner' : 'Piece Verified'}
       </p>
 
-      {result.claimed ? null : status === 'signedIn' ? (
+      {result.claimed ? null : status === 'loading' ? <Loading variant="inline" label="Checking membership" /> : status === 'signedIn' ? (
         <form onSubmit={onClaim} className="mt-6 text-left">
           <p className="text-center text-[12px] text-ink-soft">Add this piece to your private closet.</p>
           <label className="!flex items-start text-[11.5px] leading-relaxed text-ink-soft">
@@ -107,7 +107,7 @@ export default function VerifyPage() {
             </div>
           ) : null}
           <button type="submit" disabled={claim.isPending} className="btn btn-block">
-            {claim.isPending ? 'Authenticating…' : 'Add to my closet'}
+            {claim.isPending ? <PendingLabel label="Authenticating…">Add to my closet</PendingLabel> : 'Add to my closet'}
           </button>
           <ErrorMessage error={claim.error} />
         </form>

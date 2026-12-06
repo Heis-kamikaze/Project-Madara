@@ -7,7 +7,7 @@ import { useCreateProduct, useProduct, useUpdateProduct, type ProductInput } fro
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import Field from '../../components/ui/Field'
 import ImageUploader from '../../components/ui/ImageUploader'
-import Loading from '../../components/ui/Loading'
+import Loading, { PendingLabel } from '../../components/ui/Loading'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { fromLocalInput, toLocalInput } from '../../lib/format'
 import type { Product } from '../../types/api'
@@ -64,11 +64,11 @@ function ProductForm({ initial }: { initial: Product | null }) {
       <p>
         <Link to="/admin/pieces"><span className="inline-flex items-center gap-1"><IconLeft /> Pieces</span></Link>
       </p>
-      <h1>{initial ? `Edit “${initial.title}”` : 'New piece'}</h1>
+      <h1 data-anim="content">{initial ? `Edit “${initial.title}”` : 'New piece'}</h1>
       <p>Pieces in a collection have a fixed colour and design. Customers cannot change them when ordering.</p>
       <form onSubmit={onSubmit}>
         <Field label="Collection" hint="Leave empty for a standalone piece">
-          <select value={collectionId} onChange={(e) => setCollectionId(e.target.value)}>
+          <select disabled={collections.isLoading} value={collectionId} onChange={(e) => setCollectionId(e.target.value)}>
             <option value="">No collection</option>
             {collections.data?.map((c) => (
               <option key={c.id} value={c.id}>
@@ -77,6 +77,8 @@ function ProductForm({ initial }: { initial: Product | null }) {
             ))}
           </select>
         </Field>
+        {collections.isLoading ? <Loading variant="inline" label="Loading collections" /> : null}
+        <ErrorMessage error={collections.error} />
         <Field label="Title">
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required />
         </Field>
@@ -113,7 +115,7 @@ function ProductForm({ initial }: { initial: Product | null }) {
           <input type="datetime-local" value={releaseAt} onChange={(e) => setReleaseAt(e.target.value)} />
         </Field>
         <button type="submit" disabled={create.isPending || update.isPending}>
-          {create.isPending || update.isPending ? 'Saving…' : 'Save'}
+          {create.isPending || update.isPending ? <PendingLabel label="Saving…">Save</PendingLabel> : 'Save'}
         </button>
       </form>
       <ErrorMessage error={create.error ?? update.error} />
@@ -126,7 +128,7 @@ export default function AdminProductFormPage() {
   const existing = useProduct(id)
   usePageTitle(id ? 'Edit piece · Admin' : 'New piece · Admin')
 
-  if (id && existing.isLoading) return <Loading />
+  if (id && existing.isLoading) return <Loading variant="form" />
   if (id && (existing.error || !existing.data)) return <ErrorMessage error={existing.error ?? new Error('Piece not found')} />
   return <ProductForm key={id ?? 'new'} initial={existing.data ?? null} />
 }

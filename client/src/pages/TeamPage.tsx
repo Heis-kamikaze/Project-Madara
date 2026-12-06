@@ -5,6 +5,9 @@ import Loading from '../components/ui/Loading'
 import Media from '../components/ui/Media'
 import { usePageTitle } from '../hooks/usePageTitle'
 import type { TeamNode } from '../types/api'
+import { Link } from 'react-router-dom'
+import { useAuth } from '../auth/useAuth'
+
 
 function OrgNode({ node }: { node: TeamNode }) {
   return (
@@ -29,12 +32,22 @@ export default function TeamPage() {
   usePageTitle('The Team')
   const team = useTeam()
   const motionRoot = usePageMotion({ listKey: team.data ? JSON.stringify(team.data.members.map((member) => member.id)) : false, scroll: true })
-
+  
+  const {isStaff} = useAuth()
   return (
     <section ref={motionRoot} className="pt-2 lg:pt-6">
       <h1 className="sr-only">The Team</h1>
-      {team.isLoading ? <Loading /> : null}
+      {team.isLoading ? <Loading variant="portraits" /> : null}
       <ErrorMessage error={team.error} />
+
+    {isStaff && (
+      <div>
+        <Link to={'/admin'} className="border-2 border-gold-bright p-2 rounded-full hover:bg-gold/20">
+          Admin Dashboard
+        </Link>
+      </div>
+    )}
+      
 
       <ul data-anim="stagger" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-6">
         {team.data?.members.map((m, i) => (
@@ -52,7 +65,7 @@ export default function TeamPage() {
       </ul>
 
       {team.data && team.data.tree.length > 0 ? (
-        <div className="mt-10">
+        <div data-anim="content" className="mt-10">
           <div className="divider" />
           <p className="tag mb-3">Organogram</p>
           <ul aria-label="Organisation chart" className="space-y-2">

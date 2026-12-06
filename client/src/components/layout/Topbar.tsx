@@ -8,6 +8,7 @@ import { useHelp } from '../../help/useHelp'
 import { IconBack, IconBag, IconMail, IconSearch, IconUser } from '../icons'
 import IconButton from '../ui/IconButton'
 import { NAV_ENTRIES, isNavActive } from './navItems'
+import { NAV_ENTRIES_L, isNavActiveL } from './navItemsLarge'
 import type { PageHandle } from './pageMeta'
 import RadialMenu from './RadialMenu'
 import SearchBox from './SearchBox'
@@ -119,7 +120,21 @@ export default function Topbar() {
 
   return (
     <>
-      <header ref={headerRef} className="sticky top-0 z-40 bg-linear-to-b from-bg/95 to-transparent" data-anim="topbar">
+      <header
+  ref={headerRef}
+  className="aradam-topbar sticky top-0 z-40"
+  data-anim="topbar"
+>
+  {/* Progressive backdrop blur */}
+  <div className="topbar-blur" aria-hidden="true">
+    <div className="topbar-blur-layer" />
+    <div className="topbar-blur-layer" />
+    <div className="topbar-blur-layer" />
+    <div className="topbar-blur-layer" />
+    <div className="topbar-blur-layer" />
+  </div>
+
+  {/* Existing small and large screen navigation */}
         {/* ── Small screens ───────────────────────────── */}
         <div className="grid h-14 grid-cols-[68px_minmax(0,1fr)_68px] items-center px-[18px] lg:hidden">
           {/* Left: radial menu (main pages) or back arrow (sub-pages) */}
@@ -157,8 +172,8 @@ export default function Topbar() {
           </Link>
 
           <nav aria-label="Main" className="flex min-w-0 flex-1 items-center justify-center gap-5 xl:gap-7">
-            {NAV_ENTRIES.map((entry) => {
-              const active = isNavActive(entry, location.pathname, location.search)
+            {NAV_ENTRIES_L.map((entry) => {
+              const active = isNavActiveL(entry, location.pathname, location.search)
               return (
                 <Link
                   key={entry.key}

@@ -4,7 +4,7 @@ import { useAuth } from '../../auth/useAuth'
 import ChatThread from '../../components/support/ChatThread'
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import LoadMore from '../../components/ui/LoadMore'
-import Loading from '../../components/ui/Loading'
+import Loading, { PendingLabel } from '../../components/ui/Loading'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { formatDate } from '../../lib/format'
 
@@ -20,7 +20,7 @@ export default function AdminSupportPage() {
 
   return (
     <div>
-      <h1>Support chats</h1>
+      <h1 data-anim="content">Support chats</h1>
       <label>
         <span>Show</span>
         <select
@@ -35,11 +35,11 @@ export default function AdminSupportPage() {
         </select>
       </label>
 
-      {list.isLoading ? <Loading /> : null}
+      {list.isLoading ? <Loading variant="rows" /> : null}
       <ErrorMessage error={list.error ?? update.error} />
 
       <div>
-        <ul aria-label="Conversations">
+        <ul data-anim="content-list" aria-label="Conversations">
           {list.items.map((c) => (
             <li key={c.id}>
               <button type="button" aria-current={c.id === activeId} onClick={() => setActiveId(c.id)}>
@@ -54,14 +54,14 @@ export default function AdminSupportPage() {
 
         {active ? (
           <div>
-            <h2>{active.userName ?? 'Customer'}</h2>
+            <h2 data-anim="content">{active.userName ?? 'Customer'}</h2>
             {canReply ? (
               <button
                 type="button"
                 disabled={update.isPending}
                 onClick={() => update.mutate({ id: active.id, patch: { status: active.status === 'open' ? 'resolved' : 'open' } })}
               >
-                {active.status === 'open' ? 'Mark resolved' : 'Reopen'}
+                {update.isPending ? <PendingLabel label="Updating conversation">{active.status === 'open' ? 'Mark resolved' : 'Reopen'}</PendingLabel> : <>{active.status === 'open' ? 'Mark resolved' : 'Reopen'}</>}
               </button>
             ) : null}
             {canReply ? <ChatThread conversation={active} staff tone="light" /> : <p>You can read this conversation but not reply.</p>}

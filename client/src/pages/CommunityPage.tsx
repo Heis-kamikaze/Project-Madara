@@ -6,7 +6,7 @@ import { useAuth } from '../auth/useAuth'
 import ErrorMessage from '../components/ui/ErrorMessage'
 import Field from '../components/ui/Field'
 import LoadMore from '../components/ui/LoadMore'
-import Loading from '../components/ui/Loading'
+import Loading, { PendingLabel } from '../components/ui/Loading'
 import Media from '../components/ui/Media'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { timeAgo } from '../lib/swatch'
@@ -63,7 +63,7 @@ export default function CommunityPage() {
         ))}
       </div>
 
-      {posts.isLoading ? <Loading /> : null}
+      {posts.isLoading ? <Loading variant="feed" /> : null}
       <ErrorMessage error={posts.error} />
       {!posts.isLoading && posts.items.length === 0 ? <p className="mt-8 font-serif text-[15px] italic text-ink-soft">Nothing here yet.</p> : null}
 
@@ -94,7 +94,7 @@ export default function CommunityPage() {
                 <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={10000} rows={5} required />
               </Field>
               <button type="submit" disabled={createPost.isPending} className="btn self-start">
-                {createPost.isPending ? 'Posting…' : 'Post'}
+                {createPost.isPending ? <PendingLabel label="Posting…">Post</PendingLabel> : 'Post'}
               </button>
               <ErrorMessage error={createPost.error} />
             </form>

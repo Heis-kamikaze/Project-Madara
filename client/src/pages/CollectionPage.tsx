@@ -49,7 +49,7 @@ export default function CollectionPage() {
 
   const motionRoot = usePageMotion({ revealKey: !isLoading && !error && collection ? collection.id : false, listKey: !isLoading && !error && collection && pieces.data ? JSON.stringify([collection.id, ...pieces.data.map((piece) => piece.id)]) : false, collectionIntro: true })
 
-  if (isLoading) return <Loading />
+  if (isLoading) return <Loading variant="collection" />
   if (error || !collection) return <ErrorMessage error={error ?? new Error('Collection not found')} />
 
   const archived = collection.status === 'archived'
@@ -122,7 +122,7 @@ export default function CollectionPage() {
         </div>
       </div>
 
-      {pieces.isLoading ? <Loading /> : null}
+      {pieces.isLoading ? <Loading variant="rail" /> : null}
       <ErrorMessage error={pieces.error} />
       <ul ref={railRef} data-anim="stagger" aria-label="Pieces" className="no-scrollbar -mx-[18px] mt-4 flex snap-x scroll-px-[18px] gap-3 overflow-x-auto px-[18px] lg:-mx-10 lg:scroll-px-10 lg:gap-6 lg:px-10">
         {pieces.data?.map((p) => (

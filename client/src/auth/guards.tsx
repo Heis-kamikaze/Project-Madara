@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
-import Loading from '../components/ui/Loading'
+import RouteLoading from '../components/layout/RouteLoading'
 import ForbiddenPage from '../pages/ForbiddenPage'
 import type { Permission } from '../types/api'
 import { useAuth } from './useAuth'
@@ -8,7 +8,7 @@ import { useAuth } from './useAuth'
 export function RequireAuth() {
   const { status } = useAuth()
   const location = useLocation()
-  if (status === 'loading') return <Loading />
+  if (status === 'loading') return <RouteLoading pathname={location.pathname} />
   if (status === 'signedOut') {
     return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />
   }
@@ -19,11 +19,11 @@ export function RequireAuth() {
 export function RequireStaff() {
   const { status, isStaff, me } = useAuth()
   const location = useLocation()
-  if (status === 'loading') return <Loading />
+  if (status === 'loading') return <RouteLoading pathname={location.pathname} />
   if (status === 'signedOut') {
     return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />
   }
-  if (!me) return <Loading label="Checking your access…" />
+  if (!me) return <RouteLoading pathname={location.pathname} />
   return isStaff ? <Outlet /> : <ForbiddenPage />
 }
 

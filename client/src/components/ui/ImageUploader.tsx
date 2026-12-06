@@ -1,3 +1,5 @@
+import SkeletonImage from './SkeletonImage'
+import Loading from './Loading'
 import { notify } from '../../lib/toast'
 import { useState, type ChangeEvent } from 'react'
 import { errorMessage } from '../../lib/api'
@@ -41,7 +43,7 @@ export default function ImageUploader({ value, onChange, upload, max = 8, label 
         <ul className="mb-3 flex flex-wrap gap-3">
           {value.map((url) => (
             <li key={url} className="w-24">
-              <img src={url} alt="" className="aspect-square w-24 rounded-md border border-line object-cover" />
+              <SkeletonImage src={url} alt="" className="aspect-square w-24 rounded-md border border-line object-cover" />
               <button type="button" onClick={() => onChange(value.filter((u) => u !== url))} className="mt-1 text-[10px] text-ink-soft underline">
                 Remove
               </button>
@@ -50,7 +52,7 @@ export default function ImageUploader({ value, onChange, upload, max = 8, label 
         </ul>
       ) : null}
       <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple disabled={busy || value.length >= max} onChange={onFiles} />
-      {busy ? <p role="status">Uploading…</p> : null}
+      {busy ? <Loading variant="rail" count={1} label="Uploading images" /> : null}
       {error ? <p role="alert">{error}</p> : null}
     </fieldset>
   )

@@ -1,3 +1,4 @@
+import SkeletonImage from '../components/ui/SkeletonImage'
 import { usePageMotion } from '../lib/usePageMotion'
 import { useMuseum } from '../api/museum'
 import ErrorMessage from '../components/ui/ErrorMessage'
@@ -15,7 +16,7 @@ export default function MuseumPage() {
   return (
     <section ref={motionRoot} className="pt-2 lg:pt-6">
       <h1 className="sr-only">Museum</h1>
-      {isLoading ? <Loading /> : null}
+      {isLoading ? <Loading variant="exhibits" /> : null}
       <ErrorMessage error={error} />
       {data && data.length === 0 ? <p className="font-serif text-[15px] italic text-ink-soft">The museum is being curated. Check back soon.</p> : null}
       <ul data-anim="stagger" className="grid gap-10 md:grid-cols-2 lg:gap-14">
@@ -26,7 +27,7 @@ export default function MuseumPage() {
               {entry.imageUrls.length > 1 ? (
                 <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto">
                   {entry.imageUrls.slice(1).map((url) => (
-                    <img key={url} src={url} alt={entry.title} loading="lazy" className="size-20 flex-none rounded object-cover" />
+                    <SkeletonImage key={url} src={url} alt={entry.title} loading="lazy" className="size-20 flex-none rounded object-cover" />
                   ))}
                 </div>
               ) : null}

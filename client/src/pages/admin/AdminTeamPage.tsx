@@ -4,7 +4,7 @@ import { useCreateTeamMember, useDeleteTeamMember, useTeam, useUpdateTeamMember,
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import Field from '../../components/ui/Field'
 import ImageUploader from '../../components/ui/ImageUploader'
-import Loading from '../../components/ui/Loading'
+import Loading, { PendingLabel } from '../../components/ui/Loading'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import type { TeamMember } from '../../types/api'
 
@@ -40,7 +40,7 @@ function TeamForm({ initial, members, onDone }: { initial: TeamMember | null; me
 
   return (
     <form onSubmit={onSubmit}>
-      <h2>{initial ? `Edit ${initial.name}` : 'New team member'}</h2>
+      <h2 data-anim="content">{initial ? `Edit ${initial.name}` : 'New team member'}</h2>
       <Field label="Name">
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required />
       </Field>
@@ -67,7 +67,7 @@ function TeamForm({ initial, members, onDone }: { initial: TeamMember | null; me
         <input type="number" min={0} value={order} onChange={(e) => setOrder(e.target.value)} />
       </Field>
       <button type="submit" disabled={create.isPending || update.isPending}>
-        Save
+        {create.isPending || update.isPending ? <PendingLabel label="Saving team member">Save</PendingLabel> : <>Save</>}
       </button>
       <button type="button" onClick={onDone}>
         Cancel
@@ -87,7 +87,7 @@ export default function AdminTeamPage() {
 
   return (
     <div>
-      <h1>Team</h1>
+      <h1 data-anim="content">Team</h1>
       {editing ? (
         <TeamForm key={editing} initial={current} members={members} onDone={() => setEditing(null)} />
       ) : (
@@ -95,9 +95,9 @@ export default function AdminTeamPage() {
           Add a team member
         </button>
       )}
-      {team.isLoading ? <Loading /> : null}
+      {team.isLoading ? <Loading variant="rows" /> : null}
       <ErrorMessage error={team.error ?? remove.error} />
-      <ul>
+      <ul data-anim="content-list">
         {members.map((m) => (
           <li key={m.id}>
             {m.name} — {m.title}{' '}

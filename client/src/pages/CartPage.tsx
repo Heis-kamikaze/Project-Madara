@@ -16,7 +16,7 @@ export default function CartPage() {
     return (
       <section className="pt-6 text-center">
         <h1 className="sr-only">Your Bag</h1>
-        <p className="font-serif text-[17px] italic text-ink-soft">Your bag is empty.</p>
+        <p data-anim="content" className="font-serif text-[17px] italic text-ink-soft">Your bag is empty.</p>
         <Link to="/pieces" className="btn btn-outline btn-sm mt-5">
           Browse singles
         </Link>

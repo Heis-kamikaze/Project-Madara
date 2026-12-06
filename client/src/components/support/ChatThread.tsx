@@ -5,7 +5,7 @@ import { timeAgo } from '../../lib/swatch'
 import type { SupportConversation } from '../../types/api'
 import { IconSend } from '../icons'
 import ErrorMessage from '../ui/ErrorMessage'
-import Loading from '../ui/Loading'
+import Loading, { SkeletonBlock, PendingLabel } from '../ui/Loading'
 
 interface Props {
   conversation: SupportConversation
@@ -67,7 +67,7 @@ export default function ChatThread({ conversation, staff = false, tone = 'dark' 
 
   return (
     <section aria-label="Conversation" className="flex flex-col gap-3">
-      {isLoading ? <Loading /> : null}
+      {isLoading ? <Loading variant="chat" /> : null}
       <ErrorMessage error={error} />
       <ol ref={listRef} aria-live="polite" className="flex max-h-[44dvh] min-h-24 flex-col gap-2 overflow-y-auto pr-1">
         {messages?.map((m) => (
@@ -100,9 +100,10 @@ export default function ChatThread({ conversation, staff = false, tone = 'dark' 
           type="submit"
           aria-label="Send"
           disabled={send.isPending}
+          aria-busy={send.isPending}
           className={`flex size-8 flex-none items-center justify-center rounded-full ${dark ? 'bg-gold-light text-espresso' : 'bg-ink text-bg'}`}
         >
-          <IconSend className="size-3.5" />
+          {send.isPending ? <SkeletonBlock className="size-3.5 rounded-full !bg-current" /> : <IconSend className="size-3.5" />}
         </button>
       </form>
 
@@ -113,7 +114,7 @@ export default function ChatThread({ conversation, staff = false, tone = 'dark' 
           onClick={() => handoff.mutate(conversation.id)}
           className={`self-start text-[11px] underline underline-offset-4 ${dark ? 'text-white/70' : 'text-ink-soft'}`}
         >
-          Talk to a person
+          {handoff.isPending ? <PendingLabel label="Requesting a person">Talk to a person</PendingLabel> : <>Talk to a person</>}
         </button>
       ) : null}
       <ErrorMessage error={send.error ?? handoff.error} />

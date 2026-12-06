@@ -5,7 +5,7 @@ import { useMyConversations, useStartConversation } from '../../api/support'
 import { useAuth } from '../../auth/useAuth'
 import { timeAgo } from '../../lib/swatch'
 import ErrorMessage from '../ui/ErrorMessage'
-import Loading from '../ui/Loading'
+import Loading, { PendingLabel } from '../ui/Loading'
 import ChatThread from './ChatThread'
 
 /** The concierge conversation UI. Rendered inside the Help overlay and on the /support page. Always on a dark card. */
@@ -18,7 +18,7 @@ export default function HelpPanel({ initialMessage = '' }: { initialMessage?: st
   const [activeId, setActiveId] = useState<string | null>(null)
   const [text, setText] = useState(initialMessage)
 
-  if (status === 'loading') return <Loading />
+  if (status === 'loading') return <Loading variant="chat" />
   if (!signedIn) {
     const next = encodeURIComponent(location.pathname + location.search)
     return (
@@ -78,12 +78,12 @@ export default function HelpPanel({ initialMessage = '' }: { initialMessage?: st
           className="!rounded-[14px] !border-white/10 !bg-white/10 !text-on-dark placeholder:!text-white/50"
         />
         <button type="submit" disabled={start.isPending} className="btn btn-gold btn-block">
-          {start.isPending ? 'Sending…' : 'Start a conversation'}
+          {start.isPending ? <PendingLabel label="Sending…">Start a conversation</PendingLabel> : 'Start a conversation'}
         </button>
         <ErrorMessage error={start.error} />
       </form>
 
-      {conversations.isLoading ? <Loading /> : null}
+      {conversations.isLoading ? <Loading variant="rows" /> : null}
       {conversations.items.length > 0 ? (
         <div>
           <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/50">Your conversations</p>

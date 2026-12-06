@@ -1,5 +1,6 @@
+import { PendingLabel } from '../../components/ui/Loading'
 import { useState, type FormEvent } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useSendMessage } from '../../api/inbox'
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import Field from '../../components/ui/Field'
@@ -12,10 +13,10 @@ export default function AdminMessagesPage() {
   const location = useLocation()
   const candidate = location.state?.pieceReminder as { userId?: unknown; title?: unknown; code?: unknown } | undefined
   const reminder = typeof candidate?.userId === 'string' && typeof candidate.title === 'string' && typeof candidate.code === 'string' ? { userId: candidate.userId, title: candidate.title, code: candidate.code } : undefined
-  return <MessageComposer key={location.key} reminder={reminder} />
+  return <MessageComposer key={location.key} reminder={reminder} returnTo={location.state?.fromPieceMap === 'world' ? '/world' : '/admin/piece-map'} />
 }
 
-function MessageComposer({ reminder }: { reminder?: { userId: string; title: string; code: string } }) {
+function MessageComposer({ reminder, returnTo }: { reminder?: { userId: string; title: string; code: string }; returnTo: string }) {
   const send = useSendMessage()
   const [userId, setUserId] = useState(reminder?.userId ?? '')
   const [type, setType] = useState<InboxType>(reminder ? 'production' : 'general')
@@ -44,8 +45,8 @@ function MessageComposer({ reminder }: { reminder?: { userId: string; title: str
 
   return (
     <div>
-      <h1>Message a customer</h1>
-      {reminder ? <p className="mb-4 text-xs text-ink-soft">Review the recipient and reminder before sending. Nothing has been sent automatically.</p> : null}
+      <h1 data-anim="content">Message a customer</h1>
+      {reminder ? <div className="mb-4 space-y-2 text-xs text-ink-soft"><Link to={returnTo} className="underline">Back to piece map</Link><p>Review the recipient and reminder before sending. Nothing has been sent automatically.</p></div> : null}
       <form onSubmit={onSubmit}>
         <Field label="Customer id">
           <input value={userId} readOnly={!!reminder} onChange={(e) => setUserId(e.target.value)} required />
@@ -71,7 +72,7 @@ function MessageComposer({ reminder }: { reminder?: { userId: string; title: str
           <input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} /> Also send by email
         </label>
         <button type="submit" disabled={send.isPending}>
-          {send.isPending ? 'Sending…' : 'Send'}
+          {send.isPending ? <PendingLabel label="Sending…">Send</PendingLabel> : 'Send'}
         </button>
         {send.isSuccess ? <p role="status">Sent.</p> : null}
         <ErrorMessage error={send.error} />

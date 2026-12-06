@@ -13,14 +13,14 @@ export default function OrdersPage() {
   return (
     <section className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6">
       <h1 className="sr-only">My orders</h1>
-      {orders.isLoading ? <Loading /> : null}
+      {orders.isLoading ? <Loading variant="rows" /> : null}
       <ErrorMessage error={orders.error} />
       {!orders.isLoading && orders.items.length === 0 ? (
         <p className="font-serif text-[15px] italic text-ink-soft">
           No orders yet. <Link to="/pieces" className="underline underline-offset-4">Browse singles</Link>
         </p>
       ) : null}
-      <ul className="divide-y divide-line">
+      <ul data-anim="content-list" className="divide-y divide-line">
         {orders.items.map((o) => (
           <li key={o.id}>
             <Link to={`/account/orders/${o.id}`} className="flex items-center justify-between gap-3 py-3.5">

@@ -1,3 +1,4 @@
+import { PendingLabel } from '../components/ui/Loading'
 import { notify } from '../lib/toast'
 import { usePageMotion } from '../lib/usePageMotion'
 import { useState, type FormEvent } from 'react'
@@ -56,7 +57,7 @@ export default function LoginPage() {
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         </Field>
         <button type="submit" disabled={busy} className="btn btn-block">
-          {busy ? 'Signing in…' : 'Enter the Atelier'}
+          {busy ? <PendingLabel label="Signing in…">Enter the Atelier</PendingLabel> : 'Enter the Atelier'}
         </button>
         {error ? <p role="alert">{error}</p> : null}
       </form>

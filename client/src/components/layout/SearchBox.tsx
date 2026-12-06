@@ -1,3 +1,4 @@
+import Loading from '../ui/Loading'
 import { EASE, MOTION_OK, gsap, useGSAP } from '../../lib/anim'
 import { useRef, useState, type FocusEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -93,7 +94,7 @@ export default function SearchBox({ className = '', autoFocus = false, onDone, f
           className={`${floating ? 'absolute right-0 top-[calc(100%+8px)] z-50 w-[320px] rounded-[14px] border border-line bg-card p-2 shadow-[0_20px_40px_-20px_rgb(28_28_21/0.35)]' : 'mt-4'}`}
           data-anim="search-results"
         >
-          {results.isLoading ? <p className="px-3 py-2 text-xs italic text-ink-faint">Searching…</p> : null}
+          {results.isLoading ? <Loading variant="search" label="Searching pieces" className="px-2" /> : null}
           {results.data && results.data.length === 0 ? <p className="px-3 py-2 text-xs text-ink-faint">Nothing found for “{query}”.</p> : null}
           <ul>
             {results.data?.map((p) => (

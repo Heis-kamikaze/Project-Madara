@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useArchiveCollection, useCollections, useDeleteCollection, usePublishCollection } from '../../api/collections'
 import ErrorMessage from '../../components/ui/ErrorMessage'
-import Loading from '../../components/ui/Loading'
+import { TableSkeletonRows } from '../../components/ui/Loading'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { formatDate } from '../../lib/format'
@@ -15,11 +15,11 @@ export default function AdminCollectionsPage() {
 
   return (
     <div>
-      <h1>Collections</h1>
+      <h1 data-anim="content">Collections</h1>
       <p>
         <Link to="/admin/collections/new">New collection</Link>
       </p>
-      {isLoading ? <Loading /> : null}
+      {isLoading ? <span role="status" className="sr-only">Loading records</span> : null}
       <ErrorMessage error={error ?? publish.error ?? archive.error ?? remove.error} />
       <table>
         <thead>
@@ -30,7 +30,8 @@ export default function AdminCollectionsPage() {
             <th>Actions</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody data-anim="content-list">
+          {isLoading ? <TableSkeletonRows columns={4} /> : null}
           {data?.map((c) => (
             <tr key={c.id}>
               <td>

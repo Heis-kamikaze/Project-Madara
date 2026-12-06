@@ -1,3 +1,7 @@
+import { useReducedMotion } from '../hooks/useReducedMotion'
+import HeroBackgroundVideo from '../components/ui/HeroBackgroundVideo'
+import { hasSeenIntroToday, markIntroShown } from '../lib/dailyIntro'
+import Loading, { SkeletonBlock } from '../components/ui/Loading'
 import {
   useEffect,
   useLayoutEffect,
@@ -26,7 +30,7 @@ import { usePageMotion } from "../lib/usePageMotion";
  *  entered   The ordinary landing page.
  *
  * Choosing any other node in the circular menu simply goes to that page.
- * A page reload shows the intro again; coming back to "/" during the same visit skips it.
+ * The ring appears on the first landing-page visit of each browser-local calendar day.
  */
 type Phase = "intro" | "entering" | "entered";
 
@@ -41,8 +45,6 @@ interface Target {
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 const MORPH_MS = 900;
 
-let introSeen = false;
-
 const NODES = NAV_ENTRIES.map((entry, index) => {
   const angle = ((-90 + index * 45) * Math.PI) / 180;
   return {
@@ -55,37 +57,36 @@ const NODES = NAV_ENTRIES.map((entry, index) => {
 function IntroRing({
   leaving,
   onEnter,
-  onNavigate,
   reduceMotion,
 }: {
   leaving: boolean;
   onEnter: () => void;
-  onNavigate: () => void;
   reduceMotion: boolean;
 }) {
   return (
     <div
       data-anim="intro-ring"
       className="fixed inset-0 z-[46] flex flex-col items-center justify-center gap-8"
+      inert={leaving}
       // Fades out quickly so it is gone before the shrinking video reaches the page.
       style={{
         opacity: leaving ? 0 : 1,
         transition: reduceMotion ? "none" : "opacity 240ms ease",
-        pointerEvents: leaving ? "none" : "auto",
+        pointerEvents: "none",
       }}
     >
       <nav
         aria-label="Atelier"
+        style={{ pointerEvents: leaving ? "none" : "auto" }}
         className="relative size-[min(82vw,380px)] rounded-full border border-white/25 lg:size-[440px]"
       >
         {NODES.map((node) => (
           <Link
             key={node.key}
             to={node.to}
-            onClick={onNavigate}
             data-anim="node"
             style={{ left: `${node.left}%`, top: `${node.top}%` }}
-            className="absolute w-max min-w-16 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full px-1 py-1.5 text-center font-sans text-[11px] tracking-[0.05em] text-on-dark/90 transition-colors hover:text-gold-light focus-visible:outline-gold-light lg:text-[13px]"
+            className="absolute w-max min-w-16 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full px-1 py-1.5 text-center font-sans text-[11px] tracking-[0.05em] text-on-dark/90 transition-all ease-in-out hover:scale-130  hover:text-gold-light focus-visible:outline-gold-light lg:text-[13px]"
           >
             {node.label}
           </Link>
@@ -127,17 +128,13 @@ export default function LandingPage() {
   const l = landing.data;
 
   const [phase, setPhase] = useState<Phase>(() =>
-    introSeen ? "entered" : "intro",
+    hasSeenIntroToday() ? "entered" : "intro",
   );
   const [target, setTarget] = useState<Target | null>(null);
-  const [reduceMotion] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
+  const reduceMotion = useReducedMotion();
   const slotRef = useRef<HTMLElement>(null);
   const rootRef = usePageMotion<HTMLDivElement>({
-    revealKey: phase === "entered" ? `hero:${!!l?.subheadline}` : false,
+    revealKey: phase === "entered" && !landing.isLoading ? `hero:${!!l?.subheadline}` : false,
     listKey: phase === "entered" && pieces.data ? JSON.stringify(stream.map((piece) => piece.id)) : false,
     scroll: true,
     hero: "landing",
@@ -146,6 +143,7 @@ export default function LandingPage() {
   // While the intro is up: hide the topbar (CSS in aradam.css), freeze scrolling, start at the top.
   useLayoutEffect(() => {
     if (phase !== "intro") return;
+    markIntroShown();
     const root = document.documentElement;
     root.dataset.intro = "true";
     const previousOverflow = document.body.style.overflow;
@@ -162,7 +160,6 @@ export default function LandingPage() {
     if (phase !== "entering") return;
     const timer = setTimeout(
       () => {
-        introSeen = true;
         setPhase("entered");
       },
       reduceMotion ? 0 : MORPH_MS + 60,
@@ -249,15 +246,12 @@ export default function LandingPage() {
           className="overflow-hidden bg-dark-surface"
         >
           {l?.heroVideoUrl ? (
-            <video
+            <HeroBackgroundVideo
               src={l.heroVideoUrl}
               poster={l.heroPosterUrl ?? undefined}
-              autoPlay
-              muted
-              loop
-              playsInline
-              aria-hidden="true"
-              className="size-full object-cover"
+              key={`${l.heroVideoUrl}:${reduceMotion ? "still" : "motion"}`}
+              autoPlay={!reduceMotion}
+              showControl={phase !== "entering"}
               style={videoStyle}
             />
           ) : (
@@ -276,14 +270,14 @@ export default function LandingPage() {
           />
 
           <div
-            className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-dark-surface/75 via-dark-surface/20 to-transparent p-5 text-on-dark lg:p-10"
+            className="on-dark absolute inset-x-0 bottom-0 bg-gradient-to-t from-dark-surface/75 via-dark-surface/20 to-transparent p-5 text-on-dark lg:p-10"
             style={fade(!intro, 450)}
           >
             <h1
               data-anim="reveal"
               className="text-[clamp(28px,5vw,56px)] leading-[1.05]"
             >
-              {l?.headline ?? "Aradam"}
+              {landing.isLoading ? <><span className="sr-only" role="status">Loading headline</span><SkeletonBlock className="h-[1em] w-40 max-w-full sm:w-64" /></> : l?.headline ?? "Aradam"}
             </h1>
             {l?.subheadline ? (
               <p
@@ -302,7 +296,6 @@ export default function LandingPage() {
           reduceMotion={reduceMotion}
           leaving={phase === "entering"}
           onEnter={enter}
-          onNavigate={() => (introSeen = true)}
         />
       ) : null}
 
@@ -321,7 +314,7 @@ export default function LandingPage() {
         <div className="mt-3 flex flex-wrap items-end justify-between gap-3 lg:mt-5">
           <div>
             <p className="tag">
-              {featured.data?.collection
+              {featured.isLoading ? <><span className="sr-only" role="status">Loading featured collection</span><SkeletonBlock className="h-3 w-32" /></> : featured.data?.collection
                 ? featured.data.collection.title
                 : "Current runway film"}
             </p>
@@ -344,6 +337,8 @@ export default function LandingPage() {
         <p className="mb-3 text-[10px] uppercase tracking-[0.08em] text-ink-faint">
           Peices across Aradam...
         </p>
+        {pieces.isLoading ? <Loading variant="cards" label="Loading pieces" /> : null}
+        <ErrorMessage error={pieces.error} />
         <ul
           data-anim="stagger"
           className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-6"

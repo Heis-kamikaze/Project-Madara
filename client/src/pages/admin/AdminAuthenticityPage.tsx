@@ -1,9 +1,10 @@
+import SkeletonImage from '../../components/ui/SkeletonImage'
 import { useState, type FormEvent } from 'react'
 import { useAuthenticityCodes, useGenerateCodes } from '../../api/authenticity'
 import { useProducts } from '../../api/products'
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import Field from '../../components/ui/Field'
-import Loading from '../../components/ui/Loading'
+import Loading, { PendingLabel } from '../../components/ui/Loading'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { formatDate } from '../../lib/format'
 
@@ -28,10 +29,10 @@ export default function AdminAuthenticityPage() {
 
   return (
     <div>
-      <h1>QR codes</h1>
+      <h1 data-anim="content">QR codes</h1>
       <form onSubmit={onSubmit}>
         <Field label="Piece">
-          <select value={productId} onChange={(e) => setProductId(e.target.value)} required>
+          <select disabled={products.isLoading} value={productId} onChange={(e) => setProductId(e.target.value)} required>
             <option value="">Choose a piece</option>
             {products.data?.map((p) => (
               <option key={p.id} value={p.id}>
@@ -40,25 +41,27 @@ export default function AdminAuthenticityPage() {
             ))}
           </select>
         </Field>
+        {products.isLoading ? <Loading variant="inline" label="Loading products" /> : null}
+        <ErrorMessage error={products.error} />
         <Field label="How many codes?" hint="Up to 50 at a time">
           <input type="number" min={1} max={50} value={quantity} onChange={(e) => setQuantity(e.target.value)} required />
         </Field>
         <button type="submit" disabled={generate.isPending}>
-          {generate.isPending ? 'Generating…' : 'Generate codes'}
+          {generate.isPending ? <PendingLabel label="Generating…">Generate codes</PendingLabel> : 'Generate codes'}
         </button>
         <ErrorMessage error={generate.error} />
       </form>
 
-      <h2>Recent codes</h2>
+      <h2 data-anim="content">Recent codes</h2>
       <button type="button" onClick={() => window.print()}>
         Print this page
       </button>
-      {codes.isLoading ? <Loading /> : null}
+      {codes.isLoading ? <Loading variant="rows" /> : null}
       <ErrorMessage error={codes.error} />
-      <ul>
+      <ul data-anim="content-list">
         {codes.data?.map((c) => (
           <li key={c.id} data-status={c.status}>
-            <img src={c.qrUrl} alt={`QR code ${c.code}`} width={120} height={120} />
+            <SkeletonImage src={c.qrUrl} alt={`QR code ${c.code}`} width={120} height={120} />
             <p>
               <code>{c.code}</code>
             </p>

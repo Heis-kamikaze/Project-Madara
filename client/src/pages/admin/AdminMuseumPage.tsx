@@ -4,7 +4,7 @@ import { useCreateMuseumEntry, useDeleteMuseumEntry, useMuseum, useUpdateMuseumE
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import Field from '../../components/ui/Field'
 import ImageUploader from '../../components/ui/ImageUploader'
-import Loading from '../../components/ui/Loading'
+import Loading, { PendingLabel } from '../../components/ui/Loading'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import type { MuseumEntry } from '../../types/api'
 
@@ -40,7 +40,7 @@ function MuseumForm({ initial, onDone }: { initial: MuseumEntry | null; onDone: 
 
   return (
     <form onSubmit={onSubmit}>
-      <h2>{initial ? 'Edit entry' : 'New entry'}</h2>
+      <h2 data-anim="content">{initial ? 'Edit entry' : 'New entry'}</h2>
       <Field label="Title">
         <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required />
       </Field>
@@ -58,7 +58,7 @@ function MuseumForm({ initial, onDone }: { initial: MuseumEntry | null; onDone: 
         <input type="number" min={0} value={order} onChange={(e) => setOrder(e.target.value)} />
       </Field>
       <button type="submit" disabled={create.isPending || update.isPending}>
-        Save
+        {create.isPending || update.isPending ? <PendingLabel label="Saving museum entry">Save</PendingLabel> : <>Save</>}
       </button>
       <button type="button" onClick={onDone}>
         Cancel
@@ -77,7 +77,7 @@ export default function AdminMuseumPage() {
 
   return (
     <div>
-      <h1>Museum</h1>
+      <h1 data-anim="content">Museum</h1>
       {editing ? (
         <MuseumForm key={editing} initial={current} onDone={() => setEditing(null)} />
       ) : (
@@ -85,9 +85,9 @@ export default function AdminMuseumPage() {
           New entry
         </button>
       )}
-      {isLoading ? <Loading /> : null}
+      {isLoading ? <Loading variant="rows" /> : null}
       <ErrorMessage error={error ?? remove.error} />
-      <ul>
+      <ul data-anim="content-list">
         {data?.map((entry) => (
           <li key={entry.id}>
             {entry.title} · {entry.published ? 'published' : 'draft'}{' '}

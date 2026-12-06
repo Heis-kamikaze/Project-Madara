@@ -4,7 +4,7 @@ import { useAllOrders, useUpdateOrderStatus, type StaffOrderStatus } from '../..
 import { useAuth } from '../../auth/useAuth'
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import LoadMore from '../../components/ui/LoadMore'
-import Loading from '../../components/ui/Loading'
+import Loading, { PendingLabel } from '../../components/ui/Loading'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { formatDate, formatNaira, humanize } from '../../lib/format'
@@ -35,7 +35,7 @@ function OrderRow({ order }: { order: Order }) {
         <summary>
           {order.orderNumber} · {order.userEmail ?? order.userId} · {formatNaira(order.totalNgn)} · <StatusBadge status={order.status} /> · {formatDate(order.createdAt)}
         </summary>
-        <ul>
+        <ul data-anim="content-list">
           {order.items.map((i) => (
             <li key={`${i.productId}:${i.size ?? ''}`}>
               {i.title}
@@ -68,7 +68,7 @@ function OrderRow({ order }: { order: Order }) {
                   update.mutate({ id: order.id, status: s, note: note.trim() || undefined })
                 }}
               >
-                Mark {humanize(s).toLowerCase()}
+                {update.isPending ? <PendingLabel label="Updating order">Mark {humanize(s).toLowerCase()}</PendingLabel> : <>Mark {humanize(s).toLowerCase()}</>}
               </button>
             ))}
           </div>
@@ -86,7 +86,7 @@ export default function AdminOrdersPage() {
 
   return (
     <div>
-      <h1>Orders</h1>
+      <h1 data-anim="content">Orders</h1>
       <label>
         <span>Status</span>
         <select value={status} onChange={(e) => setStatus(e.target.value as OrderStatus | '')}>
@@ -98,9 +98,9 @@ export default function AdminOrdersPage() {
           ))}
         </select>
       </label>
-      {orders.isLoading ? <Loading /> : null}
+      {orders.isLoading ? <Loading variant="rows" /> : null}
       <ErrorMessage error={orders.error} />
-      <ul>
+      <ul data-anim="content-list">
         {orders.items.map((o) => (
           <OrderRow key={o.id} order={o} />
         ))}

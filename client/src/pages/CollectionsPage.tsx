@@ -77,7 +77,7 @@ export default function CollectionsPage() {
 
       {archived ? <p className="mt-4 max-w-md text-[12px] leading-relaxed text-ink-soft">Collections whose window has closed or that sold out. They can be viewed but not ordered.</p> : null}
 
-      {isLoading ? <Loading /> : null}
+      {isLoading ? <Loading variant="cards" /> : null}
       <ErrorMessage error={error} />
       {data && data.length === 0 ? <p className="mt-8 text-[13px] text-ink-faint">{archived ? 'The archive is empty.' : 'No collections are open right now.'}</p> : null}
       <ul data-anim="stagger" className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-6">

@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAddComment, useComments, useDeleteComment, useDeletePost, useHidePost, usePost } from '../api/community'
 import { useAuth } from '../auth/useAuth'
 import ErrorMessage from '../components/ui/ErrorMessage'
-import Loading from '../components/ui/Loading'
+import Loading, { PendingLabel } from '../components/ui/Loading'
 import Media from '../components/ui/Media'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { formatDate, humanize } from '../lib/format'
@@ -25,7 +25,7 @@ export default function PostPage() {
 
   const motionRoot = usePageMotion({ revealKey: !post.isLoading && !post.error && post.data ? post.data.id : false })
 
-  if (post.isLoading) return <Loading />
+  if (post.isLoading) return <Loading variant="feed" />
   if (post.error || !post.data) return <ErrorMessage error={post.error ?? new Error('Post not found')} />
   const p = post.data
 
@@ -83,8 +83,8 @@ export default function PostPage() {
       <ErrorMessage error={deletePost.error ?? hidePost.error} />
 
       <h2 className="mt-10 font-serif text-[18px]">Comments ({p.commentCount})</h2>
-      {comments.isLoading ? <Loading /> : null}
-      <ul className="mt-2 divide-y divide-line">
+      {comments.isLoading ? <Loading variant="rows" /> : null}
+      <ul data-anim="content-list" className="mt-2 divide-y divide-line">
         {comments.data?.map((c) => (
           <li key={c.id} className="py-3">
             <p className="text-[12px] font-semibold">
@@ -108,7 +108,7 @@ export default function PostPage() {
             <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} rows={3} required />
           </label>
           <button type="submit" disabled={addComment.isPending} className="btn self-start">
-            Comment
+            {addComment.isPending ? <PendingLabel label="Posting comment">Comment</PendingLabel> : <>Comment</>}
           </button>
           <ErrorMessage error={addComment.error} />
         </form>
