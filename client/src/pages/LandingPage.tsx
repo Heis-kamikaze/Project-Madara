@@ -15,13 +15,7 @@ import ErrorMessage from "../components/ui/ErrorMessage";
 import ProductCard from "../components/ui/ProductCard";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { dailyShuffle } from "../lib/swatch";
-import {
-  EASE as GSAP_EASE,
-  MOTION_OK,
-  ScrollTrigger,
-  gsap,
-  useGSAP,
-} from "../lib/anim";
+import { usePageMotion } from "../lib/usePageMotion";
 
 /**
  * Landing flow
@@ -62,10 +56,12 @@ function IntroRing({
   leaving,
   onEnter,
   onNavigate,
+  reduceMotion,
 }: {
   leaving: boolean;
   onEnter: () => void;
   onNavigate: () => void;
+  reduceMotion: boolean;
 }) {
   return (
     <div
@@ -74,7 +70,7 @@ function IntroRing({
       // Fades out quickly so it is gone before the shrinking video reaches the page.
       style={{
         opacity: leaving ? 0 : 1,
-        transition: "opacity 240ms ease",
+        transition: reduceMotion ? "none" : "opacity 240ms ease",
         pointerEvents: leaving ? "none" : "auto",
       }}
     >
@@ -89,7 +85,7 @@ function IntroRing({
             onClick={onNavigate}
             data-anim="node"
             style={{ left: `${node.left}%`, top: `${node.top}%` }}
-            className="absolute w-max min-w-16 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full px-1 py-1.5 text-center font-sans text-[11px] tracking-[0.05em] text-bg/90 transition-colors hover:text-gold-light focus-visible:outline-gold-light lg:text-[13px]"
+            className="absolute w-max min-w-16 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full px-1 py-1.5 text-center font-sans text-[11px] tracking-[0.05em] text-on-dark/90 transition-colors hover:text-gold-light focus-visible:outline-gold-light lg:text-[13px]"
           >
             {node.label}
           </Link>
@@ -100,7 +96,7 @@ function IntroRing({
           onClick={onEnter}
           aria-label="Enter Aradam"
           data-anim="intro-enter"
-          className="absolute inset-[17%] flex flex-col items-center justify-center rounded-full border border-gold-light/30 bg-ink/60 text-bg backdrop-blur-sm transition-colors hover:bg-ink/75 focus-visible:outline-gold-light"
+          className="absolute inset-[17%] flex flex-col items-center justify-center rounded-full border border-gold-light/30 bg-dark-surface/60 text-on-dark backdrop-blur-sm transition-colors hover:bg-dark-surface/75 focus-visible:outline-gold-light"
         >
           <span className="font-sans text-[17px] italic tracking-[0.1em] lg:text-[22px]">
             ARADAM
@@ -110,7 +106,7 @@ function IntroRing({
           </span>
         </button>
       </nav>
-      <p className="text-[10px] uppercase tracking-[0.16em] text-bg/70">
+      <p className="text-[10px] uppercase tracking-[0.16em] text-on-dark/70">
         Tap the centre to enter
       </p>
     </div>
@@ -140,45 +136,12 @@ export default function LandingPage() {
       window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
   const slotRef = useRef<HTMLElement>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
-
-  // Wait until the intro has finished and the product data has arrived.
-  const ready = phase === "entered" && pieces.data !== undefined;
-
-  useGSAP(
-    () => {
-      if (!ready) return;
-      const mm = gsap.matchMedia();
-      mm.add(MOTION_OK, () => {
-        gsap.from('[data-anim="reveal"]', {
-          opacity: 0,
-          y: 20,
-          duration: 0.7,
-          ease: GSAP_EASE,
-        });
-
-        const items = gsap.utils.toArray<HTMLElement>(
-          '[data-anim="stagger"] > li',
-        );
-        gsap.set(items, { opacity: 0, y: -30 });
-        ScrollTrigger.batch(items, {
-          start: "top 92%",
-          once: true,
-          onEnter: (batch) =>
-            gsap.to(batch, {
-              opacity: 1,
-              y: 0,
-              duration: 0.6,
-              ease: GSAP_EASE,
-              stagger: 0.08,
-              overwrite: true,
-            }),
-        });
-      });
-      return () => mm.revert();
-    },
-    { scope: rootRef, dependencies: [ready], revertOnUpdate: true },
-  );
+  const rootRef = usePageMotion<HTMLDivElement>({
+    revealKey: phase === "entered" ? `hero:${!!l?.subheadline}` : false,
+    listKey: phase === "entered" && pieces.data ? JSON.stringify(stream.map((piece) => piece.id)) : false,
+    scroll: true,
+    hero: "landing",
+  });
 
   // While the intro is up: hide the topbar (CSS in aradam.css), freeze scrolling, start at the top.
   useLayoutEffect(() => {
@@ -283,7 +246,7 @@ export default function LandingPage() {
           data-anim="hero-stage"
           data-phase={phase}
           style={stageStyle}
-          className="overflow-hidden bg-ink"
+          className="overflow-hidden bg-dark-surface"
         >
           {l?.heroVideoUrl ? (
             <video
@@ -308,12 +271,12 @@ export default function LandingPage() {
           {/* Darkens the blurred video so the circular menu reads clearly. */}
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-ink/40"
+            className="absolute inset-0 bg-dark-surface/40"
             style={fade(intro)}
           />
 
           <div
-            className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/75 via-ink/20 to-transparent p-5 text-bg lg:p-10"
+            className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-dark-surface/75 via-dark-surface/20 to-transparent p-5 text-on-dark lg:p-10"
             style={fade(!intro, 450)}
           >
             <h1
@@ -325,7 +288,7 @@ export default function LandingPage() {
             {l?.subheadline ? (
               <p
                 data-anim="reveal"
-                className="mt-2 max-w-[520px] text-[13px] text-bg/80 lg:text-[15px]"
+                className="mt-2 max-w-[520px] text-[13px] text-on-dark/80 lg:text-[15px]"
               >
                 {l.subheadline}
               </p>
@@ -336,6 +299,7 @@ export default function LandingPage() {
 
       {phase !== "entered" ? (
         <IntroRing
+          reduceMotion={reduceMotion}
           leaving={phase === "entering"}
           onEnter={enter}
           onNavigate={() => (introSeen = true)}

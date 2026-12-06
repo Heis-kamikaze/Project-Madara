@@ -1,3 +1,4 @@
+import { usePageMotion } from '../lib/usePageMotion'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useCollections, type CollectionFilters } from '../api/collections'
@@ -28,6 +29,8 @@ export default function CollectionsPage() {
     releaseTo: to ? new Date(`${to}T23:59:59`).toISOString() : undefined,
   })
 
+  const motionRoot = usePageMotion({ listKey: data ? JSON.stringify(data.map((collection) => collection.id)) : false, scroll: true })
+
   const tab = (isArchive: boolean, label: string) => (
     <button
       type="button"
@@ -41,7 +44,7 @@ export default function CollectionsPage() {
   )
 
   return (
-    <section className="pt-2 lg:pt-6">
+    <section ref={motionRoot} className="pt-2 lg:pt-6">
       <h1 className="sr-only">{archived ? 'Archive' : 'Collections'}</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label="Collections view" className="flex gap-2">

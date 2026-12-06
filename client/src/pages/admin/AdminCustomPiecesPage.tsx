@@ -27,20 +27,25 @@ export default function AdminCustomPiecesPage() {
   const [status2, setStatus2] = useState<'in_production' | 'ready' | 'delivered'>('ready')
 
   async function onCreate(e: FormEvent) {
-    e.preventDefault()
-    await create.mutateAsync({
-      userId: userId.trim(),
-      consultationId: consultationId.trim() || undefined,
-      title: title.trim(),
-      story: story.trim() || undefined,
-      imageUrls: images,
-      status,
-      notes: notes.trim() || undefined,
-    })
-    setTitle('')
-    setStory('')
-    setNotes('')
-    setImages([])
+    try {
+      e.preventDefault()
+      await create.mutateAsync({
+        userId: userId.trim(),
+        consultationId: consultationId.trim() || undefined,
+        title: title.trim(),
+        story: story.trim() || undefined,
+        imageUrls: images,
+        status,
+        notes: notes.trim() || undefined,
+      })
+      setTitle('')
+      setStory('')
+      setNotes('')
+      setImages([])
+    } catch {
+      // The mutation cache reports the failure; keep the form intact.
+      return
+    }
   }
 
   function onStatus(e: FormEvent) {

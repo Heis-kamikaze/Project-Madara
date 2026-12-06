@@ -12,12 +12,13 @@ import {
   type User,
 } from 'firebase/auth'
 import { api, errorMessage } from '../lib/api'
+import { notify } from '../lib/toast'
 import { auth } from '../lib/firebase'
 import type { AuthMe, Permission } from '../types/api'
 import { AuthContext, type AuthState } from './context'
 
 /** Cache entries that belong to the signed-in person. Public pages (catalogue, museum, team…) are left alone. */
-const PRIVATE_ROOTS = new Set(['orders', 'consultations', 'closet', 'inbox', 'support', 'users', 'admin', 'payments'])
+const PRIVATE_ROOTS = new Set(['orders', 'consultations', 'closet', 'inbox', 'support', 'users', 'admin', 'payments', 'order-map-private', 'piece-map-private'])
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
@@ -30,6 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signingUp = useRef(false)
   // True once someone has been signed in during this visit, so we only wipe private data on a real sign-out.
   const hadUser = useRef(false)
+  const lastUid = useRef<string | null>(null)
 
   const loadMe = useCallback(async (displayName?: string | null): Promise<void> => {
     let res = await api.get<AuthMe>('/auth/me')
@@ -38,12 +40,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api.post('/auth/register', displayName ? { displayName } : {})
       res = await api.get<AuthMe>('/auth/me')
     }
+    if (res.data.role === 'customer' || !res.data.permissions.includes('orders:read')) {
+      void queryClient.cancelQueries({ queryKey: ['order-map-private'] })
+      queryClient.removeQueries({ queryKey: ['order-map-private'] })
+    }
+    if (res.data.role === 'customer' || !res.data.permissions.includes('authenticity:manage')) {
+      void queryClient.cancelQueries({ queryKey: ['piece-map-private'] })
+      queryClient.removeQueries({ queryKey: ['piece-map-private'] })
+    }
     setMe(res.data)
-  }, [])
+  }, [queryClient])
 
   useEffect(() => {
     return onAuthStateChanged(auth, async (user) => {
       if (signingUp.current) return
+      if (lastUid.current !== (user?.uid ?? null)) {
+        void queryClient.cancelQueries({ queryKey: ['order-map-private'] })
+        queryClient.removeQueries({ queryKey: ['order-map-private'] })
+        void queryClient.cancelQueries({ queryKey: ['piece-map-private'] })
+        queryClient.removeQueries({ queryKey: ['piece-map-private'] })
+        lastUid.current = user?.uid ?? null
+      }
       setFirebaseUser(user)
       if (!user) {
         setMe(null)
@@ -66,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         setMe(null)
         setBootError(errorMessage(err))
+        notify('error', 'Unable to load your account', 'You are signed in. Reload to reconnect to Aradam.', 'auth:profile')
       }
       setStatus('signedIn')
     })
@@ -102,7 +120,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signOut = useCallback(async () => {
-    await firebaseSignOut(auth)
+    try {
+      await firebaseSignOut(auth)
+      notify('info', 'Signed out')
+    } catch { notify('error', 'Unable to sign out', 'Please try again.') }
   }, [])
 
   const refresh = useCallback(async () => {

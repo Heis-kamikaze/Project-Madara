@@ -10,7 +10,7 @@ export const useVerifyCode = (code: string | undefined) =>
 export type ClaimInput = { code: string; shareLocation: boolean; country?: string; state?: string }
 
 export const useClaimPiece = () =>
-  useApiMutation((body: ClaimInput) => api.post<ClaimResult>('/authenticity/claim', body), [['authenticity'], ['closet'], ['map']])
+  useApiMutation((body: ClaimInput) => api.post<ClaimResult>('/authenticity/claim', body), [['authenticity'], ['closet'], ['map'], ['piece-map-private']], 'Piece authenticated')
 
 export const useMapRegions = () => useGetEnvelope<MapRegion[]>(['map'], '/map/regions')
 
@@ -20,5 +20,6 @@ export const useAuthenticityCodes = () => useGet<AuthenticityCode[]>(['authentic
 export const useGenerateCodes = () =>
   useApiMutation(
     (body: { productId: string; quantity: number }) => api.post<AuthenticityCode[]>('/authenticity/codes', body),
-    [['authenticity', 'codes']],
+    [['authenticity', 'codes'], ['piece-map-private']],
+    'QR codes generated',
   )

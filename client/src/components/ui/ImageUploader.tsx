@@ -1,3 +1,4 @@
+import { notify } from '../../lib/toast'
 import { useState, type ChangeEvent } from 'react'
 import { errorMessage } from '../../lib/api'
 import type { UploadedFile } from '../../types/api'
@@ -24,8 +25,10 @@ export default function ImageUploader({ value, onChange, upload, max = 8, label 
     try {
       const uploaded = await Promise.all(files.map((f) => upload(f)))
       onChange([...value, ...uploaded.map((u) => u.url)])
+      notify('success', 'Upload complete')
     } catch (err) {
       setError(errorMessage(err))
+      notify('error', 'Upload failed', 'Please check the file and try again.')
     } finally {
       setBusy(false)
     }

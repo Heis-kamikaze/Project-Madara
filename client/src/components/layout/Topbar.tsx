@@ -1,5 +1,6 @@
 import { Link, useLocation, useMatches, useNavigate } from 'react-router-dom'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { EASE, MOTION_OK, ScrollTrigger, gsap, useGSAP } from '../../lib/anim'
 import { useUnreadCount } from '../../api/inbox'
 import { useAuth } from '../../auth/useAuth'
 import { useCart } from '../../cart/useCart'
@@ -53,9 +54,72 @@ export default function Topbar() {
 
   const unreadCount = unread?.unread ?? 0
 
+  const headerRef = useRef<HTMLElement>(null)
+  useGSAP(() => {
+    const header = headerRef.current
+    if (!header) return
+    const mm = gsap.matchMedia()
+    mm.add(MOTION_OK, (context) => {
+      let hidden = false
+      let last = window.scrollY
+      const locked = () => searchOpen || !!header.querySelector('[data-anim="radial-menu"][data-open="true"]') || !!header.querySelector('[data-anim="search-results"]') || header.contains(document.activeElement) || document.documentElement.dataset.intro === 'true'
+      const showNow = () => {
+        hidden = false
+        // A transformed header becomes the containing block for the fixed radial menu.
+        // Clear the transform before a menu opens or a keyboard user focuses the header.
+        gsap.killTweensOf(header)
+        context.add(() => gsap.set(header, { clearProps: 'transform' }))
+      }
+      const move = (hide: boolean) => {
+        if (hide === hidden) return
+        hidden = hide
+        context.add(() => gsap.to(header, {
+          yPercent: hide ? -100 : 0,
+          duration: 0.32,
+          ease: EASE,
+          overwrite: true,
+          onComplete: () => {
+            if (!hidden) context.add(() => gsap.set(header, { clearProps: 'transform' }))
+          },
+        }))
+      }
+      const trigger = ScrollTrigger.create({
+        start: 0,
+        end: 'max',
+        onUpdate: (self) => {
+          const current = self.scroll()
+          if (locked()) {
+            if (hidden || header.style.transform) showNow()
+            last = current
+            return
+          }
+          if (current <= 8) {
+            move(false)
+            last = current
+            return
+          }
+          if (Math.abs(current - last) < 10) return
+          move(current > last && current > header.offsetHeight + 12)
+          last = current
+        },
+      })
+      const observer = new MutationObserver(() => { if (locked()) showNow() })
+      observer.observe(header, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-open'] })
+      header.addEventListener('focusin', showNow)
+      header.addEventListener('pointerdown', showNow)
+      return () => {
+        trigger.kill()
+        observer.disconnect()
+        header.removeEventListener('focusin', showNow)
+        header.removeEventListener('pointerdown', showNow)
+      }
+    })
+    return () => mm.revert()
+  }, { scope: headerRef, dependencies: [location.pathname, location.search, searchOpen], revertOnUpdate: true })
+
   return (
     <>
-      <header className="sticky top-0 z-40 bg-linear-to-b from-bg/95 to-transparent" data-anim="topbar">
+      <header ref={headerRef} className="sticky top-0 z-40 bg-linear-to-b from-bg/95 to-transparent" data-anim="topbar">
         {/* ── Small screens ───────────────────────────── */}
         <div className="grid h-14 grid-cols-[68px_minmax(0,1fr)_68px] items-center px-[18px] lg:hidden">
           {/* Left: radial menu (main pages) or back arrow (sub-pages) */}
@@ -128,7 +192,7 @@ export default function Topbar() {
             <Link
               to="/cart"
               aria-label={`Bag${count > 0 ? `, ${count} items` : ''}`}
-              className="relative flex size-[34px] items-center justify-center rounded-full border border-line bg-white/60 hover:bg-bg-alt"
+              className="relative flex size-[34px] items-center justify-center rounded-full border border-line bg-surface hover:bg-bg-alt"
             >
               <IconBag />
               {count > 0 ? (
@@ -139,7 +203,7 @@ export default function Topbar() {
               <Link
                 to="/account/inbox"
                 aria-label={`Inbox${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
-                className="relative flex size-[34px] items-center justify-center rounded-full border border-line bg-white/60 hover:bg-bg-alt"
+                className="relative flex size-[34px] items-center justify-center rounded-full border border-line bg-surface hover:bg-bg-alt"
               >
                 <IconMail />
                 {unreadCount > 0 ? <span className="absolute right-0.5 top-0.5 size-2 rounded-full bg-gold" /> : null}
@@ -148,7 +212,7 @@ export default function Topbar() {
             <Link
               to={signedIn ? '/account' : '/login'}
               aria-label={signedIn ? 'Account' : 'Sign in'}
-              className="flex size-[34px] items-center justify-center rounded-full border border-line bg-white/60 hover:bg-bg-alt"
+              className="flex size-[34px] items-center justify-center rounded-full border border-line bg-surface hover:bg-bg-alt"
             >
               <IconUser />
             </Link>

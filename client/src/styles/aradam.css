@@ -26,6 +26,14 @@
   --color-burnt: #b5471a;
   --color-sun: #d98f0e;
   --color-espresso: #2e1a16;
+  --color-surface: rgb(255 255 255 / 0.6);
+  --color-surface-subtle: rgb(255 255 255 / 0.5);
+  --color-action-hover: #2e1a16;
+  /* Brand surfaces that are intentionally dark in both themes. */
+  --color-dark-surface: #1c1c15;
+  --color-on-dark: #fdf9ee;
+  --color-scrim: #0c0b08;
+  --color-art-burnt: #b5471a;
 
   /*
    * ONE typeface across the whole app. Neue Montreal is a paid font, so 'Instrument Sans' (free, Google Fonts)
@@ -37,6 +45,26 @@
   --font-serif: 'Neue Montreal', 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   --breakpoint-xs: 26rem;
+}
+
+/* Theme tokens are inherited by every route, including lazy pages, staff tools and overlays. */
+:root { color-scheme: light; }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: #171612;
+  --color-bg-alt: #23211d;
+  --color-card: #292620;
+  --color-ink: #f4eee2;
+  --color-ink-soft: #c9c0b1;
+  --color-ink-faint: #a79e90;
+  --color-gold: #d9b77d;
+  --color-gold-bright: #e7c58b;
+  --color-line: #484237;
+  --color-muted: #a79e90;
+  --color-burnt: #f2a17f;
+  --color-surface: #292620;
+  --color-surface-subtle: #23211d;
+  --color-action-hover: #d9b77d;
 }
 
 /* ───────────────────────── Base ───────────────────────── */
@@ -71,7 +99,7 @@
   textarea {
     width: 100%;
     border: 1px solid var(--color-line);
-    background: rgb(255 255 255 / 0.6);
+    background: var(--color-surface);
     border-radius: 6px;
     padding: 12px 14px;
     font-size: 13px;
@@ -122,7 +150,7 @@
   /* Buttons without a class get the quiet outline pill; submit buttons get the solid one. */
   button:where(:not([class])) {
     border: 1px solid var(--color-line);
-    background: rgb(255 255 255 / 0.6);
+    background: var(--color-surface);
     border-radius: 999px;
     padding: 9px 16px;
     font-size: 11px;
@@ -138,7 +166,7 @@
     color: var(--color-bg);
     padding: 12px 20px;
   }
-  button[type='submit']:where(:not([class])):hover { background: var(--color-espresso); }
+  button[type='submit']:where(:not([class])):hover { background: var(--color-action-hover); border-color: var(--color-action-hover); }
 
   a:where(:not([class])) {
     color: var(--color-gold);
@@ -189,7 +217,7 @@
     cursor: pointer;
     transition: background-color 0.2s, color 0.2s, border-color 0.2s;
   }
-  .btn:hover { background: var(--color-espresso); border-color: var(--color-espresso); }
+  .btn:hover { background: var(--color-action-hover); border-color: var(--color-action-hover); }
   .btn-outline { background: transparent; color: var(--color-ink); border-color: var(--color-line); }
   .btn-outline:hover { background: var(--color-bg-alt); border-color: var(--color-line); }
   .btn-gold { background: var(--color-gold-light); color: var(--color-espresso); border-color: var(--color-gold-light); }
@@ -216,7 +244,7 @@
   .card {
     border: 1px solid var(--color-line);
     border-radius: 10px;
-    background: rgb(255 255 255 / 0.5);
+    background: var(--color-surface-subtle);
   }
   .no-scrollbar { scrollbar-width: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -230,7 +258,7 @@
     pointer-events: none;
     background-image: radial-gradient(circle at 30% 20%, rgb(255 255 255 / 0.18), transparent 60%);
   }
-  .sw-flame { background: linear-gradient(155deg, var(--color-burnt) 0%, var(--color-sun) 45%, var(--color-burgundy) 100%); }
+  .sw-flame { background: linear-gradient(155deg, var(--color-art-burnt) 0%, var(--color-sun) 45%, var(--color-burgundy) 100%); }
   .sw-espresso { background: linear-gradient(155deg, #4a2e1f 0%, var(--color-espresso) 100%); }
   .sw-clay { background: linear-gradient(155deg, #a9744a 0%, #6e4526 100%); }
   .sw-linen { background: linear-gradient(155deg, #c9bfa6 0%, #8f8368 100%); }
@@ -241,6 +269,25 @@
   .sw-video { background: linear-gradient(200deg, #7a3a1a 0%, #2c1712 55%, #100b09 100%); }
   .sw-vase { background: radial-gradient(circle at 50% 30%, #f4ecd8, #cbbf9e 60%, #a89a76 100%); }
   .sw-map { background: linear-gradient(160deg, #2e5f4f, #173226); }
+}
+
+/* Concierge/map/menu are intentionally dark, even when the main app is light. */
+.on-dark {
+  color-scheme: dark;
+  --color-bg: #1c1c15;
+  --color-bg-alt: #292620;
+  --color-card: #292620;
+  --color-action-hover: #d9b77d;
+  --color-ink: #fdf9ee;
+  --color-ink-soft: #e0d8c9;
+  --color-ink-faint: #b9b2a4;
+  --color-gold: #fedeaa;
+  --color-gold-bright: #e7c58b;
+  --color-line: #57534b;
+  --color-muted: #b9b2a4;
+  --color-burnt: #f2a17f;
+  --color-surface: rgb(255 255 255 / 0.10);
+  --color-surface-subtle: rgb(255 255 255 / 0.05);
 }
 
 /* ─────────────────── Landing intro ───────────────────
@@ -258,3 +305,18 @@ html[data-intro] [data-anim='topbar'] { opacity: 0; pointer-events: none; }
  * @font-face { font-family: 'Neue Montreal'; src: url('/fonts/NeueMontreal-Medium.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
  * @font-face { font-family: 'Neue Montreal'; src: url('/fonts/NeueMontreal-Bold.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
  */
+
+/* Global feedback, above application overlays; no animation when motion is reduced. */
+.aradam-toasts { position: fixed; z-index: 10000; right: max(16px, env(safe-area-inset-right)); bottom: max(20px, calc(env(safe-area-inset-bottom) + 12px)); width: min(360px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.aradam-toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 12px; padding: 15px 12px 15px 16px; border: 1px solid var(--color-line); border-inline-start: 2px solid var(--color-gold); border-radius: 10px; color: var(--color-ink); background: var(--color-card); box-shadow: 0 8px 32px rgb(0 0 0 / 0.12); animation: aradam-toast-in 240ms cubic-bezier(.2,.75,.2,1) both; overflow-wrap: anywhere; }
+.aradam-toast[data-kind='error'] { border-inline-start-color: var(--color-burnt); }
+.aradam-toast-symbol { flex: none; color: var(--color-gold); margin-top: 3px; }
+.aradam-toast[data-kind='error'] .aradam-toast-symbol { color: var(--color-burnt); }
+.aradam-toast-label { font-size: 9px; letter-spacing: .15em; text-transform: uppercase; color: var(--color-ink-soft); }
+.aradam-toast-title { font-size: 13px; font-weight: 600; margin-top: 3px; }
+.aradam-toast-detail { font-size: 11.5px; line-height: 1.5; color: var(--color-ink-soft); margin-top: 3px; }
+.aradam-toast-close { display: grid; place-items: center; width: 32px; height: 32px; flex: none; padding: 0; background: transparent; color: var(--color-ink-soft); border: 0; border-radius: 50%; cursor: pointer; }
+.aradam-toast-close:hover { color: var(--color-ink); background: var(--color-bg-alt); }
+@keyframes aradam-toast-in { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .aradam-toast { animation: none; } }
+@media (max-width: 640px) { .aradam-toasts { bottom: max(84px, calc(env(safe-area-inset-bottom) + 72px)); } }

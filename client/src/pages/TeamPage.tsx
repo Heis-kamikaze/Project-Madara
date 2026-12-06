@@ -1,3 +1,4 @@
+import { usePageMotion } from '../lib/usePageMotion'
 import { useTeam } from '../api/team'
 import ErrorMessage from '../components/ui/ErrorMessage'
 import Loading from '../components/ui/Loading'
@@ -8,7 +9,7 @@ import type { TeamNode } from '../types/api'
 function OrgNode({ node }: { node: TeamNode }) {
   return (
     <li className="relative">
-      <span className="inline-block rounded-md border border-line bg-white/60 px-3 py-1.5 text-[11px]">
+      <span className="inline-block rounded-md border border-line bg-surface px-3 py-1.5 text-[11px]">
         <strong className="font-semibold">{node.title}</strong>
         <span className="text-ink-faint"> · {node.name}</span>
       </span>
@@ -27,8 +28,10 @@ function OrgNode({ node }: { node: TeamNode }) {
 export default function TeamPage() {
   usePageTitle('The Team')
   const team = useTeam()
+  const motionRoot = usePageMotion({ listKey: team.data ? JSON.stringify(team.data.members.map((member) => member.id)) : false, scroll: true })
+
   return (
-    <section className="pt-2 lg:pt-6">
+    <section ref={motionRoot} className="pt-2 lg:pt-6">
       <h1 className="sr-only">The Team</h1>
       {team.isLoading ? <Loading /> : null}
       <ErrorMessage error={team.error} />
@@ -37,7 +40,7 @@ export default function TeamPage() {
         {team.data?.members.map((m, i) => (
           <li key={m.id}>
             <figure>
-              <Media src={m.portraitUrl} seed={`portrait-${i}`} alt={m.name} className="aspect-[4/5] w-full !bg-ink" />
+              <Media src={m.portraitUrl} seed={`portrait-${i}`} alt={m.name} className="aspect-[4/5] w-full !bg-dark-surface" />
               <figcaption className="mt-1.5">
                 <span className="block text-[11px] font-semibold lg:text-[13px]">{m.name}</span>
                 <span className="block text-[9.5px] text-ink-faint lg:text-[11px]">{m.title}</span>

@@ -1,3 +1,4 @@
+import { notify } from '../lib/toast'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { authErrorMessage } from '../auth/errors'
@@ -18,8 +19,10 @@ export default function ForgotPasswordPage() {
     try {
       await resetPassword(email.trim())
       setSent(true)
+      notify('success', 'Password reset requested', 'If an account exists, a reset link will be sent.')
     } catch (err) {
       setError(authErrorMessage(err))
+      notify('error', 'Unable to continue', authErrorMessage(err))
     }
   }
 

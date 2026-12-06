@@ -41,7 +41,7 @@ export default function AdminCollectionsPage() {
                 {c.archiveReason ? ` (${c.archiveReason.replace('_', ' ')})` : ''}
               </td>
               <td>
-                {formatDate(c.availableFrom)} → {formatDate(c.availableUntil)}
+                {formatDate(c.availableFrom)} to {formatDate(c.availableUntil)}
               </td>
               <td>
                 {c.status === 'draft' ? (

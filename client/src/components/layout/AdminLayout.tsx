@@ -9,6 +9,7 @@ const LINKS: { to: string; label: string; permission: Permission | null; end?: b
   { to: '/admin/orders', label: 'Orders', permission: 'orders:read' },
   { to: '/admin/consultations', label: 'Consultations', permission: 'consultations:read' },
   { to: '/admin/custom-pieces', label: 'Custom pieces', permission: 'closet:manage' },
+  { to: '/admin/piece-map', label: 'Piece map', permission: 'authenticity:manage' },
   { to: '/admin/authenticity', label: 'QR codes', permission: 'authenticity:manage' },
   { to: '/admin/messages', label: 'Message a customer', permission: 'inbox:send' },
   { to: '/admin/support', label: 'Support chats', permission: 'support:read' },
@@ -47,7 +48,7 @@ export default function AdminLayout() {
           </ul>
         </nav>
       </aside>
-      <section className="min-w-0 [&_h1]:mb-5 [&_h1]:text-[26px] [&_h1]:leading-tight [&_h2]:mb-3 [&_h2]:mt-8 [&_h2]:text-[19px] [&_h3]:text-[15px] [&_p]:my-2 [&_ul]:space-y-2 [&_li>details]:rounded-md [&_li>details]:border [&_li>details]:border-line [&_li>details]:bg-white/50 [&_li>details]:p-3">
+      <section className="min-w-0 [&_h1]:mb-5 [&_h1]:text-[26px] [&_h1]:leading-tight [&_h2]:mb-3 [&_h2]:mt-8 [&_h2]:text-[19px] [&_h3]:text-[15px] [&_p]:my-2 [&_ul]:space-y-2 [&_li>details]:rounded-md [&_li>details]:border [&_li>details]:border-line [&_li>details]:bg-surface-subtle [&_li>details]:p-3">
         <Outlet />
       </section>
     </div>

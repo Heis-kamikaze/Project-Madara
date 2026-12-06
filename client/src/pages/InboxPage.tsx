@@ -1,3 +1,4 @@
+import { usePageMotion } from '../lib/usePageMotion'
 import { Link } from 'react-router-dom'
 import { useDeleteMessage, useInbox, useMarkAllRead, useMarkRead } from '../api/inbox'
 import { IconArrow, IconBox, IconMail } from '../components/icons'
@@ -26,8 +27,10 @@ export default function InboxPage() {
   const messages = inbox.data?.data ?? []
   const unread = typeof inbox.data?.meta?.unread === 'number' ? inbox.data.meta.unread : 0
 
+  const motionRoot = usePageMotion({ listKey: JSON.stringify(messages.map((message) => message.id)) })
+
   return (
-    <section className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6">
+    <section ref={motionRoot} className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6">
       <h1 className="sr-only">Inbox</h1>
       <div className="flex items-center justify-between gap-3">
         <p className="text-[11px] text-ink-faint">Also sent to your email</p>

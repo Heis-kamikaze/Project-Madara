@@ -8,9 +8,9 @@ export const useInbox = () => useGetEnvelope<InboxMessage[]>(['inbox', 'list'], 
 export const useUnreadCount = (enabled: boolean) =>
   useGet<{ unread: number }>(['inbox', 'unread'], '/inbox/unread-count', undefined, { enabled, refetchInterval: 60_000 })
 
-export const useMarkRead = () => useApiMutation((id: string) => api.patch<{ read: boolean }>(`/inbox/${id}/read`, {}), [['inbox']])
-export const useMarkAllRead = () => useApiMutation(() => api.post<{ updated: number }>('/inbox/read-all'), [['inbox']])
-export const useDeleteMessage = () => useApiMutation((id: string) => api.del<{ deleted: boolean }>(`/inbox/${id}`), [['inbox']])
+export const useMarkRead = () => useApiMutation((id: string) => api.patch<{ read: boolean }>(`/inbox/${id}/read`, {}), [['inbox']], false)
+export const useMarkAllRead = () => useApiMutation(() => api.post<{ updated: number }>('/inbox/read-all'), [['inbox']], false)
+export const useDeleteMessage = () => useApiMutation((id: string) => api.del<{ deleted: boolean }>(`/inbox/${id}`), [['inbox']], 'Message removed')
 
 export type StaffMessage = {
   userId: string
@@ -19,6 +19,7 @@ export type StaffMessage = {
   body: string
   link?: string
   mirrorToEmail: boolean
+  pieceCodeId?: string
 }
 
-export const useSendMessage = () => useApiMutation((body: StaffMessage) => api.post<{ id: string }>('/inbox/send', body))
+export const useSendMessage = () => useApiMutation((body: StaffMessage) => api.post<{ id: string }>('/inbox/send', body), [], 'Message added to inbox')

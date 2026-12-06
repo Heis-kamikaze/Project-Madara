@@ -1,3 +1,5 @@
+import { IconPlus, IconMinus } from '../components/icons'
+import { usePageMotion } from '../lib/usePageMotion'
 import { Link } from 'react-router-dom'
 import { useCart } from '../cart/useCart'
 import Media from '../components/ui/Media'
@@ -7,6 +9,8 @@ import { formatNaira } from '../lib/format'
 export default function CartPage() {
   usePageTitle('Your Bag')
   const { items, subtotalNgn, setQuantity, remove } = useCart()
+
+  const motionRoot = usePageMotion({ listKey: JSON.stringify(items.map((item) => [item.productId, item.size])) })
 
   if (items.length === 0) {
     return (
@@ -21,7 +25,7 @@ export default function CartPage() {
   }
 
   return (
-    <section className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6">
+    <section ref={motionRoot} className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6">
       <h1 className="sr-only">Your Bag</h1>
       <ul data-anim="stagger">
         {items.map((item) => (
@@ -34,12 +38,12 @@ export default function CartPage() {
               {item.size ? <p className="mt-0.5 text-[10.5px] text-ink-faint">Size {item.size}</p> : null}
               <div className="mt-2 flex items-center gap-3">
                 <div className="inline-flex items-center rounded-full border border-line">
-                  <button type="button" aria-label="Decrease quantity" onClick={() => setQuantity(item.productId, item.size, item.quantity - 1)} className="size-7 text-[14px] leading-none">
-                    −
+                  <button type="button" aria-label="Decrease quantity" onClick={() => setQuantity(item.productId, item.size, item.quantity - 1)} className="grid size-7 place-items-center">
+                    <IconMinus />
                   </button>
                   <span className="min-w-5 text-center text-[11.5px]" aria-live="polite">{item.quantity}</span>
-                  <button type="button" aria-label="Increase quantity" onClick={() => setQuantity(item.productId, item.size, item.quantity + 1)} className="size-7 text-[14px] leading-none">
-                    +
+                  <button type="button" aria-label="Increase quantity" onClick={() => setQuantity(item.productId, item.size, item.quantity + 1)} className="grid size-7 place-items-center">
+                    <IconPlus />
                   </button>
                 </div>
                 <button type="button" onClick={() => remove(item.productId, item.size)} className="text-[10.5px] text-ink-faint underline">

@@ -1,3 +1,4 @@
+import { usePageMotion } from '../lib/usePageMotion'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useClosetItem, useUpdateClosetItem } from '../api/closet'
@@ -37,11 +38,13 @@ export default function ClosetItemPage() {
   usePageTitle(item?.title ?? 'Closet')
   const update = useUpdateClosetItem()
 
+  const motionRoot = usePageMotion({ revealKey: !isLoading && !error && item ? item.id : false })
+
   if (isLoading) return <Loading />
   if (error || !item) return <ErrorMessage error={error ?? new Error('Item not found')} />
 
   return (
-    <article className="pt-1 lg:grid lg:grid-cols-2 lg:gap-14 lg:pt-6">
+    <article ref={motionRoot} className="pt-1 lg:grid lg:grid-cols-2 lg:gap-14 lg:pt-6">
       <div className="space-y-3">
         {item.imageUrls.length > 0 ? item.imageUrls.map((url) => <Media key={url} src={url} seed={item.id} alt={item.title} className="aspect-[4/5] w-full" />) : <Media seed={item.id} className="aspect-[4/5] w-full" />}
       </div>

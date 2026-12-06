@@ -15,16 +15,16 @@ export const useConversationMessages = (id: string | undefined) =>
 export const useStartConversation = () =>
   useApiMutation(
     (text: string) => api.post<{ conversation: SupportConversation; messages: SupportMessage[] }>('/support/conversations', { text }),
-    [['support']],
+    [['support']], false,
   )
 
 export const useSendSupportMessage = () =>
   useApiMutation((v: { id: string; text: string }) => api.post<SupportMessage[]>(`/support/conversations/${v.id}/messages`, { text: v.text }), [
     ['support'],
-  ])
+  ], false)
 
 export const useRequestHuman = () =>
-  useApiMutation((id: string) => api.post<SupportMessage>(`/support/conversations/${id}/handoff`), [['support']])
+  useApiMutation((id: string) => api.post<SupportMessage>(`/support/conversations/${id}/handoff`), [['support']], 'Staff assistance requested')
 
 // ── Staff ──
 export const useAllConversations = (status?: 'open' | 'resolved') =>

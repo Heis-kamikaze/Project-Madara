@@ -108,7 +108,10 @@ export const router = createBrowserRouter([
               },
               {
                 element: <RequirePermission permission="authenticity:manage" />,
-                children: [{ path: 'authenticity', lazy: page(() => import('./pages/admin/AdminAuthenticityPage')) }],
+                children: [
+                  { path: 'authenticity', lazy: page(() => import('./pages/admin/AdminAuthenticityPage')) },
+                  { path: 'piece-map', lazy: page(() => import('./pages/admin/AdminPieceMapPage')) },
+                ],
               },
               {
                 element: <RequirePermission permission="inbox:send" />,

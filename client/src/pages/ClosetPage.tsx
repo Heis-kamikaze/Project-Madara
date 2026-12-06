@@ -1,3 +1,4 @@
+import { usePageMotion } from '../lib/usePageMotion'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCloset } from '../api/closet'
@@ -17,6 +18,8 @@ export default function ClosetPage() {
   const selected = items?.find((i) => i.id === selectedId) ?? items?.[0]
   const verified = items?.filter((i) => i.authenticated).length ?? 0
 
+  const motionRoot = usePageMotion({ listKey: items ? JSON.stringify(items.map((item) => item.id)) : false, closet: true })
+
   function onCode(e: FormEvent) {
     e.preventDefault()
     const value = code.trim().toUpperCase()
@@ -24,7 +27,7 @@ export default function ClosetPage() {
   }
 
   return (
-    <section className="pt-2 lg:mx-auto lg:max-w-3xl lg:pt-6">
+    <section ref={motionRoot} className="pt-2 lg:mx-auto lg:max-w-3xl lg:pt-6">
       <h1 className="sr-only">Closet</h1>
       {isLoading ? <Loading /> : null}
       <ErrorMessage error={error} />

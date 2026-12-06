@@ -1,3 +1,4 @@
+import { usePageMotion } from '../lib/usePageMotion'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useProducts, type ProductFilters } from '../api/products'
@@ -42,8 +43,10 @@ export default function PiecesPage() {
   })
   const items = useMemo(() => (sortKey === 'az' ? [...(data ?? [])].sort((a, b) => a.title.localeCompare(b.title)) : (data ?? [])), [data, sortKey])
 
+  const motionRoot = usePageMotion({ listKey: JSON.stringify(items.map((item) => item.id)), scroll: true })
+
   return (
-    <section className="pt-2 lg:pt-6">
+    <section ref={motionRoot} className="pt-2 lg:pt-6">
       <h1 className="sr-only">Singles</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="tag">Price · Date · A–Z</p>

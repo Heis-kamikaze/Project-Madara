@@ -19,18 +19,23 @@ function TeamForm({ initial, members, onDone }: { initial: TeamMember | null; me
   const [order, setOrder] = useState(String(initial?.order ?? 0))
 
   async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    const body: TeamInput = {
-      name: name.trim(),
-      title: title.trim(),
-      bio: bio.trim() || null,
-      portraitUrl: portrait[0] ?? null,
-      parentId: parentId || null,
-      order: Math.max(0, Math.round(Number(order))),
+    try {
+      e.preventDefault()
+      const body: TeamInput = {
+        name: name.trim(),
+        title: title.trim(),
+        bio: bio.trim() || null,
+        portraitUrl: portrait[0] ?? null,
+        parentId: parentId || null,
+        order: Math.max(0, Math.round(Number(order))),
+      }
+      if (initial) await update.mutateAsync({ id: initial.id, patch: body })
+      else await create.mutateAsync(body)
+      onDone()
+    } catch {
+      // The mutation cache reports the failure; keep the form intact.
+      return
     }
-    if (initial) await update.mutateAsync({ id: initial.id, patch: body })
-    else await create.mutateAsync(body)
-    onDone()
   }
 
   return (

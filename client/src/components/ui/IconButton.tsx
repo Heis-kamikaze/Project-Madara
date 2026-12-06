@@ -17,7 +17,7 @@ export default function IconButton({ label, onClick, children, expanded, tone = 
       aria-expanded={expanded}
       onClick={onClick}
       className={`flex size-[34px] flex-none items-center justify-center rounded-full border transition-colors ${
-        tone === 'dark' ? 'border-white/20 bg-white/5 text-bg hover:bg-white/15' : 'border-line bg-white/60 text-ink hover:bg-bg-alt'
+        tone === 'dark' ? 'border-white/20 bg-white/5 text-on-dark hover:bg-white/15' : 'border-line bg-surface text-ink hover:bg-bg-alt'
       }`}
     >
       {children}

@@ -1,3 +1,4 @@
+import { IconLeft } from '../../components/icons'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useCollections } from '../../api/collections'
@@ -30,33 +31,38 @@ function ProductForm({ initial }: { initial: Product | null }) {
   const [releaseAt, setReleaseAt] = useState(toLocalInput(initial?.releaseAt))
 
   async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    const body: ProductInput = {
-      collectionId: collectionId || null,
-      title: title.trim(),
-      slug: slug.trim() || undefined,
-      story: story.trim(),
-      priceNgn: Math.round(Number(price)),
-      colorName: colorName.trim(),
-      colorHex: colorHex.trim() || null,
-      sizes: sizes
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-      imageUrls: images,
-      stock: Math.round(Number(stock)),
-      status,
-      releaseAt: fromLocalInput(releaseAt),
+    try {
+      e.preventDefault()
+      const body: ProductInput = {
+        collectionId: collectionId || null,
+        title: title.trim(),
+        slug: slug.trim() || undefined,
+        story: story.trim(),
+        priceNgn: Math.round(Number(price)),
+        colorName: colorName.trim(),
+        colorHex: colorHex.trim() || null,
+        sizes: sizes
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        imageUrls: images,
+        stock: Math.round(Number(stock)),
+        status,
+        releaseAt: fromLocalInput(releaseAt),
+      }
+      if (initial) await update.mutateAsync({ id: initial.id, patch: body })
+      else await create.mutateAsync(body)
+      navigate('/admin/pieces')
+    } catch {
+      // The mutation cache reports the failure; keep the form intact.
+      return
     }
-    if (initial) await update.mutateAsync({ id: initial.id, patch: body })
-    else await create.mutateAsync(body)
-    navigate('/admin/pieces')
   }
 
   return (
     <div>
       <p>
-        <Link to="/admin/pieces">← Pieces</Link>
+        <Link to="/admin/pieces"><span className="inline-flex items-center gap-1"><IconLeft /> Pieces</span></Link>
       </p>
       <h1>{initial ? `Edit “${initial.title}”` : 'New piece'}</h1>
       <p>Pieces in a collection have a fixed colour and design. Customers cannot change them when ordering.</p>

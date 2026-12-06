@@ -24,6 +24,7 @@ export default function RootLayout() {
             <Link to="/about" className="hover:text-gold">About</Link>
             <Link to="/team" className="hover:text-gold">Team</Link>
             <Link to="/museum" className="hover:text-gold">Museum</Link>
+            <Link to="/account" className="hover:text-gold lg:hidden">Account</Link>
           </nav>
         </div>
       </footer>

@@ -20,16 +20,21 @@ function LandingForm({ initial }: { initial: LandingConfig }) {
   const [saved, setSaved] = useState(false)
 
   async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    setSaved(false)
-    await update.mutateAsync({
-      headline: headline.trim(),
-      subheadline: subheadline.trim() || null,
-      featuredCollectionId: featured || null,
-      heroVideoUrl: video,
-      heroPosterUrl: poster,
-    })
-    setSaved(true)
+    try {
+      e.preventDefault()
+      setSaved(false)
+      await update.mutateAsync({
+        headline: headline.trim(),
+        subheadline: subheadline.trim() || null,
+        featuredCollectionId: featured || null,
+        heroVideoUrl: video,
+        heroPosterUrl: poster,
+      })
+      setSaved(true)
+    } catch {
+      // The mutation cache reports the failure; keep the form intact.
+      return
+    }
   }
 
   return (

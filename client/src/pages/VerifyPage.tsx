@@ -1,3 +1,4 @@
+import { usePageMotion } from '../lib/usePageMotion'
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { useClaimPiece, useVerifyCode } from '../api/authenticity'
@@ -22,6 +23,8 @@ export default function VerifyPage() {
   const [country, setCountry] = useState('NG')
   const [state, setState] = useState('')
 
+  const motionRoot = usePageMotion({ revealKey: !verify.isLoading && !verify.error && verify.data?.valid ? `${code}:${!!claim.data?.data}` : false })
+
   if (verify.isLoading) return <Loading label="Checking this piece…" />
   if (verify.error) return <ErrorMessage error={verify.error} />
 
@@ -31,7 +34,7 @@ export default function VerifyPage() {
   // After a successful claim the code is (correctly) "already claimed", so show success first.
   if (claimed && result?.valid) {
     return (
-      <section className="mx-auto max-w-md pt-6 text-center lg:pt-14">
+      <section ref={motionRoot} className="mx-auto max-w-md pt-6 text-center lg:pt-14">
         <p className="eyebrow">Authentication</p>
         <h1 data-anim="reveal" className="mt-2 font-serif text-[22px] lg:text-[32px]">
           {claimed.alreadyClaimed ? 'You already own this piece' : 'Piece verified'}
@@ -74,7 +77,7 @@ export default function VerifyPage() {
   }
 
   return (
-    <section className="mx-auto max-w-md pt-4 text-center lg:pt-10">
+    <section ref={motionRoot} className="mx-auto max-w-md pt-4 text-center lg:pt-10">
       <p className="eyebrow">Authentication</p>
       <h1 data-anim="reveal" className="mt-2 font-serif text-[22px] lg:text-[32px]">
         Genuine Aradam piece

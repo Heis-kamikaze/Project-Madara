@@ -1,3 +1,4 @@
+import { usePageMotion } from '../lib/usePageMotion'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCreateConsultation } from '../api/consultations'
@@ -46,25 +47,32 @@ export default function NewConsultationPage() {
   const updateRow = (id: number, patch: Partial<MeasurementRow>) => setRows((r) => r.map((row) => (row.id === id ? { ...row, ...patch } : row)))
 
   async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    if (!slot) return
-    const measurements: Record<string, number> = {}
-    for (const row of rows) {
-      const n = Number(row.value)
-      if (row.name.trim() && n > 0) measurements[row.name.trim()] = n
+    try {
+      e.preventDefault()
+      if (!slot) return
+      const measurements: Record<string, number> = {}
+      for (const row of rows) {
+        const n = Number(row.value)
+        if (row.name.trim() && n > 0) measurements[row.name.trim()] = n
+      }
+      const res = await create.mutateAsync({
+        type,
+        requestedSlot: slot.toISOString(),
+        notes: notes.trim() || undefined,
+        measurements: Object.keys(measurements).length > 0 ? measurements : undefined,
+        referenceImageUrls: images,
+      })
+      navigate(`/account/consultations/${res.data.id}`)
+    } catch {
+      // The mutation cache reports the failure; keep the form intact.
+      return
     }
-    const res = await create.mutateAsync({
-      type,
-      requestedSlot: slot.toISOString(),
-      notes: notes.trim() || undefined,
-      measurements: Object.keys(measurements).length > 0 ? measurements : undefined,
-      referenceImageUrls: images,
-    })
-    navigate(`/account/consultations/${res.data.id}`)
   }
 
+  const motionRoot = usePageMotion()
+
   return (
-    <section className="pt-2 lg:mx-auto lg:max-w-xl lg:pt-6">
+    <section ref={motionRoot} className="pt-2 lg:mx-auto lg:max-w-xl lg:pt-6">
       <p className="eyebrow">Private Salon</p>
       <h1 data-anim="reveal" className="mb-2 mt-2 font-serif text-[22px] lg:text-[32px]">
         Book a Consultation

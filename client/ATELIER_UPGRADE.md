@@ -1,0 +1,29 @@
+# Atelier upgrade — client change-only patch
+
+Baseline: the animated/dark-mode client plus `Aradam_Client_Order_Map_Changes.zip` from the preceding delivery. Copy the contents into that client root, preserving directory structure. If you made other local edits, merge the affected files instead of overwriting them. The companion server patch must be deployed before the new registry is usable. No package dependencies were added (Lucide is already declared in the existing client manifest and lockfile).
+
+## Global feedback and icon system
+
+- `src/lib/toast.ts`: external store with stable snapshots, four-item bounded queue, active duplicate suppression, 60s query failure throttling, auto-dismiss for success/info and persistent dismissible errors (subject to queue capacity).
+- `src/components/ui/ToastViewport.tsx`: mounted once at the App level; separate polite and assertive live regions, accessible close buttons, responsive layout. The CSS uses Aradam's existing card, ink, gold, burnt and line tokens in both themes. Reduced-motion users get no entry animation. Inline form errors remain as a recovery path.
+- The React Query caches provide application-wide mutation success and final error notifications. Operation-specific labels are used for checkout, consultations, posts, claims, uploads, messaging, etc.; routine inbox read and support-chat success notices are suppressed. Direct authentication, cart, payment, upload, theme and route-error events are integrated separately. Email success is not asserted: the server's existing optional email mirror is best effort.
+- Async form handlers stop on failure instead of clearing data/navigating or leaving unhandled rejected mutation promises.
+- `src/components/icons.tsx`: all shared UI icons now use the existing `lucide-react` library with 1.5 stroke weight, and raw action arrows/plus/minus/close glyphs in active pages have been replaced. Preserve accessible button labels, the custom animated radial hamburger, decorative brand artwork, map geometry, and numerical quantity notation. Archived pages are not active and were intentionally left alone.
+
+## Admin → Piece map (`/admin/piece-map`)
+
+The existing `/world` order map remains unchanged in behavior. The new admin map requires `authenticity:manage`; the known-owner message action also requires `inbox:send`. Private data is UID-scoped, non-persistent, no-store, and cleared when the user changes or loses the registry permission. The list/map hide stale data on fetch failure. The dashboard shows counts of claimed and unclaimed codes, shared-country claim markers and paginated confirmed/unconfirmed code lists. Anonymous `mapRegions` entries are not matched to owner records. Shared map counts can lag by up to the existing 60-second cache interval, and may differ from the total number of confirmed pieces because location sharing is optional.
+
+An unclaimed custom QR with an existing `ownerUid` is contactable. For a standard physical piece, use **Admin → Orders → Assign a physical QR to this order**, then enter the actual printed code in the assignment form, or use an unassigned QR row in the registry. The server verifies the order, product and quantity, and reserves the code for that buyer. Do not infer historical code ownership from product name or shared product ID. The unassigned list includes unused/unsold codes, not necessarily pieces in someone's possession. The known-owner checkbox filters only loaded pages; use Load more for additional results.
+
+Click **Message owner** on a known unconfirmed record to open the existing `/admin/messages` composer. The verified recipient is read-only, the conditional reminder is editable, and email mirroring is optional. Staff must press Send. The server verifies the current permissions, claim status, recipient and linked order eligibility before adding the message to the existing inbox. It may be mirrored by email according to the existing email delivery behavior. No automatic reminders are sent.
+
+## Installation and validation
+
+Use Node 24.12+ in the Node 24 LTS line for the locked client dependencies. Run `npm ci`, `npm run lint`, `npm run build`, and `npm run dev` in the client. Run `node tests/toast.test.cjs` and `node tests/order-map.test.cjs` after installing dependencies. The new files were syntax-parsed and all relative imports resolved; the toast store and existing map tests passed. Isolated Chromium CSS tests passed for both themes, mobile viewport and reduced motion. The full React application, production build, lint, and deployed API have not been verified because registry DNS resolution failed, the required npm packages were not cached, and the available Node version was 22.16.0. The isolated test does not claim to render the actual React app.
+
+### Browser acceptance checklist
+
+1. Sign in/out, register/reset, update profile, add/remove cart items, upload a file, create/cancel a consultation, generate QR codes, authenticate a test piece and send a test admin inbox message. Confirm one success/error toast, inline validation where needed, and no loss of form content on errors. Test dark mode, mobile layout, keyboard dismissal and reduced motion.
+2. Sign in as owner/admin/manager, navigate to `/admin/piece-map`, compare confirmed counts to known test claims, inspect country markers, switch tabs, load more records, assign the printed code to an eligible test order and confirm a wrong-product or over-quantity assignment is rejected. Verify the standard QR can be claimed only by its reserved owner.
+3. Open a reminder, confirm the recipient and text, send to a test inbox, verify the email option separately. Open another draft and claim the piece before sending: confirm the server refuses it. Test a refunded order. Log out or demote a staff account: private map data must disappear and direct endpoints must reject access. Confirm public `/world` country aggregation and authorized precise order map still work.

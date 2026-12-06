@@ -1,3 +1,4 @@
+import { notify } from '../lib/toast'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CartContext, type CartItem, type CartState } from './context'
 
@@ -23,7 +24,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>(load)
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)) } catch { /* Cart remains available for this visit. */ }
   }, [items])
 
   const add = useCallback<CartState['add']>((item, quantity = 1) => {
@@ -34,6 +35,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
       return [...prev, { ...item, quantity: Math.min(MAX_PER_LINE, quantity) }]
     })
+    notify('success', 'Bag updated', item.title)
   }, [])
 
   const setQuantity = useCallback<CartState['setQuantity']>((productId, size, quantity) => {
@@ -42,10 +44,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
         ? prev.filter((i) => !same(i, productId, size))
         : prev.map((i) => (same(i, productId, size) ? { ...i, quantity: Math.min(MAX_PER_LINE, quantity) } : i)),
     )
+    if (quantity <= 0) notify('info', 'Piece removed from your bag')
   }, [])
 
   const remove = useCallback<CartState['remove']>((productId, size) => {
     setItems((prev) => prev.filter((i) => !same(i, productId, size)))
+    notify('info', 'Piece removed from your bag')
   }, [])
 
   const clear = useCallback(() => setItems([]), [])

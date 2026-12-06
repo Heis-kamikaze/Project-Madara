@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAllOrders, useUpdateOrderStatus, type StaffOrderStatus } from '../../api/orders'
 import { useAuth } from '../../auth/useAuth'
 import ErrorMessage from '../../components/ui/ErrorMessage'
@@ -47,6 +48,7 @@ function OrderRow({ order }: { order: Order }) {
           {a.line1}
           {a.line2 ? `, ${a.line2}` : ''}, {a.city}, {a.state}, {a.country} {a.phone ? `· ${a.phone}` : ''}
         </address>
+        {can('authenticity:manage') && order.paymentStatus === 'paid' && ['paid', 'processing', 'shipped', 'delivered'].includes(order.status) ? <p><Link to={`/admin/piece-map?orderId=${encodeURIComponent(order.id)}`} className="underline">Assign a physical QR to this order</Link></p> : null}
         {order.notes ? <p>Customer note: {order.notes}</p> : null}
         <p>
           Payment: {order.paymentStatus}

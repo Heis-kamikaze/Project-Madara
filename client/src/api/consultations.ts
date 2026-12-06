@@ -11,7 +11,7 @@ export type NewConsultation = {
 }
 
 export const useCreateConsultation = () =>
-  useApiMutation((body: NewConsultation) => api.post<Consultation>('/consultations', body), [['consultations']])
+  useApiMutation((body: NewConsultation) => api.post<Consultation>('/consultations', body), [['consultations']], 'Consultation requested')
 
 export const useMyConsultations = (enabled = true) =>
   usePaged<Consultation>(['consultations', 'mine'], '/consultations/mine', { limit: 20 }, enabled)
@@ -20,7 +20,7 @@ export const useConsultation = (id: string | undefined) =>
   useGet<Consultation>(['consultations', 'one', id], `/consultations/${id}`, undefined, { enabled: !!id })
 
 export const useCancelConsultation = () =>
-  useApiMutation((id: string) => api.post<Consultation>(`/consultations/${id}/cancel`), [['consultations']])
+  useApiMutation((id: string) => api.post<Consultation>(`/consultations/${id}/cancel`), [['consultations']], 'Consultation cancelled')
 
 // ── Staff ──
 export const useAllConsultations = (status?: ConsultationStatus) =>

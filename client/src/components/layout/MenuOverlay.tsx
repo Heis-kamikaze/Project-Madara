@@ -1,3 +1,4 @@
+import { useOverlayMotion } from '../../lib/useOverlayMotion'
 import { Link } from 'react-router-dom'
 import { useCloset } from '../../api/closet'
 import { useMyConsultations } from '../../api/consultations'
@@ -16,11 +17,12 @@ const NODES = NAV_ENTRIES.map((entry, i) => {
   return { ...entry, left: 50 + 46 * Math.cos(angle), top: 50 + 46 * Math.sin(angle) }
 })
 
-const linkClass = 'text-[12px] text-bg/80 underline-offset-4 hover:underline'
+const linkClass = 'text-[12px] text-on-dark/80 underline-offset-4 hover:underline'
 
 /** The signature radial "donut" menu. Opened by the hamburger button on small screens. */
 export default function MenuOverlay({ onClose }: { onClose: () => void }) {
-  useOverlay(onClose)
+  const { root, requestClose } = useOverlayMotion('menu', onClose)
+  useOverlay(requestClose)
   const { status, me, isStaff, signOut } = useAuth()
   const signedIn = status === 'signedIn'
   const { count } = useCart()
@@ -33,7 +35,7 @@ export default function MenuOverlay({ onClose }: { onClose: () => void }) {
   const name = me?.profile?.displayName ?? me?.email ?? 'Welcome'
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-50 overflow-y-auto bg-ink text-bg lg:hidden" data-anim="menu">
+    <div ref={root} role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-50 overflow-y-auto on-dark bg-dark-surface text-on-dark lg:hidden" data-anim="menu">
       <div className="mx-auto flex min-h-full max-w-[460px] flex-col px-[18px] pb-10 pt-3">
         <div className="flex items-center justify-between rounded-[22px] bg-white/5 px-4 py-3.5">
           <div className="min-w-0">
@@ -42,20 +44,20 @@ export default function MenuOverlay({ onClose }: { onClose: () => void }) {
               {signedIn ? (isStaff ? `${me?.role} · team` : 'Member') : 'Sign in to open your closet'}
             </p>
           </div>
-          <IconButton label="Close menu" onClick={onClose} tone="dark">
+          <IconButton label="Close menu" onClick={requestClose} tone="dark">
             <IconClose />
           </IconButton>
         </div>
 
         {/* The ring */}
-        <nav aria-label="Atelier" onClick={onClose} className="relative mx-auto my-9 size-[min(78vw,300px)] rounded-full border border-white/20" data-anim="donut">
+        <nav aria-label="Atelier" onClick={requestClose} className="relative mx-auto my-9 size-[min(78vw,300px)] rounded-full border border-white/20" data-anim="donut">
           {NODES.map((node) => (
             <Link
               key={node.key}
               to={node.to}
               data-anim="node"
               style={{ left: `${node.left}%`, top: `${node.top}%` }}
-              className="absolute w-16 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink py-1.5 text-center text-[10px] tracking-[0.05em] text-bg/90 transition-colors hover:text-gold-light"
+              className="absolute w-16 -translate-x-1/2 -translate-y-1/2 rounded-full bg-dark-surface py-1.5 text-center text-[10px] tracking-[0.05em] text-on-dark/90 transition-colors hover:text-gold-light"
             >
               {node.label}
             </Link>
@@ -84,17 +86,17 @@ export default function MenuOverlay({ onClose }: { onClose: () => void }) {
             ))}
           </dl>
         ) : (
-          <div className="mt-7 flex flex-col gap-3" onClick={onClose}>
+          <div className="mt-7 flex flex-col gap-3" onClick={requestClose}>
             <Link to="/register" className="btn btn-gold btn-block">
               Enter the Atelier
             </Link>
-            <Link to="/login" className="btn btn-outline btn-block !border-white/20 !text-bg hover:!bg-white/10">
+            <Link to="/login" className="btn btn-outline btn-block !border-white/20 !text-on-dark hover:!bg-white/10">
               Sign in
             </Link>
           </div>
         )}
 
-        <ul className="mt-7 flex flex-wrap justify-center gap-x-6 gap-y-3" onClick={onClose}>
+        <ul className="mt-7 flex flex-wrap justify-center gap-x-6 gap-y-3" onClick={requestClose}>
           <li>
             <Link to="/cart" className={linkClass}>
               Bag{count > 0 ? ` (${count})` : ''}

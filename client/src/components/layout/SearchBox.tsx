@@ -1,4 +1,5 @@
-import { useState, type FocusEvent, type FormEvent } from 'react'
+import { EASE, MOTION_OK, gsap, useGSAP } from '../../lib/anim'
+import { useRef, useState, type FocusEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useProducts } from '../../api/products'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
@@ -39,8 +40,33 @@ export default function SearchBox({ className = '', autoFocus = false, onDone, f
 
   const showPanel = open && enabled
 
+  const root = useRef<HTMLDivElement>(null)
+  const resultKey = JSON.stringify(results.data?.map((product) => product.id) ?? [])
+
+  useGSAP(() => {
+    if (!showPanel) return
+    const panel = root.current?.querySelector('[data-anim="search-results"]')
+    if (!panel) return
+    const mm = gsap.matchMedia()
+    mm.add(MOTION_OK, () => {
+      gsap.from(panel, { opacity: 0, y: 8, duration: 0.25, ease: EASE })
+    })
+    return () => mm.revert()
+  }, { scope: root, dependencies: [showPanel], revertOnUpdate: true })
+
+  useGSAP(() => {
+    if (!showPanel || results.isLoading) return
+    const rows = root.current?.querySelectorAll('[data-anim="search-results"] li')
+    if (!rows?.length) return
+    const mm = gsap.matchMedia()
+    mm.add(MOTION_OK, () => {
+      gsap.from(rows, { opacity: 0, y: 8, duration: 0.3, ease: EASE, stagger: 0.035 })
+    })
+    return () => mm.revert()
+  }, { scope: root, dependencies: [showPanel, query, resultKey, results.isLoading], revertOnUpdate: true })
+
   return (
-    <div className={`relative ${className}`} onBlur={onBlur}>
+    <div ref={root} className={`relative ${className}`} onBlur={onBlur}>
       <form role="search" onSubmit={submit} className="relative !block">
         <label className="sr-only">
           <span>Search pieces</span>

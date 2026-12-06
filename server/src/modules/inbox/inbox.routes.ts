@@ -4,7 +4,10 @@ import { asyncHandler } from '../../lib/asyncHandler';
 import { audit } from '../../lib/audit';
 import { notFound } from '../../lib/errors';
 import { created, ok } from '../../lib/response';
-import { db } from '../../config/firebase';
+import { db, adminAuth } from '../../config/firebase';
+import { hasPermission, isRole } from '../../config/permissions';
+import { forbidden, unauthorized } from '../../lib/errors';
+import { assertReminderRecipient } from '../map/piece-map.service';
 import { authenticate } from '../../middleware/authenticate';
 import { requirePermission } from '../../middleware/authorize';
 import { validate } from '../../middleware/validate';
@@ -69,6 +72,7 @@ const sendBody = z
     body: z.string().trim().min(1).max(2000),
     link: z.string().startsWith('/').max(200).optional(),
     mirrorToEmail: z.boolean().default(true),
+    pieceCodeId: z.string().min(1).max(1500).refine((id) => !id.includes('/') && id !== '.' && id !== '..').optional(),
   })
   .strict();
 
@@ -78,10 +82,24 @@ router.post(
   validate({ body: sendBody }),
   asyncHandler(async (req, res) => {
     const b = req.body as z.infer<typeof sendBody>;
+    if (b.pieceCodeId) {
+      // The existing composer can send ordinary messages; a piece-map reminder additionally
+      // checks current permissions and refuses a stale or mismatched recipient.
+      {
+        let current;
+        try {
+          const decoded = await adminAuth.verifyIdToken(req.headers.authorization!.slice(7).trim(), true);
+          current = await adminAuth.getUser(decoded.uid);
+        } catch { throw unauthorized('Invalid, revoked or expired token', 'INVALID_TOKEN'); }
+        const role = current.customClaims?.role;
+        if (current.disabled || !isRole(role) || !hasPermission(role, 'inbox:send') || !hasPermission(role, 'authenticity:manage')) throw forbidden('Current role does not allow piece reminders');
+      }
+      await assertReminderRecipient(b.pieceCodeId, b.userId);
+    }
     const user = await db.collection('users').doc(b.userId).get();
     if (!user.exists) throw notFound('Recipient not found');
     const id = await inbox.sendMessage(b.userId, { type: b.type, title: b.title, body: b.body, link: b.link }, { mirrorToEmail: b.mirrorToEmail });
-    audit(req.user, 'inbox.send', 'user', b.userId, { messageId: id });
+    audit(req.user, 'inbox.send', 'user', b.userId, { messageId: id, ...(b.pieceCodeId ? { pieceCodeId: b.pieceCodeId } : {}) });
     created(res, { id });
   }),
 );

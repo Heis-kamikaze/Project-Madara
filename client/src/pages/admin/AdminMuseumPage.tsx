@@ -19,18 +19,23 @@ function MuseumForm({ initial, onDone }: { initial: MuseumEntry | null; onDone: 
   const [order, setOrder] = useState(String(initial?.order ?? 0))
 
   async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    const body: MuseumInput = {
-      title: title.trim(),
-      story: story.trim(),
-      imageUrls: images,
-      clientConsent: consent,
-      published,
-      order: Math.max(0, Math.round(Number(order))),
+    try {
+      e.preventDefault()
+      const body: MuseumInput = {
+        title: title.trim(),
+        story: story.trim(),
+        imageUrls: images,
+        clientConsent: consent,
+        published,
+        order: Math.max(0, Math.round(Number(order))),
+      }
+      if (initial) await update.mutateAsync({ id: initial.id, patch: body })
+      else await create.mutateAsync(body)
+      onDone()
+    } catch {
+      // The mutation cache reports the failure; keep the form intact.
+      return
     }
-    if (initial) await update.mutateAsync({ id: initial.id, patch: body })
-    else await create.mutateAsync(body)
-    onDone()
   }
 
   return (

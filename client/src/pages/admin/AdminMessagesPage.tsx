@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useSendMessage } from '../../api/inbox'
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import Field from '../../components/ui/Field'
@@ -8,24 +9,34 @@ import type { InboxType } from '../../types/api'
 /** Send a customer a message (production update, fitting appointment…). It is also emailed to them. */
 export default function AdminMessagesPage() {
   usePageTitle('Messages · Admin')
+  const location = useLocation()
+  const candidate = location.state?.pieceReminder as { userId?: unknown; title?: unknown; code?: unknown } | undefined
+  const reminder = typeof candidate?.userId === 'string' && typeof candidate.title === 'string' && typeof candidate.code === 'string' ? { userId: candidate.userId, title: candidate.title, code: candidate.code } : undefined
+  return <MessageComposer key={location.key} reminder={reminder} />
+}
+
+function MessageComposer({ reminder }: { reminder?: { userId: string; title: string; code: string } }) {
   const send = useSendMessage()
-  const [userId, setUserId] = useState('')
-  const [type, setType] = useState<InboxType>('general')
-  const [title, setTitle] = useState('')
-  const [body, setBody] = useState('')
-  const [link, setLink] = useState('')
+  const [userId, setUserId] = useState(reminder?.userId ?? '')
+  const [type, setType] = useState<InboxType>(reminder ? 'production' : 'general')
+  const [title, setTitle] = useState(reminder ? 'Authenticate your Aradam piece' : '')
+  const [body, setBody] = useState(reminder ? `We hope you are enjoying ${reminder.title.slice(0, 200)}. If you have received your piece and have not yet authenticated it, scan the QR on its packaging to add it to your private closet. Please contact us if you need any help.` : '')
+  const [link, setLink] = useState(reminder ? '/closet' : '')
   const [email, setEmail] = useState(true)
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    await send.mutateAsync({
-      userId: userId.trim(),
-      type,
-      title: title.trim(),
-      body: body.trim(),
-      link: link.trim() || undefined,
-      mirrorToEmail: email,
-    })
+    try {
+      await send.mutateAsync({
+        userId: userId.trim(),
+        type,
+        title: title.trim(),
+        body: body.trim(),
+        link: link.trim() || undefined,
+        mirrorToEmail: email,
+        ...(reminder ? { pieceCodeId: reminder.code } : {}),
+      })
+    } catch { return } // Global toast and inline error report the failure.
     setTitle('')
     setBody('')
     setLink('')
@@ -34,9 +45,10 @@ export default function AdminMessagesPage() {
   return (
     <div>
       <h1>Message a customer</h1>
+      {reminder ? <p className="mb-4 text-xs text-ink-soft">Review the recipient and reminder before sending. Nothing has been sent automatically.</p> : null}
       <form onSubmit={onSubmit}>
         <Field label="Customer id">
-          <input value={userId} onChange={(e) => setUserId(e.target.value)} required />
+          <input value={userId} readOnly={!!reminder} onChange={(e) => setUserId(e.target.value)} required />
         </Field>
         <Field label="Type">
           <select value={type} onChange={(e) => setType(e.target.value as InboxType)}>

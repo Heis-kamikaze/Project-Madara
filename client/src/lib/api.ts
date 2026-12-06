@@ -25,6 +25,7 @@ interface RequestOptions {
   body?: unknown
   form?: FormData
   signal?: AbortSignal
+  cache?: RequestCache
 }
 
 function buildUrl(path: string, query?: Query): string {
@@ -46,7 +47,7 @@ async function send(path: string, opts: RequestOptions, token: string | null): P
     body = JSON.stringify(opts.body)
   }
   try {
-    return await fetch(buildUrl(path, opts.query), { method: opts.method ?? 'GET', headers, body, signal: opts.signal })
+    return await fetch(buildUrl(path, opts.query), { method: opts.method ?? 'GET', headers, body, signal: opts.signal, cache: opts.cache })
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
     throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach the server. Check your connection and try again.')

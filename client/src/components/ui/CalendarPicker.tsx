@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { EASE, MOTION_OK, gsap, useGSAP } from '../../lib/anim'
+import { useRef, useState } from 'react'
 import { IconBack, IconArrow } from '../icons'
 
 interface Props {
@@ -30,8 +31,19 @@ export default function CalendarPicker({ value, onChange }: Props) {
 
   const isCurrentMonth = cursor.year === today.getFullYear() && cursor.month === today.getMonth()
 
+  const root = useRef<HTMLDivElement>(null)
+  useGSAP(() => {
+    const days = root.current?.querySelectorAll('button[aria-pressed]')
+    if (!days?.length) return
+    const mm = gsap.matchMedia()
+    mm.add(MOTION_OK, () => {
+      gsap.from(days, { opacity: 0, y: 6, duration: 0.3, ease: EASE, stagger: { amount: 0.22 } })
+    })
+    return () => mm.revert()
+  }, { scope: root, dependencies: [cursor.year, cursor.month], revertOnUpdate: true })
+
   return (
-    <div className="card p-4" data-anim="calendar">
+    <div ref={root} className="card p-4" data-anim="calendar">
       <div className="mb-3 flex items-center justify-between">
         <button type="button" aria-label="Previous month" disabled={isCurrentMonth} onClick={() => shift(-1)} className="flex size-8 items-center justify-center rounded-full border border-line">
           <IconBack className="size-3.5" />

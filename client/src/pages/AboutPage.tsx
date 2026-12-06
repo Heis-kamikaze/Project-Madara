@@ -1,3 +1,4 @@
+import { usePageMotion } from '../lib/usePageMotion'
 import { usePageTitle } from '../hooks/usePageTitle'
 
 /**
@@ -6,8 +7,10 @@ import { usePageTitle } from '../hooks/usePageTitle'
  */
 export default function AboutPage() {
   usePageTitle('About')
+  const motionRoot = usePageMotion()
+
   return (
-    <article className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-8">
+    <article ref={motionRoot} className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-8">
       <p className="eyebrow">About us</p>
       <h1 data-anim="reveal" className="mt-2 font-serif text-[22px] lg:text-[40px]">
         Brand Story

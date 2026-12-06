@@ -1,8 +1,11 @@
+import { useEffect } from 'react'
+import { notify } from '../../lib/toast'
 import { Link, isRouteErrorResponse, useRouteError } from 'react-router-dom'
 
 /** Shown when a page crashes or a lazy route fails to load. */
 export default function RouteError() {
   const error = useRouteError()
+  useEffect(() => { notify('error', 'Unable to open this page', 'Return to the atelier or reload to try again.', 'route:error') }, [error])
   const message = isRouteErrorResponse(error) ? `${error.status} ${error.statusText}` : error instanceof Error ? error.message : 'Unknown error'
   return (
     <main className="mx-auto max-w-md px-[18px] pt-20 text-center">

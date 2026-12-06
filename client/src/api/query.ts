@@ -42,10 +42,12 @@ export function usePaged<T>(key: QueryKey, path: string, query: Query = {}, enab
 export function useApiMutation<TInput, TOutput>(
   fn: (input: TInput) => Promise<ApiEnvelope<TOutput>>,
   invalidate: QueryKey[] = [],
+  toast: string | false = 'Changes saved',
 ) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: fn,
+    meta: { toast },
     onSuccess: async () => {
       await Promise.all(invalidate.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
     },

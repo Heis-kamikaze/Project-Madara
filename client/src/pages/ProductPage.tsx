@@ -1,3 +1,5 @@
+import { notify } from '../lib/toast'
+import { usePageMotion } from '../lib/usePageMotion'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useProduct } from '../api/products'
@@ -20,6 +22,8 @@ export default function ProductPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [added, setAdded] = useState(false)
 
+  const motionRoot = usePageMotion({ revealKey: !isLoading && !error && product ? product.id : false })
+
   if (isLoading) return <Loading />
   if (error || !product) return <ErrorMessage error={error ?? new Error('Piece not found')} />
 
@@ -30,6 +34,7 @@ export default function ProductPage() {
     if (!product) return
     if (needsSize && !size) {
       setNotice('Please choose a size first.')
+      notify('info', 'Choose a size first')
       return
     }
     setNotice(null)
@@ -45,7 +50,7 @@ export default function ProductPage() {
   }
 
   return (
-    <article className="pt-1 lg:grid lg:grid-cols-2 lg:gap-14 lg:pt-6">
+    <article ref={motionRoot} className="pt-1 lg:grid lg:grid-cols-2 lg:gap-14 lg:pt-6">
       <div>
         <Media src={product.imageUrls[imageIndex] ?? product.imageUrls[0]} seed={product.slug} alt={product.title} locked={product.status === 'archived'} className="aspect-[4/5] w-full max-h-[78dvh]" />
         {product.imageUrls.length > 1 ? (
@@ -132,7 +137,7 @@ export default function ProductPage() {
             </p>
           </div>
         ) : (
-          <aside role="note" className="mt-5 rounded-[10px] border border-line bg-white/50 p-4 text-[12px] leading-relaxed text-ink-soft">
+          <aside role="note" className="mt-5 rounded-[10px] border border-line bg-surface-subtle p-4 text-[12px] leading-relaxed text-ink-soft">
             {collection?.status === 'archived' || product.status === 'archived' ? (
               <>
                 <p>This piece belongs to an archived collection and can no longer be ordered.</p>

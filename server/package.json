@@ -9,7 +9,12 @@
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "check:services": "tsx src/scripts/check-services.ts",
-    "bootstrap:admin": "tsx src/scripts/bootstrap-admin.ts"
+    "bootstrap:admin": "tsx src/scripts/bootstrap-admin.ts",
+    "geocode:orders": "tsx src/scripts/geocode-orders.ts",
+    "indexes:deploy": "npx --yes firebase-tools@latest deploy --only firestore:indexes",
+    "indexes:list": "npx --yes firebase-tools@latest firestore:indexes",
+    "test:indexes": "node tests/firestore-indexes.test.cjs",
+    "test:piece-map": "node tests/piece-map.test.cjs"
   },
   "dependencies": {
     "cloudinary": "^2.11.0",

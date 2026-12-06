@@ -1,3 +1,4 @@
+import { notify } from '../../lib/toast'
 import { useState, type ChangeEvent } from 'react'
 import { errorMessage } from '../../lib/api'
 import type { UploadedFile } from '../../types/api'
@@ -22,8 +23,10 @@ export default function FileUpload({ label, accept, upload, onUploaded }: Props)
     setError(null)
     try {
       onUploaded((await upload(file)).url)
+      notify('success', 'Upload complete')
     } catch (err) {
       setError(errorMessage(err))
+      notify('error', 'Upload failed', 'Please check the file and try again.')
     } finally {
       setBusy(false)
     }

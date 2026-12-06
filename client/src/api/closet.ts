@@ -29,8 +29,8 @@ export type CustomPieceInput = {
 
 export const useCreateCustomPiece = () =>
   useApiMutation((body: CustomPieceInput) => api.post<{ item: ClosetItem; code: AuthenticityCode }>('/closet/admin/custom-pieces', body), [
-    ['closet'],
-  ])
+    ['closet'], ['piece-map-private'], ['authenticity', 'codes'],
+  ], 'Custom piece created')
 
 export const useSetClosetItemStatus = () =>
   useApiMutation(

@@ -1,3 +1,4 @@
+import { usePageMotion } from '../lib/usePageMotion'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAddComment, useComments, useDeleteComment, useDeletePost, useHidePost, usePost } from '../api/community'
@@ -22,6 +23,8 @@ export default function PostPage() {
   const [body, setBody] = useState('')
   usePageTitle(post.data?.title ?? 'Post')
 
+  const motionRoot = usePageMotion({ revealKey: !post.isLoading && !post.error && post.data ? post.data.id : false })
+
   if (post.isLoading) return <Loading />
   if (post.error || !post.data) return <ErrorMessage error={post.error ?? new Error('Post not found')} />
   const p = post.data
@@ -31,20 +34,30 @@ export default function PostPage() {
   const canDeletePost = !!uid && (uid === p.authorId || moderator)
 
   async function onComment(e: FormEvent) {
-    e.preventDefault()
-    if (!id) return
-    await addComment.mutateAsync({ postId: id, body: body.trim() })
-    setBody('')
+    try {
+      e.preventDefault()
+      if (!id) return
+      await addComment.mutateAsync({ postId: id, body: body.trim() })
+      setBody('')
+    } catch {
+      // The mutation cache reports the failure; keep the form intact.
+      return
+    }
   }
 
   async function onDeletePost() {
-    if (!id || !window.confirm('Delete this post and its comments?')) return
-    await deletePost.mutateAsync(id)
-    navigate('/community')
+    try {
+      if (!id || !window.confirm('Delete this post and its comments?')) return
+      await deletePost.mutateAsync(id)
+      navigate('/community')
+    } catch {
+      // The mutation cache reports the failure; keep the form intact.
+      return
+    }
   }
 
   return (
-    <article className="pt-1 lg:mx-auto lg:max-w-2xl lg:pt-6">
+    <article ref={motionRoot} className="pt-1 lg:mx-auto lg:max-w-2xl lg:pt-6">
       <p className="tag">{humanize(p.type)}</p>
       <h1 data-anim="reveal" className="mt-1 font-serif text-[24px] leading-tight lg:text-[36px]">
         {p.title}

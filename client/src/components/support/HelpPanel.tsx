@@ -1,3 +1,4 @@
+import { IconLeft } from '../icons'
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useMyConversations, useStartConversation } from '../../api/support'
@@ -36,19 +37,24 @@ export default function HelpPanel({ initialMessage = '' }: { initialMessage?: st
   const active = conversations.items.find((c) => c.id === activeId)
 
   async function onStart(e: FormEvent) {
-    e.preventDefault()
-    const value = text.trim()
-    if (!value) return
-    const res = await start.mutateAsync(value)
-    setActiveId(res.data.conversation.id)
-    setText('')
+    try {
+      e.preventDefault()
+      const value = text.trim()
+      if (!value) return
+      const res = await start.mutateAsync(value)
+      setActiveId(res.data.conversation.id)
+      setText('')
+    } catch {
+      // The mutation cache reports the failure; keep the form intact.
+      return
+    }
   }
 
   if (active) {
     return (
       <div className="flex flex-col gap-3">
         <button type="button" onClick={() => setActiveId(null)} className="self-start text-[11px] text-white/70 underline underline-offset-4">
-          ← All conversations
+          <span className="inline-flex items-center gap-1"><IconLeft /> All conversations</span>
         </button>
         <ChatThread conversation={active} />
       </div>
@@ -69,7 +75,7 @@ export default function HelpPanel({ initialMessage = '' }: { initialMessage?: st
           required
           placeholder="How can the atelier help today?"
           aria-label="How can we help?"
-          className="!rounded-[14px] !border-white/10 !bg-white/10 !text-bg placeholder:!text-white/50"
+          className="!rounded-[14px] !border-white/10 !bg-white/10 !text-on-dark placeholder:!text-white/50"
         />
         <button type="submit" disabled={start.isPending} className="btn btn-gold btn-block">
           {start.isPending ? 'Sending…' : 'Start a conversation'}
@@ -84,7 +90,7 @@ export default function HelpPanel({ initialMessage = '' }: { initialMessage?: st
           <ul className="divide-y divide-white/10">
             {conversations.items.map((c) => (
               <li key={c.id}>
-                <button type="button" onClick={() => setActiveId(c.id)} className="flex w-full items-baseline justify-between gap-3 py-2.5 text-left text-[12px] text-bg">
+                <button type="button" onClick={() => setActiveId(c.id)} className="flex w-full items-baseline justify-between gap-3 py-2.5 text-left text-[12px] text-on-dark">
                   <span className="truncate">{c.lastMessagePreview}</span>
                   <span className="flex-none text-[10px] text-white/50">{timeAgo(c.lastMessageAt)}</span>
                 </button>

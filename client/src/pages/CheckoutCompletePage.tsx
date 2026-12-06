@@ -1,3 +1,7 @@
+import { notify } from '../lib/toast'
+import { useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { usePageMotion } from '../lib/usePageMotion'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useVerifyPayment } from '../api/orders'
 import ErrorMessage from '../components/ui/ErrorMessage'
@@ -12,6 +16,17 @@ export default function CheckoutCompletePage() {
   const [params] = useSearchParams()
   const reference = params.get('reference') ?? params.get('trxref')
   const verify = useVerifyPayment(reference)
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    if (verify.data?.paid) {
+      void queryClient.invalidateQueries({ queryKey: ['order-map'] })
+      notify('success', 'Payment received', undefined, `payment:${reference}`)
+    } else if (verify.data && reference && !verify.error) {
+      notify('info', verify.data.status === 'needs_attention' ? 'Order under review' : 'Payment not completed', 'Check your order for the latest status.', `payment:${reference}:pending`)
+    }
+  }, [verify.data, verify.error, queryClient, reference])
+
+  const motionRoot = usePageMotion({ revealKey: !verify.isLoading && !verify.error && !!verify.data?.paid && !!reference ? reference : false })
 
   if (!reference) {
     return (
@@ -37,7 +52,7 @@ export default function CheckoutCompletePage() {
   const result = verify.data
   if (result?.paid) {
     return (
-      <section className={wrap}>
+      <section ref={motionRoot} className={wrap}>
         <p className="eyebrow">Thank you</p>
         <h1 data-anim="reveal" className="mt-2 font-serif text-[26px]">Payment received</h1>
         <p className="mt-3 text-[12.5px] leading-relaxed text-ink-soft">Order {result.orderNumber} is confirmed. We will update you in your inbox as it moves along.</p>

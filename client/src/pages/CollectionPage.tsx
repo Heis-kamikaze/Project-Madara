@@ -1,3 +1,4 @@
+import { usePageMotion } from '../lib/usePageMotion'
 import { useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useCollection } from '../api/collections'
@@ -43,8 +44,10 @@ export default function CollectionPage() {
 
   function scrollRail(direction: 1 | -1) {
     const rail = railRef.current
-    if (rail) rail.scrollBy({ left: direction * rail.clientWidth * 0.8, behavior: 'smooth' })
+    if (rail) rail.scrollBy({ left: direction * rail.clientWidth * 0.8, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
   }
+
+  const motionRoot = usePageMotion({ revealKey: !isLoading && !error && collection ? collection.id : false, listKey: !isLoading && !error && collection && pieces.data ? JSON.stringify([collection.id, ...pieces.data.map((piece) => piece.id)]) : false, collectionIntro: true })
 
   if (isLoading) return <Loading />
   if (error || !collection) return <ErrorMessage error={error ?? new Error('Collection not found')} />
@@ -52,7 +55,7 @@ export default function CollectionPage() {
   const archived = collection.status === 'archived'
 
   return (
-    <article className="pt-1 lg:pt-6">
+    <article ref={motionRoot} className="pt-1 lg:pt-6">
       {/* Cover art and story, side by side at every size */}
       <div data-anim="collection-intro" className="grid grid-cols-[minmax(0,5fr)_minmax(0,6fr)] items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-14">
         <Media src={collection.coverImageUrl} seed={collection.slug} alt={collection.title} locked={archived} className="aspect-[4/5] w-full lg:max-h-[520px]" />
@@ -72,7 +75,7 @@ export default function CollectionPage() {
       </div>
 
       {archived ? (
-        <aside role="note" className="mt-6 rounded-[10px] border border-line bg-white/50 p-4">
+        <aside role="note" className="mt-6 rounded-[10px] border border-line bg-surface-subtle p-4">
           <p className="text-[12px] leading-relaxed text-ink-soft">This collection has been archived and can no longer be ordered.</p>
           <div className="mt-3">
             <HelpLink about={collection.title} />
@@ -109,10 +112,10 @@ export default function CollectionPage() {
           </details>
           {/* Mouse users get arrows; touch users just swipe. */}
           <div className="hidden gap-2 lg:flex">
-            <button type="button" aria-label="Scroll pieces left" onClick={() => scrollRail(-1)} className="flex size-[34px] items-center justify-center rounded-full border border-line bg-white/60 hover:bg-bg-alt">
+            <button type="button" aria-label="Scroll pieces left" onClick={() => scrollRail(-1)} className="flex size-[34px] items-center justify-center rounded-full border border-line bg-surface hover:bg-bg-alt">
               <IconBack />
             </button>
-            <button type="button" aria-label="Scroll pieces right" onClick={() => scrollRail(1)} className="flex size-[34px] items-center justify-center rounded-full border border-line bg-white/60 hover:bg-bg-alt">
+            <button type="button" aria-label="Scroll pieces right" onClick={() => scrollRail(1)} className="flex size-[34px] items-center justify-center rounded-full border border-line bg-surface hover:bg-bg-alt">
               <IconArrow />
             </button>
           </div>

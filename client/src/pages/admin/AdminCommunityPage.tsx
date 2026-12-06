@@ -26,11 +26,16 @@ export default function AdminCommunityPage() {
   const moderate = can('community:moderate')
 
   async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    await create.mutateAsync({ type, title: title.trim(), body: body.trim(), coverImageUrl: cover[0] ?? null })
-    setTitle('')
-    setBody('')
-    setCover([])
+    try {
+      e.preventDefault()
+      await create.mutateAsync({ type, title: title.trim(), body: body.trim(), coverImageUrl: cover[0] ?? null })
+      setTitle('')
+      setBody('')
+      setCover([])
+    } catch {
+      // The mutation cache reports the failure; keep the form intact.
+      return
+    }
   }
 
   return (

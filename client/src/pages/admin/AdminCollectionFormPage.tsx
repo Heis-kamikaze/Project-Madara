@@ -1,3 +1,4 @@
+import { IconLeft } from '../../components/icons'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useCollection, useCreateCollection, usePublishCollection, useUpdateCollection } from '../../api/collections'
@@ -23,24 +24,34 @@ function CollectionForm({ initial }: { initial: Collection | null }) {
   const [until, setUntil] = useState(toLocalInput(initial?.availableUntil))
 
   async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    const body = {
-      title: title.trim(),
-      slug: slug.trim() || undefined,
-      story: story.trim(),
-      coverImageUrl: cover[0] ?? null,
-      availableFrom: fromLocalInput(from),
-      availableUntil: fromLocalInput(until),
+    try {
+      e.preventDefault()
+      const body = {
+        title: title.trim(),
+        slug: slug.trim() || undefined,
+        story: story.trim(),
+        coverImageUrl: cover[0] ?? null,
+        availableFrom: fromLocalInput(from),
+        availableUntil: fromLocalInput(until),
+      }
+      if (initial) await update.mutateAsync({ id: initial.id, patch: body })
+      else await create.mutateAsync(body)
+      navigate('/admin/collections')
+    } catch {
+      // The mutation cache reports the failure; keep the form intact.
+      return
     }
-    if (initial) await update.mutateAsync({ id: initial.id, patch: body })
-    else await create.mutateAsync(body)
-    navigate('/admin/collections')
   }
 
   async function onPublish() {
-    if (!initial) return
-    await publish.mutateAsync(initial.id)
-    navigate('/admin/collections')
+    try {
+      if (!initial) return
+      await publish.mutateAsync(initial.id)
+      navigate('/admin/collections')
+    } catch {
+      // The mutation cache reports the failure; keep the form intact.
+      return
+    }
   }
 
   const pending = create.isPending || update.isPending
@@ -48,7 +59,7 @@ function CollectionForm({ initial }: { initial: Collection | null }) {
   return (
     <div>
       <p>
-        <Link to="/admin/collections">← Collections</Link>
+        <Link to="/admin/collections"><span className="inline-flex items-center gap-1"><IconLeft /> Collections</span></Link>
       </p>
       <h1>{initial ? `Edit “${initial.title}”` : 'New collection'}</h1>
       <form onSubmit={onSubmit}>

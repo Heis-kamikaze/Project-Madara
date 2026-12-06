@@ -21,8 +21,8 @@ export default function Media({ src, seed, alt = '', className = '', locked = fa
         {src ? <img src={src} alt={alt} loading="lazy" className="absolute inset-0 size-full object-cover" /> : null}
       </div>
       {locked ? (
-        <span role="img" aria-label="Archived" className="absolute inset-0 flex items-center justify-center bg-bg/30">
-          <span className="flex size-11 items-center justify-center rounded-full bg-ink/85 text-bg">
+        <span role="img" aria-label="Archived" className="absolute inset-0 flex items-center justify-center bg-scrim/30">
+          <span className="flex size-11 items-center justify-center rounded-full bg-dark-surface/85 text-on-dark">
             <IconLock className="size-[18px]" />
           </span>
         </span>

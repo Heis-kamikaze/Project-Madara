@@ -1,3 +1,4 @@
+import { IconArrow } from '../../components/icons'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAllConsultations, useUpdateConsultation } from '../../api/consultations'
@@ -74,7 +75,7 @@ function ConsultationRow({ c }: { c: Consultation }) {
         ) : null}
         {can('closet:manage') && c.isCustom && c.status !== 'cancelled' ? (
           <p>
-            <Link to={`/admin/custom-pieces?userId=${encodeURIComponent(c.userId)}&consultationId=${encodeURIComponent(c.id)}`}>Create the custom piece →</Link>
+            <Link to={`/admin/custom-pieces?userId=${encodeURIComponent(c.userId)}&consultationId=${encodeURIComponent(c.id)}`}><span className="inline-flex items-center gap-1">Create the custom piece <IconArrow /></span></Link>
           </p>
         ) : null}
         <ErrorMessage error={update.error} />

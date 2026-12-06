@@ -1,3 +1,4 @@
+import { usePageMotion } from '../lib/usePageMotion'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useCreatePost, usePosts } from '../api/community'
@@ -30,15 +31,22 @@ export default function CommunityPage() {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
 
+  const motionRoot = usePageMotion({ listKey: JSON.stringify(posts.items.map((post) => post.id)), scroll: true })
+
   async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    await createPost.mutateAsync({ type: 'discussion', title: title.trim(), body: body.trim(), coverImageUrl: null })
-    setTitle('')
-    setBody('')
+    try {
+      e.preventDefault()
+      await createPost.mutateAsync({ type: 'discussion', title: title.trim(), body: body.trim(), coverImageUrl: null })
+      setTitle('')
+      setBody('')
+    } catch {
+      // The mutation cache reports the failure; keep the form intact.
+      return
+    }
   }
 
   return (
-    <section className="pt-2 lg:pt-6">
+    <section ref={motionRoot} className="pt-2 lg:pt-6">
       <h1 className="sr-only">Community</h1>
       <div role="tablist" aria-label="Filter posts" className="no-scrollbar -mx-[18px] flex gap-2 overflow-x-auto px-[18px] lg:mx-0 lg:px-0">
         {FILTERS.map((f) => (

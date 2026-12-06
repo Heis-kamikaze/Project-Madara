@@ -1,3 +1,5 @@
+import { notify } from '../lib/toast'
+import { IconArrow } from '../components/icons'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useUpdateProfile } from '../api/profile'
@@ -6,6 +8,7 @@ import AddressForm from '../components/ui/AddressForm'
 import ErrorMessage from '../components/ui/ErrorMessage'
 import Field from '../components/ui/Field'
 import Loading from '../components/ui/Loading'
+import ThemeToggle from '../components/ui/ThemeToggle'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { toAddress, toDraft, type AddressDraft } from '../lib/address'
 import type { AuthMe } from '../types/api'
@@ -20,17 +23,22 @@ function ProfileForm({ me }: { me: AuthMe }) {
   const [saved, setSaved] = useState(false)
 
   async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    setSaved(false)
-    const hasAddress = address.line1.trim() && address.city.trim() && address.state.trim() && address.country.trim()
-    await update.mutateAsync({
-      displayName: displayName.trim() || undefined,
-      phone: phone.trim() || null,
-      marketingOptIn: marketing,
-      address: hasAddress ? toAddress(address) : null,
-    })
-    await refresh()
-    setSaved(true)
+    try {
+      e.preventDefault()
+      setSaved(false)
+      const hasAddress = address.line1.trim() && address.city.trim() && address.state.trim() && address.country.trim()
+      await update.mutateAsync({
+        displayName: displayName.trim() || undefined,
+        phone: phone.trim() || null,
+        marketingOptIn: marketing,
+        address: hasAddress ? toAddress(address) : null,
+      })
+      try { await refresh() } catch { notify('error', 'Account saved, but could not refresh', 'Reload to see your latest details.'); return }
+      setSaved(true)
+    } catch {
+      // The mutation cache reports the failure; keep the form intact.
+      return
+    }
   }
 
   return (
@@ -74,12 +82,17 @@ export default function AccountPage() {
 
       <nav aria-label="Account" className="mt-6">
         <ul className="divide-y divide-line border-y border-line">
-          <li><Link to="/account/orders" className={rowClass}>My orders <span aria-hidden="true">→</span></Link></li>
-          <li><Link to="/account/consultations" className={rowClass}>Private salon bookings <span aria-hidden="true">→</span></Link></li>
-          <li><Link to="/closet" className={rowClass}>My closet <span aria-hidden="true">→</span></Link></li>
-          <li><Link to="/account/inbox" className={rowClass}>Inbox <span aria-hidden="true">→</span></Link></li>
+          <li><Link to="/account/orders" className={rowClass}>My orders <IconArrow /></Link></li>
+          <li><Link to="/account/consultations" className={rowClass}>Private salon bookings <IconArrow /></Link></li>
+          <li><Link to="/closet" className={rowClass}>My closet <IconArrow /></Link></li>
+          <li><Link to="/account/inbox" className={rowClass}>Inbox <IconArrow /></Link></li>
         </ul>
       </nav>
+
+      <section aria-labelledby="appearance-heading" className="mt-10">
+        <h2 id="appearance-heading" className="mb-4 font-serif text-[18px]">Appearance</h2>
+        <ThemeToggle />
+      </section>
 
       <h2 className="mb-4 mt-10 font-serif text-[18px]">Your details</h2>
       <ProfileForm me={me} />

@@ -1,3 +1,4 @@
+import { EASE, MOTION_OK, gsap, useGSAP } from '../../lib/anim'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useConversationMessages, useRequestHuman, useSendSupportMessage } from '../../api/support'
 import { timeAgo } from '../../lib/swatch'
@@ -25,6 +26,25 @@ export default function ChatThread({ conversation, staff = false, tone = 'dark' 
   const listRef = useRef<HTMLOListElement>(null)
   const dark = tone === 'dark'
 
+  // Animate only newly inserted DOM bubbles; polling existing messages does not replay them.
+  useGSAP(() => {
+    const list = listRef.current
+    if (!list) return
+    const mm = gsap.matchMedia()
+    mm.add(MOTION_OK, (context) => {
+      const initial = Array.from(list.querySelectorAll('[data-anim="message"]')).slice(-6)
+      if (initial.length) gsap.from(initial, { opacity: 0, y: 12, duration: 0.35, ease: EASE, stagger: 0.04 })
+      const observer = new MutationObserver((records) => {
+        const added = records.flatMap((record) => Array.from(record.addedNodes))
+          .filter((node): node is HTMLElement => node instanceof HTMLElement && node.matches('[data-anim="message"]') && list.contains(node))
+        if (added.length) context.add(() => gsap.from(added, { opacity: 0, y: 12, duration: 0.35, ease: EASE, stagger: { amount: 0.2 } }))
+      })
+      observer.observe(list, { childList: true })
+      return () => observer.disconnect()
+    })
+    return () => mm.revert()
+  }, { scope: listRef, dependencies: [conversation.id], revertOnUpdate: true })
+
   useEffect(() => {
     const el = listRef.current
     if (el) el.scrollTop = el.scrollHeight
@@ -34,7 +54,7 @@ export default function ChatThread({ conversation, staff = false, tone = 'dark' 
     e.preventDefault()
     const value = text.trim()
     if (!value) return
-    await send.mutateAsync({ id: conversation.id, text: value })
+    try { await send.mutateAsync({ id: conversation.id, text: value }) } catch { return }
     setText('')
   }
 
@@ -42,7 +62,7 @@ export default function ChatThread({ conversation, staff = false, tone = 'dark' 
   const isMine = (sender: string) => (staff ? sender === 'agent' : sender === 'user')
   const label = (sender: string) => (staff && sender === 'user' ? (conversation.userName ?? 'Customer') : (LABEL[sender] ?? sender))
 
-  const theirs = dark ? 'self-start bg-white/10 text-bg' : 'self-start bg-bg-alt text-ink'
+  const theirs = dark ? 'self-start bg-white/10 text-on-dark' : 'self-start bg-bg-alt text-ink'
   const mine = dark ? 'self-end bg-gold-light text-espresso' : 'self-end bg-ink text-bg'
 
   return (
@@ -73,7 +93,7 @@ export default function ChatThread({ conversation, staff = false, tone = 'dark' 
           maxLength={2000}
           placeholder={staff ? 'Reply…' : 'Type your message…'}
           aria-label={staff ? 'Reply' : 'Message'}
-          className={`!rounded-full !border-0 !py-2.5 ${dark ? '!bg-white/10 !text-bg placeholder:!text-white/50' : ''}`}
+          className={`!rounded-full !border-0 !py-2.5 ${dark ? '!bg-white/10 !text-on-dark placeholder:!text-white/50' : ''}`}
           required
         />
         <button

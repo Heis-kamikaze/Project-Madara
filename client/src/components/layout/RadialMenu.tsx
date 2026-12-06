@@ -25,9 +25,10 @@ const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 /** Design tokens (see styles/aradam.css), used inline because these values animate. */
 const COLOR = {
   ink: 'var(--color-ink)',
-  bg: 'var(--color-bg)',
+  onDark: 'var(--color-on-dark)',
+  darkSurface: 'var(--color-dark-surface)',
   line: 'var(--color-line)',
-  closedFill: 'rgb(255 255 255 / 0.6)', // same fill as the other round buttons in the topbar
+  closedFill: 'var(--color-surface)', // same fill as the other round buttons in the topbar
 }
 
 /**
@@ -65,7 +66,7 @@ export default function RadialMenu() {
 
   const lineStyle = (open: boolean, transform: string, extra: object = {}) => ({
     transform,
-    backgroundColor: open ? COLOR.bg : COLOR.ink,
+    backgroundColor: open ? COLOR.onDark : COLOR.ink,
     transition: reduceMotion ? none : 'transform 300ms ease, background-color 300ms ease, opacity 200ms ease',
     ...extra,
   })
@@ -77,7 +78,7 @@ export default function RadialMenu() {
         aria-hidden="true"
         onClick={closeMenu}
         data-anim="radial-backdrop"
-        className={`fixed inset-0 z-[50] bg-ink/35 backdrop-blur-[1px] transition-opacity duration-500 ${
+        className={`fixed inset-0 z-[50] bg-scrim/45 backdrop-blur-[1px] transition-opacity duration-500 motion-reduce:transition-none ${
           isOpen ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
         }`}
       />
@@ -98,7 +99,7 @@ export default function RadialMenu() {
           height: isOpen ? MENU_SIZE : '38px',
           // Top-left keeps a small radius; the other corners round into the circle.
           borderRadius: isOpen ? '15px 50% 50% 50%' : '19px',
-          backgroundColor: isOpen ? COLOR.ink : COLOR.closedFill,
+          backgroundColor: isOpen ? COLOR.darkSurface : COLOR.closedFill,
           borderColor: isOpen ? 'transparent' : COLOR.line,
           transition: reduceMotion
             ? none
@@ -175,7 +176,7 @@ export default function RadialMenu() {
                   pointerEvents: isOpen ? 'auto' : 'none',
                 }}
                 className={`absolute w-max min-w-[64px] whitespace-nowrap rounded-full px-1 py-1.5 text-center font-sans text-[10px] tracking-[0.05em] transition-colors hover:text-gold-light focus-visible:outline-gold-light ${
-                  active ? 'font-semibold text-gold-light underline decoration-gold-light/60 decoration-1 underline-offset-4' : 'text-bg/90'
+                  active ? 'font-semibold text-gold-light underline decoration-gold-light/60 decoration-1 underline-offset-4' : 'text-on-dark/90'
                 }`}
               >
                 {node.label}
@@ -189,7 +190,7 @@ export default function RadialMenu() {
             tabIndex={isOpen ? 0 : -1}
             onClick={closeMenu}
             data-anim="node"
-            className="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-sans text-[15px] italic tracking-[0.1em] text-bg"
+            className="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-sans text-[15px] italic tracking-[0.1em] text-on-dark"
             style={{
               left: `${CENTRE_X}%`,
               top: '50%',

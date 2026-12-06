@@ -1,3 +1,5 @@
+import { notify } from '../lib/toast'
+import { usePageMotion } from '../lib/usePageMotion'
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { authErrorMessage } from '../auth/errors'
@@ -16,6 +18,8 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
+  const motionRoot = usePageMotion({ revealKey: status !== 'signedIn' })
+
   if (status === 'signedIn') return <Navigate to={next} replace />
 
   async function run(action: () => Promise<void>) {
@@ -23,8 +27,10 @@ export default function LoginPage() {
     setError(null)
     try {
       await action()
+      notify('success', 'Signed in')
     } catch (err) {
       setError(authErrorMessage(err))
+      notify('error', 'Unable to continue', authErrorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -36,7 +42,7 @@ export default function LoginPage() {
   }
 
   return (
-    <section className="mx-auto max-w-sm pt-4 lg:pt-12">
+    <section ref={motionRoot} className="mx-auto max-w-sm pt-4 lg:pt-12">
       <p className="eyebrow">Membership</p>
       <h1 data-anim="reveal" className="mt-2 font-serif text-[28px]">
         Sign In

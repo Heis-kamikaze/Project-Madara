@@ -153,6 +153,7 @@ export interface AuthenticityCode {
   productId: string | null;
   closetItemId: string | null;
   ownerUid: string | null;
+  orderId?: string | null; // physical standard-piece QR assignment, staff-only
   title: string;
   imageUrl: string | null;
   story: string | null;

@@ -1,4 +1,5 @@
 import { api } from '../lib/api'
+import { notify } from '../lib/toast'
 import type { Address, InitializedPayment, Order, OrderStatus, PaymentVerification } from '../types/api'
 import { useApiMutation, useGet, usePaged } from './query'
 
@@ -8,18 +9,20 @@ export type NewOrder = {
   notes?: string
 }
 
-export const useCreateOrder = () => useApiMutation((body: NewOrder) => api.post<Order>('/orders', body), [['orders']])
+export const useCreateOrder = () => useApiMutation((body: NewOrder) => api.post<Order>('/orders', body), [['orders'], ['order-map'], ['order-map-private']], 'Order created')
 
 export const useMyOrders = (enabled = true) => usePaged<Order>(['orders', 'mine'], '/orders/mine', { limit: 20 }, enabled)
 
 export const useOrder = (id: string | undefined) =>
   useGet<Order>(['orders', 'one', id], `/orders/${id}`, undefined, { enabled: !!id })
 
-export const useCancelOrder = () => useApiMutation((id: string) => api.post<Order>(`/orders/${id}/cancel`), [['orders']])
+export const useCancelOrder = () => useApiMutation((id: string) => api.post<Order>(`/orders/${id}/cancel`), [['orders'], ['order-map'], ['order-map-private']], 'Order cancelled')
 
 /** Starts a Paystack checkout. Redirect the browser to `authorizationUrl`. */
-export const startPayment = async (orderId: string): Promise<InitializedPayment> =>
-  (await api.post<InitializedPayment>('/payments/initialize', { orderId })).data
+export const startPayment = async (orderId: string): Promise<InitializedPayment> => {
+  try { return (await api.post<InitializedPayment>('/payments/initialize', { orderId })).data }
+  catch (error) { notify('error', 'Unable to start payment', 'Your order is saved. Try again from the order page.'); throw error }
+}
 
 /** Confirms a payment with Paystack (via the API) after the customer returns from checkout. */
 export const useVerifyPayment = (reference: string | null) =>
@@ -36,5 +39,5 @@ export const useUpdateOrderStatus = () =>
   useApiMutation(
     (v: { id: string; status: StaffOrderStatus; note?: string }) =>
       api.patch<Order>(`/orders/${v.id}/status`, { status: v.status, note: v.note }),
-    [['orders']],
+    [['orders'], ['order-map'], ['order-map-private']],
   )

@@ -12,8 +12,8 @@ export const useComments = (postId: string | undefined) =>
 
 export type NewPost = { type: PostType; title: string; body: string; coverImageUrl: string | null }
 
-export const useCreatePost = () => useApiMutation((body: NewPost) => api.post<Post>('/community/posts', body), [['posts']])
-export const useDeletePost = () => useApiMutation((id: string) => api.del<{ deleted: boolean }>(`/community/posts/${id}`), [['posts']])
+export const useCreatePost = () => useApiMutation((body: NewPost) => api.post<Post>('/community/posts', body), [['posts']], 'Post published')
+export const useDeletePost = () => useApiMutation((id: string) => api.del<{ deleted: boolean }>(`/community/posts/${id}`), [['posts']], 'Post removed')
 export const useHidePost = () => useApiMutation((id: string) => api.post<Post>(`/community/posts/${id}/hide`), [['posts']])
 export const useUnhidePost = () => useApiMutation((id: string) => api.post<Post>(`/community/posts/${id}/unhide`), [['posts']])
 

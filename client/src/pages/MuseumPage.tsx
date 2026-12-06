@@ -1,3 +1,4 @@
+import { usePageMotion } from '../lib/usePageMotion'
 import { useMuseum } from '../api/museum'
 import ErrorMessage from '../components/ui/ErrorMessage'
 import Loading from '../components/ui/Loading'
@@ -9,8 +10,10 @@ import { formatMonthYear } from '../lib/format'
 export default function MuseumPage() {
   usePageTitle('Museum')
   const { data, isLoading, error } = useMuseum()
+  const motionRoot = usePageMotion({ listKey: data ? JSON.stringify(data.map((entry) => entry.id)) : false, scroll: true })
+
   return (
-    <section className="pt-2 lg:pt-6">
+    <section ref={motionRoot} className="pt-2 lg:pt-6">
       <h1 className="sr-only">Museum</h1>
       {isLoading ? <Loading /> : null}
       <ErrorMessage error={error} />

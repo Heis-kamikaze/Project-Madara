@@ -17,8 +17,13 @@ export default function AdminAuthenticityPage() {
   const [quantity, setQuantity] = useState('1')
 
   async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    await generate.mutateAsync({ productId, quantity: Math.min(50, Math.max(1, Math.round(Number(quantity)))) })
+    try {
+      e.preventDefault()
+      await generate.mutateAsync({ productId, quantity: Math.min(50, Math.max(1, Math.round(Number(quantity)))) })
+    } catch {
+      // The mutation cache reports the failure; keep the form intact.
+      return
+    }
   }
 
   return (
