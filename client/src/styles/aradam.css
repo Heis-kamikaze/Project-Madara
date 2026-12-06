@@ -9,6 +9,22 @@
  *   bg-bg  bg-bg-alt  bg-card  text-ink  text-ink-soft  text-ink-faint  text-gold  bg-gold-light
  *   border-line  text-burnt  bg-espresso  font-serif  font-sans …
  */
+ @layer utilities {
+  .text-outline-bg {
+    /* Option A: Crisp ~1.25px hairline halo */
+    text-shadow:
+      -1px -1px 0.5px var(--color-bg),
+       0px -1px 0.5px var(--color-bg),
+       1px -1px 0.5px var(--color-bg),
+      -1px  0px 0.5px var(--color-bg),
+       1px  0px 0.5px var(--color-bg),
+      -1px  1px 0.5px var(--color-bg),
+       0px  1px 0.5px var(--color-bg),
+       1px  1px 0.5px var(--color-bg),
+       0    1px 3px   rgb(0 0 0 / 0.2);
+  }
+}
+
 
 @theme {
   --color-bg: #fdf9ee;

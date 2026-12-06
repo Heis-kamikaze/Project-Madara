@@ -24,8 +24,9 @@ export default function SwanMark({ className = '', alt = '', onDarkSurface = fal
         width={768}
         height={768}
         draggable={false}
-        className={`block object-contain ${onDarkSurface ? 'size-[76%]' : 'size-full'}`}
+        className={`block object-contain drop-shadow-sm ${onDarkSurface ? 'size-[76%]' : 'size-full'}`}
       />
     </span>
   )
 }
+
