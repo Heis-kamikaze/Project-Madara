@@ -6,6 +6,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useVerifyPayment } from '../api/orders'
 import ErrorMessage from '../components/ui/ErrorMessage'
 import Loading from '../components/ui/Loading'
+import { canRetryPayment } from '../lib/paymentState'
 import { usePageTitle } from '../hooks/usePageTitle'
 
 const wrap = 'mx-auto max-w-md pt-8 text-center lg:pt-16'
@@ -14,15 +15,19 @@ const wrap = 'mx-auto max-w-md pt-8 text-center lg:pt-16'
 export default function CheckoutCompletePage() {
   usePageTitle('Payment')
   const [params] = useSearchParams()
-  const reference = params.get('reference') ?? params.get('trxref')
+  const reference = params.get('reference') || params.get('trxref')
   const verify = useVerifyPayment(reference)
   const queryClient = useQueryClient()
   useEffect(() => {
-    if (verify.data?.paid) {
+    if (verify.data) {
+      void queryClient.invalidateQueries({ queryKey: ['orders'] })
       void queryClient.invalidateQueries({ queryKey: ['order-map'] })
+      void queryClient.invalidateQueries({ queryKey: ['order-map-private'] })
+    }
+    if (verify.data?.paid) {
       notify('success', 'Payment received', undefined, `payment:${reference}`)
     } else if (verify.data && reference && !verify.error) {
-      notify('info', verify.data.status === 'needs_attention' ? 'Order under review' : 'Payment not completed', 'Check your order for the latest status.', `payment:${reference}:pending`)
+      notify('info', verify.data.status === 'needs_attention' ? 'Order under review' : 'Payment status updated', 'Check your order for the latest status.', `payment:${reference}:pending`)
     }
   }, [verify.data, verify.error, queryClient, reference])
 
@@ -43,7 +48,8 @@ export default function CheckoutCompletePage() {
       <section className={wrap}>
         <h1 data-anim="content" className="font-serif text-[24px]">We could not confirm your payment</h1>
         <ErrorMessage error={verify.error} />
-        <p className="mt-3 text-[12.5px] leading-relaxed text-ink-soft">If you were charged, do not pay again. Your order will update automatically.</p>
+        <button type="button" className="btn btn-sm mt-4" disabled={verify.isFetching} onClick={() => void verify.refetch()}>Check again</button>
+        <p className="mt-3 text-[12.5px] leading-relaxed text-ink-soft">If you were charged, do not pay again. Check the payment status again or contact support.</p>
         <Link to="/account/orders" className="btn btn-outline btn-sm mt-6">My orders</Link>
       </section>
     )
@@ -60,7 +66,7 @@ export default function CheckoutCompletePage() {
       </section>
     )
   }
-  if (result?.status === 'needs_attention') {
+  if (result?.status === 'needs_attention' && result.paymentStatus === 'paid') {
     return (
       <section className={wrap}>
         <h1 data-anim="content" className="font-serif text-[24px]">We are reviewing your order</h1>
@@ -69,11 +75,14 @@ export default function CheckoutCompletePage() {
       </section>
     )
   }
+  const failed = result?.paymentStatus === 'unpaid' && canRetryPayment(result.providerStatus)
+  const review = result?.providerStatus === 'reversed' || result?.paymentStatus === 'refunded' || result?.providerStatus === 'success' || result?.paymentStatus === 'paid'
   return (
     <section className={wrap}>
-      <h1 data-anim="content" className="font-serif text-[24px]">Payment not completed</h1>
-      <p className="mt-3 text-[12.5px] leading-relaxed text-ink-soft">Your payment for order {result?.orderNumber} did not go through. You can try again from the order page.</p>
-      {result ? <Link to={`/account/orders/${result.orderId}`} className="btn mt-6">Back to the order</Link> : null}
+      <h1 data-anim="content" className="font-serif text-[24px]">{failed ? 'Payment not completed' : review ? 'Check your order status' : 'Payment not yet confirmed'}</h1>
+      <p className="mt-3 text-[12.5px] leading-relaxed text-ink-soft">{failed ? 'Your payment was not completed. If the order is still awaiting payment, you can retry from its details.' : review ? 'This payment needs reconciliation or the order has already changed. Do not pay again; view your order or contact support.' : 'Paystack has not confirmed this payment yet. Do not start another payment while it is processing.'}</p>
+      {!failed && !review ? <button type="button" className="btn mt-6" disabled={verify.isFetching} onClick={() => void verify.refetch()}>{verify.isFetching ? 'Checking…' : 'Check payment status'}</button> : null}
+      <Link to={result ? `/account/orders/${result.orderId}` : '/account/orders'} className="btn btn-outline mt-6">Back to {result ? 'the order' : 'My orders'}</Link>
     </section>
   )
 }

@@ -21,6 +21,7 @@ async function paystack<T>(path: string, init: { method?: 'GET' | 'POST'; body?:
       method: init.method ?? 'GET',
       headers: { Authorization: `Bearer ${env.PAYSTACK_SECRET_KEY}`, 'Content-Type': 'application/json' },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      signal: AbortSignal.timeout(8000),
     });
   } catch (err) {
     logger.error('Could not reach Paystack', err);
@@ -45,26 +46,60 @@ export interface InitializedPayment {
 export async function initialize(orderId: string, user: AuthUser): Promise<InitializedPayment> {
   const order = await orders.getRaw(orderId);
   if (order.userId !== user.uid) throw forbidden('This is not your order');
-  if (order.status !== 'pending_payment') throw conflict('This order is not awaiting payment', 'INVALID_STATE');
+  if (order.status !== 'pending_payment' || order.paymentStatus !== 'unpaid') throw conflict('This order is not awaiting payment', 'INVALID_STATE');
   const email = order.userEmail ?? user.email;
   if (!email) throw badRequest('Your account needs an email address before you can pay', undefined, 'EMAIL_REQUIRED');
   if (order.totalNgn <= 0) throw badRequest('This order has nothing to pay', undefined, 'NOTHING_TO_PAY');
 
-  const reference = `${order.orderNumber}-${randomCode(6)}`;
-  const data = await paystack<{ authorization_url: string; access_code: string; reference: string }>('/transaction/initialize', {
-    method: 'POST',
-    body: {
-      email,
-      amount: order.totalNgn * 100, // Paystack works in kobo
-      currency: 'NGN',
-      reference,
-      callback_url: env.PAYMENT_CALLBACK_URL,
-      metadata: { orderId: order.id, orderNumber: order.orderNumber },
-    },
-  });
+  // Reuse a checkout that is still payable; do not create a second charge while
+  // an existing transfer/card payment may be processing.
+  let expectedReference = order.paymentReference;
+  if (expectedReference) {
+    if (order.paymentInitStartedAt) {
+      if (Date.now() - order.paymentInitStartedAt < 120_000) {
+        throw conflict('Payment is being opened. Try again shortly.', 'PAYMENT_INITIALIZING');
+      }
+      // A crashed initializer never delivered a URL. Its reference stays in history.
+      await orders.releasePaymentInitialization(order.id, expectedReference);
+      expectedReference = null;
+    } else {
+      const verified = await verify(expectedReference, user);
+      if (verified.order.status !== 'pending_payment' || verified.order.paymentStatus !== 'unpaid' || verified.order.paymentReference !== expectedReference) {
+        throw conflict('This order has already been updated. Open it for the latest status.', 'PAYMENT_STATE_CHANGED');
+      }
+      if (!['failed', 'abandoned'].includes(verified.providerStatus)) {
+        if (['ongoing', 'pending', 'processing', 'queued'].includes(verified.providerStatus) &&
+            verified.order.paymentAuthorizationUrl && verified.order.paymentAccessCode) {
+          return { authorizationUrl: verified.order.paymentAuthorizationUrl, accessCode: verified.order.paymentAccessCode, reference: expectedReference, amountNgn: order.totalNgn };
+        }
+        throw conflict('Payment is not ready to retry. Check its status or contact support.', 'PAYMENT_IN_PROGRESS');
+      }
+    }
+  }
 
-  await orders.setPaymentReference(order.id, data.reference);
-  return { authorizationUrl: data.authorization_url, accessCode: data.access_code, reference: data.reference, amountNgn: order.totalNgn };
+  const reference = `${order.orderNumber}-${randomCode(12)}`;
+  await orders.claimPayment(order.id, expectedReference, reference);
+  try {
+    const data = await paystack<{ authorization_url: string; access_code: string; reference: string }>('/transaction/initialize', {
+      method: 'POST',
+      body: {
+        email,
+        amount: order.totalNgn * 100,
+        currency: 'NGN',
+        reference,
+        callback_url: env.PAYMENT_CALLBACK_URL,
+        metadata: { orderId: order.id, orderNumber: order.orderNumber },
+      },
+    });
+    if (data.reference !== reference || !data.authorization_url || !data.access_code) {
+      throw new AppError(502, 'PAYMENT_PROVIDER_ERROR', 'Invalid checkout response from Paystack');
+    }
+    await orders.finishPaymentInitialization(order.id, reference, data.authorization_url, data.access_code);
+    return { authorizationUrl: data.authorization_url, accessCode: data.access_code, reference, amountNgn: order.totalNgn };
+  } catch (error) {
+    await orders.releasePaymentInitialization(order.id, reference);
+    throw error;
+  }
 }
 
 interface PaystackTransaction {
@@ -76,17 +111,22 @@ interface PaystackTransaction {
 }
 
 /** Called when the customer returns from Paystack; confirms with Paystack instead of trusting the browser. */
-export async function verify(reference: string, user: AuthUser): Promise<{ order: Order; paid: boolean }> {
+export async function verify(reference: string, user: AuthUser): Promise<{ order: Order; paid: boolean; providerStatus: string }> {
   const order = await orders.findByReference(reference);
   if (!order || (order.userId !== user.uid && !can(user, 'orders:read'))) {
     throw new AppError(404, 'NOT_FOUND', 'No order found for that payment reference');
   }
 
   const tx = await paystack<PaystackTransaction>(`/transaction/verify/${encodeURIComponent(reference)}`);
-  if (tx.status !== 'success') return { order, paid: false };
+  if (tx.reference !== reference) throw new AppError(502, 'PAYMENT_REFERENCE_MISMATCH', 'Paystack returned a different reference');
+  if (tx.status !== 'success') {
+    const latest = await orders.recordPaymentStatus(order.id, reference, tx.status);
+    return { order: latest, paid: false, providerStatus: tx.status };
+  }
 
+  if (!Number.isSafeInteger(tx.amount) || typeof tx.currency !== 'string') throw new AppError(502, 'PAYMENT_PROVIDER_ERROR', 'Paystack returned invalid payment details');
   const result = await orders.markPaid(order.id, { reference, amountKobo: tx.amount, currency: tx.currency });
-  return { order: result.order, paid: result.outcome !== 'needs_attention' };
+  return { order: result.order, paid: result.order.paymentStatus === 'paid' && ['paid', 'processing', 'shipped', 'delivered'].includes(result.order.status) && result.order.paymentReference === reference, providerStatus: tx.status };
 }
 
 export function isValidSignature(rawBody: Buffer, signature: string | undefined): boolean {
@@ -105,9 +145,9 @@ interface PaystackEvent {
 /** Handles a verified webhook. Unknown events are acknowledged and ignored. */
 export async function handleWebhookEvent(event: PaystackEvent): Promise<void> {
   if (event.event !== 'charge.success' || !event.data) return;
-  const { reference, amount, currency, metadata } = event.data;
-
-  const order = metadata?.orderId ? await orders.getRaw(metadata.orderId).catch(() => null) : await orders.findByReference(reference);
+  const { reference, amount, currency, status } = event.data;
+  if (status !== 'success' || typeof reference !== 'string' || !Number.isSafeInteger(amount) || typeof currency !== 'string') return;
+  const order = await orders.findByReference(reference);
   if (!order) {
     logger.warn(`Webhook for unknown order (reference ${reference})`);
     return;

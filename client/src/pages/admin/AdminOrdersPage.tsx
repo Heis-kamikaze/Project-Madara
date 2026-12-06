@@ -53,7 +53,9 @@ function OrderRow({ order }: { order: Order }) {
         <p>
           Payment: {order.paymentStatus}
           {order.paymentReference ? ` · ${order.paymentReference}` : ''}
+          {order.paymentProviderStatus ? ` · Paystack: ${order.paymentProviderStatus}` : ''}
         </p>
+        {order.duplicatePaymentReferences?.length ? <p role="alert">Additional successful payment references require manual reconciliation in Paystack: {order.duplicatePaymentReferences.join(', ')}</p> : null}
         {order.status === 'needs_attention' ? <p role="alert">Payment received but the order could not be fulfilled automatically. Resolve it or refund it from the Paystack dashboard, then update the status.</p> : null}
         {can('orders:write') && NEXT[order.status].length > 0 ? (
           <div>

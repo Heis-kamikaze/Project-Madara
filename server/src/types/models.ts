@@ -101,6 +101,12 @@ export interface Order {
   status: OrderStatus;
   paymentStatus: 'unpaid' | 'paid' | 'refunded';
   paymentReference: string | null;
+  paymentReferences?: string[];
+  paymentProviderStatus?: string | null;
+  paymentAuthorizationUrl?: string | null;
+  paymentAccessCode?: string | null;
+  paymentInitStartedAt?: number | null;
+  duplicatePaymentReferences?: string[];
   stockDeducted: boolean;
   paidAt?: string | null;
   createdAt: string;

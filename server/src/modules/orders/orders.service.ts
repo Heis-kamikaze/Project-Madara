@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { FieldValue, Timestamp, db } from '../../config/firebase';
 import { env } from '../../config/env';
 import { conflict, forbidden, notFound } from '../../lib/errors';
@@ -15,6 +16,7 @@ const products = db.collection('products');
 const collections = db.collection('collections');
 
 export interface CreateOrderInput {
+  requestId?: string;
   items: { productId: string; quantity: number; size?: string }[];
   shippingAddress: Address;
   notes?: string;
@@ -32,6 +34,14 @@ function quantities(items: Pick<OrderItem, 'productId' | 'quantity'>[]): Map<str
  * Stock is checked here but only deducted once payment is confirmed.
  */
 export async function createOrder(user: AuthUser, input: CreateOrderInput): Promise<Order> {
+  const { requestId, ...body } = input;
+  const ref = requestId ? orders.doc(createHash('sha256').update(`${user.uid}:${requestId}`).digest('hex')) : orders.doc();
+  const fingerprint = createHash('sha256').update(JSON.stringify(body)).digest('hex');
+  const existing = await ref.get();
+  if (existing.exists) {
+    if (existing.data()?.requestFingerprint !== fingerprint) throw conflict('Order request was already used for different details', 'IDEMPOTENCY_CONFLICT');
+    return snapToObject<Order>(existing);
+  }
   const qty = quantities(input.items);
   const productIds = [...qty.keys()];
 
@@ -101,8 +111,8 @@ export async function createOrder(user: AuthUser, input: CreateOrderInput): Prom
   const subtotalNgn = items.reduce((sum, i) => sum + i.unitPriceNgn * i.quantity, 0);
   const shippingFeeNgn = env.SHIPPING_FLAT_FEE_NGN;
 
-  const ref = orders.doc();
-  await ref.set({
+  const newOrder = {
+    requestFingerprint: fingerprint,
     orderNumber: orderNumber(),
     userId: user.uid,
     userEmail: user.email,
@@ -120,6 +130,14 @@ export async function createOrder(user: AuthUser, input: CreateOrderInput): Prom
     paidAt: null,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
+  };
+  await db.runTransaction(async (tx) => {
+    const existing = await tx.get(ref);
+    if (existing.exists) {
+      if (existing.data()?.requestFingerprint !== fingerprint) throw conflict('Order request was already used for different details', 'IDEMPOTENCY_CONFLICT');
+      return;
+    }
+    tx.set(ref, newOrder);
   });
   return snapToObject<Order>(await ref.get());
 }
@@ -138,12 +156,64 @@ export async function getForUser(id: string, user: AuthUser): Promise<Order> {
 }
 
 export async function findByReference(reference: string): Promise<Order | null> {
-  const snaps = await orders.where('paymentReference', '==', reference).limit(1).get();
-  return snaps.empty ? null : snapToObject<Order>(snaps.docs[0]);
+  const current = await orders.where('paymentReference', '==', reference).limit(1).get();
+  if (!current.empty) return snapToObject<Order>(current.docs[0]);
+  const previous = await orders.where('paymentReferences', 'array-contains', reference).limit(1).get();
+  return previous.empty ? null : snapToObject<Order>(previous.docs[0]);
 }
 
-export async function setPaymentReference(id: string, reference: string): Promise<void> {
-  await orders.doc(id).update({ paymentReference: reference, updatedAt: FieldValue.serverTimestamp() });
+/** Reserve one checkout atomically before contacting Paystack. */
+export async function claimPayment(id: string, expectedReference: string | null, reference: string): Promise<void> {
+  const ref = orders.doc(id);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw notFound('Order not found');
+    const order = snapToObject<Order>(snap);
+    if (order.status !== 'pending_payment' || order.paymentStatus !== 'unpaid' || order.paymentReference !== expectedReference) {
+      throw conflict('The payment state changed. Refresh the order before trying again.', 'PAYMENT_STATE_CHANGED');
+    }
+    const history = [reference, ...(expectedReference ? [expectedReference] : [])];
+    tx.update(ref, { paymentReference: reference, paymentReferences: FieldValue.arrayUnion(...history),
+      paymentProviderStatus: 'initializing', paymentAuthorizationUrl: null, paymentAccessCode: null,
+      paymentInitStartedAt: Date.now(), updatedAt: FieldValue.serverTimestamp() });
+  });
+}
+
+export async function finishPaymentInitialization(id: string, reference: string, url: string, accessCode: string): Promise<void> {
+  const ref = orders.doc(id);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const order = snapToObject<Order>(snap);
+    if (order.paymentReference !== reference || order.status !== 'pending_payment' || order.paymentStatus !== 'unpaid') {
+      throw conflict('The order changed. Refresh it before paying.', 'PAYMENT_STATE_CHANGED');
+    }
+    tx.update(ref, { paymentAuthorizationUrl: url, paymentAccessCode: accessCode, paymentInitStartedAt: null,
+      paymentProviderStatus: 'ongoing', updatedAt: FieldValue.serverTimestamp() });
+  });
+}
+
+/** Only release an initialization whose checkout URL was never made available. */
+export async function releasePaymentInitialization(id: string, reference: string): Promise<void> {
+  const ref = orders.doc(id);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const order = snapToObject<Order>(snap);
+    if (order.paymentReference === reference && order.paymentInitStartedAt && !order.paymentAuthorizationUrl && order.paymentStatus === 'unpaid') {
+      tx.update(ref, { paymentReference: null, paymentInitStartedAt: null, paymentProviderStatus: null, updatedAt: FieldValue.serverTimestamp() });
+    }
+  });
+}
+
+export async function recordPaymentStatus(id: string, reference: string, status: string): Promise<Order> {
+  const ref = orders.doc(id);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const order = snapToObject<Order>(snap);
+    if (order.paymentReference === reference && order.paymentStatus === 'unpaid' && !order.paymentInitStartedAt && order.paymentProviderStatus !== status) {
+      tx.update(ref, { paymentProviderStatus: status, updatedAt: FieldValue.serverTimestamp() });
+    }
+  });
+  return getRaw(id);
 }
 
 export function listMine(uid: string, limit: number, cursor?: string) {
@@ -156,12 +226,20 @@ export function listAll(opts: { status?: OrderStatus; limit: number; cursor?: st
 }
 
 export async function cancelOwn(id: string, user: AuthUser): Promise<Order> {
-  const order = await getRaw(id);
-  if (order.userId !== user.uid) throw forbidden('This is not your order');
-  if (order.status !== 'pending_payment') {
-    throw conflict('Only orders that have not been paid can be cancelled here. Please contact support.', 'INVALID_STATE');
-  }
-  await orders.doc(id).update({ status: 'cancelled', cancelReason: 'customer', updatedAt: FieldValue.serverTimestamp() });
+  const ref = orders.doc(id);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw notFound('Order not found');
+    const order = snapToObject<Order>(snap);
+    if (order.userId !== user.uid) throw forbidden('This is not your order');
+    if (order.status !== 'pending_payment' || order.paymentStatus !== 'unpaid') {
+      throw conflict('Only unpaid orders can be cancelled here. Please contact support.', 'INVALID_STATE');
+    }
+    if (order.paymentReference && !['failed', 'abandoned'].includes(order.paymentProviderStatus ?? '')) {
+      throw conflict('Check the payment status before cancelling this order.', 'PAYMENT_IN_PROGRESS');
+    }
+    tx.update(ref, { status: 'cancelled', cancelReason: 'customer', updatedAt: FieldValue.serverTimestamp() });
+  });
   return getRaw(id);
 }
 
@@ -186,7 +264,16 @@ export async function markPaid(
     if (!orderSnap.exists) throw notFound('Order not found');
     const order = snapToObject<Order>(orderSnap);
 
-    if (order.paymentStatus === 'paid' || order.paymentStatus === 'refunded') return { outcome: 'already_paid' };
+    if (order.paymentReference !== payment.reference && !order.paymentReferences?.includes(payment.reference)) {
+      throw conflict('Payment reference does not belong to the order', 'PAYMENT_REFERENCE_MISMATCH');
+    }
+    if (order.paymentStatus === 'paid' || order.paymentStatus === 'refunded') {
+      if (order.paymentReference !== payment.reference) {
+        tx.update(orderRef, { duplicatePaymentReferences: FieldValue.arrayUnion(payment.reference), updatedAt: FieldValue.serverTimestamp() });
+        logger.warn(`Additional successful payment for ${order.orderNumber}; manual reconciliation required`);
+      }
+      return { outcome: order.status === 'needs_attention' ? 'needs_attention' : 'already_paid' };
+    }
 
     const qty = quantities(order.items);
     const productRefs = [...qty.keys()].map((id) => products.doc(id));
@@ -208,6 +295,8 @@ export async function markPaid(
 
     const base = {
       paymentStatus: 'paid',
+      paymentProviderStatus: 'success',
+      paymentInitStartedAt: null,
       paymentReference: payment.reference,
       paidAmountKobo: payment.amountKobo,
       paidAt: FieldValue.serverTimestamp(),
@@ -249,7 +338,7 @@ export async function markPaid(
         logger.warn(`Could not run sold-out check for collection ${collectionId}`, err);
       }
     }
-  } else if (outcome.outcome === 'needs_attention') {
+  } else if (outcome.outcome === 'needs_attention' && outcome.reason) {
     logger.warn(`Order ${order.orderNumber} needs attention: ${outcome.reason}`);
     await inbox.sendMessage(order.userId, {
       type: 'order',
@@ -334,10 +423,18 @@ export async function cancelStale(): Promise<number> {
     .limit(200)
     .get();
   if (snaps.empty) return 0;
-  const batch = db.batch();
-  snaps.docs.forEach((d) =>
-    batch.update(d.ref, { status: 'cancelled', cancelReason: 'payment_timeout', updatedAt: FieldValue.serverTimestamp() }),
-  );
-  await batch.commit();
-  return snaps.size;
+  let cancelled = 0;
+  for (const doc of snaps.docs) {
+    const changed = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(doc.ref);
+      if (!snap.exists) return false;
+      const order = snapToObject<Order>(snap);
+      if (order.status !== 'pending_payment' || order.paymentStatus !== 'unpaid') return false;
+      if (order.paymentReference && !['failed', 'abandoned'].includes(order.paymentProviderStatus ?? '')) return false;
+      tx.update(doc.ref, { status: 'cancelled', cancelReason: 'payment_timeout', updatedAt: FieldValue.serverTimestamp() });
+      return true;
+    });
+    if (changed) cancelled++;
+  }
+  return cancelled;
 }

@@ -13,12 +13,14 @@ interface Props {
   staff?: boolean
   /** `dark` for the Help Concierge card, `light` inside the admin tools. */
   tone?: 'dark' | 'light'
+  fill?: boolean
+  readOnly?: boolean
 }
 
 const LABEL: Record<string, string> = { user: 'You', agent: 'Aradam team', ai: 'Assistant', system: '' }
 
 /** One support conversation: message history (refreshed every few seconds) and a reply box. */
-export default function ChatThread({ conversation, staff = false, tone = 'dark' }: Props) {
+export default function ChatThread({ conversation, staff = false, tone = 'dark', fill = false, readOnly = false }: Props) {
   const { data: messages, isLoading, error } = useConversationMessages(conversation.id)
   const send = useSendSupportMessage()
   const handoff = useRequestHuman()
@@ -66,10 +68,10 @@ export default function ChatThread({ conversation, staff = false, tone = 'dark' 
   const mine = dark ? 'self-end bg-gold-light text-espresso' : 'self-end bg-ink text-bg'
 
   return (
-    <section aria-label="Conversation" className="flex flex-col gap-3">
+    <section aria-label="Conversation" className={`flex flex-col gap-3 ${fill ? 'min-h-0 flex-1' : ''}`}>
       {isLoading ? <Loading variant="chat" /> : null}
       <ErrorMessage error={error} />
-      <ol ref={listRef} aria-live="polite" className="flex max-h-[44dvh] min-h-24 flex-col gap-2 overflow-y-auto pr-1">
+      <ol ref={listRef} aria-live="polite" className={`flex flex-col gap-2 overflow-y-auto overscroll-contain pr-1 ${fill ? 'min-h-0 flex-1' : 'max-h-[44dvh] min-h-24'}`}>
         {messages?.map((m) => (
           <li
             key={m.id}
@@ -86,7 +88,7 @@ export default function ChatThread({ conversation, staff = false, tone = 'dark' 
         ))}
       </ol>
 
-      <form onSubmit={onSubmit} className="!flex-row items-center !gap-2">
+      {!readOnly ? <form onSubmit={onSubmit} className="!flex-row items-center !gap-2 shrink-0">
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -105,7 +107,7 @@ export default function ChatThread({ conversation, staff = false, tone = 'dark' 
         >
           {send.isPending ? <SkeletonBlock className="size-3.5 rounded-full !bg-current" /> : <IconSend className="size-3.5" />}
         </button>
-      </form>
+      </form> : <p className="text-[11px] text-ink-soft">Read-only conversation.</p>}
 
       {!staff && conversation.mode === 'ai' ? (
         <button

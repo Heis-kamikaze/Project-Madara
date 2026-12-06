@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useMyOrders } from '../api/orders'
 import ErrorMessage from '../components/ui/ErrorMessage'
 import LoadMore from '../components/ui/LoadMore'
@@ -10,9 +10,16 @@ import { formatDate, formatNaira } from '../lib/format'
 export default function OrdersPage() {
   usePageTitle('Orders')
   const orders = useMyOrders()
+  const location = useLocation()
+  const [params] = useSearchParams()
+  // Older deployments sent Paystack callbacks to My orders.
+  const reference = params.get('reference') || params.get('trxref')
+  const createdOrderId = (location.state as { createdOrderId?: string } | null)?.createdOrderId
+  if (reference) return <Navigate replace to={`/checkout/complete?reference=${encodeURIComponent(reference)}`} />
   return (
     <section className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6">
       <h1 className="sr-only">My orders</h1>
+      {createdOrderId ? <p role="status" className="mb-4 rounded-lg border border-line p-3 text-[12px]">Order created. <Link className="underline" to={`/account/orders/${createdOrderId}`}>Open your order</Link> to pay.</p> : null}
       {orders.isLoading ? <Loading variant="rows" /> : null}
       <ErrorMessage error={orders.error} />
       {!orders.isLoading && orders.items.length === 0 ? (

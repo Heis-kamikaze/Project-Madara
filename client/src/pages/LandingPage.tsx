@@ -17,6 +17,7 @@ import { useLanding } from "../api/site";
 import { NAV_ENTRIES } from "../components/layout/navItems";
 import ErrorMessage from "../components/ui/ErrorMessage";
 import ProductCard from "../components/ui/ProductCard";
+import SwanMark from "../components/ui/SwanMark";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { dailyShuffle } from "../lib/swatch";
 import { usePageMotion } from "../lib/usePageMotion";
@@ -99,9 +100,7 @@ function IntroRing({
           data-anim="intro-enter"
           className="absolute inset-[17%] flex flex-col items-center justify-center rounded-full border border-gold-light/30 bg-dark-surface/60 text-on-dark backdrop-blur-sm transition-colors hover:bg-dark-surface/75 focus-visible:outline-gold-light"
         >
-          <span className="font-sans text-[17px] italic tracking-[0.1em] lg:text-[22px]">
-            ARADAM
-          </span>
+          <SwanMark onDarkSurface className="size-[clamp(64px,23vw,112px)] lg:size-[132px]" />
           <span className="mt-1 text-[8px] tracking-[0.2em] text-gold-light lg:text-[10px]">
             ENTER
           </span>

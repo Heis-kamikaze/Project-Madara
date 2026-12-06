@@ -7,6 +7,7 @@ import { useCart } from '../../cart/useCart'
 import { useHelp } from '../../help/useHelp'
 import { IconBack, IconBag, IconMail, IconSearch, IconUser } from '../icons'
 import IconButton from '../ui/IconButton'
+import SwanMark from '../ui/SwanMark'
 import { NAV_ENTRIES, isNavActive } from './navItems'
 import { NAV_ENTRIES_L, isNavActiveL } from './navItemsLarge'
 import type { PageHandle } from './pageMeta'
@@ -149,8 +150,8 @@ export default function Topbar() {
           </div>
 
           {/* Centre: page title */}
-          <p data-page-title className={isHome ? 'text-center font-sans text-[15px] italic tracking-[0.08em]' : `${titleClass} text-center`}>
-            {title}
+          <p data-page-title className={isHome ? 'flex items-center justify-center' : `${titleClass} text-center`}>
+            {isHome ? <SwanMark alt="Aradam" className="size-9" /> : title}
           </p>
 
           {/* Right: search (main pages) */}
@@ -167,11 +168,11 @@ export default function Topbar() {
 
         {/* ── Large screens ───────────────────────────── */}
         <div className="mx-auto hidden h-[76px] max-w-[1280px] items-center gap-5 px-5 lg:flex">
-          <Link to="/" className="flex-none font-sans text-lg italic tracking-[0.08em]">
-            ARADAM
+          <Link to="/" aria-label="Aradam home" className="flex flex-none items-center justify-center rounded-sm">
+            <SwanMark className="size-9" />
           </Link>
 
-          <nav aria-label="Main" className="flex min-w-0 flex-1 items-center justify-center gap-5 xl:gap-7">
+          <nav aria-label="Main" className="flex min-w-0 flex-1 items-center justify-center gap-5 xl:gap-7 font-bold">
             {NAV_ENTRIES_L.map((entry) => {
               const active = isNavActiveL(entry, location.pathname, location.search)
               return (

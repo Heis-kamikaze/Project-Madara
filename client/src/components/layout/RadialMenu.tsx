@@ -2,6 +2,7 @@ import { useReducedMotion } from "../../hooks/useReducedMotion";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { NAV_ENTRIES, isNavActive } from "./navItems";
+import SwanMark from "../ui/SwanMark";
 
 /**
  * Eight navigation nodes arranged around the radial menu.
@@ -230,7 +231,8 @@ export default function RadialMenu() {
             tabIndex={isOpen ? 0 : -1}
             onClick={closeMenu}
             data-anim="node"
-            className="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-sans text-[15px] italic tracking-[0.1em] text-on-dark"
+            aria-label="Aradam home"
+            className="absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline-gold-light"
             style={{
               left: `${CENTRE_X}%`,
               top: "50%",
@@ -243,7 +245,7 @@ export default function RadialMenu() {
               pointerEvents: isOpen ? "auto" : "none",
             }}
           >
-            ARADAM
+            <SwanMark onDarkSurface forceWhite className="size-[clamp(48px,17vw,68px)]" />
           </Link>
         </nav>
       </div>

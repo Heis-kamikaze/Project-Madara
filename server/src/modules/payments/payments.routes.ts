@@ -40,8 +40,9 @@ router.get(
   '/verify/:reference',
   authenticate,
   asyncHandler(async (req, res) => {
-    const { order, paid } = await payments.verify(req.params.reference, req.user!);
-    ok(res, { paid, orderId: order.id, orderNumber: order.orderNumber, status: order.status, paymentStatus: order.paymentStatus });
+    res.set('Cache-Control', 'no-store');
+    const { order, paid, providerStatus } = await payments.verify(req.params.reference, req.user!);
+    ok(res, { paid, orderId: order.id, orderNumber: order.orderNumber, status: order.status, paymentStatus: order.paymentStatus, providerStatus });
   }),
 );
 

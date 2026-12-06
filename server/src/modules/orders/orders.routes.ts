@@ -7,7 +7,16 @@ import { authenticate } from '../../middleware/authenticate';
 import { requirePermission } from '../../middleware/authorize';
 import { validate } from '../../middleware/validate';
 import { addressSchema } from '../users/users.routes';
+import type { Order } from '../../types/models';
 import * as orders from './orders.service';
+
+function publicOrder(order: Order) {
+  const result = { ...order } as Order & { requestFingerprint?: string };
+  delete result.paymentAuthorizationUrl;
+  delete result.paymentAccessCode;
+  delete result.requestFingerprint;
+  return result;
+}
 
 const router = Router();
 router.use(authenticate);
@@ -16,6 +25,7 @@ router.use(authenticate);
 // extra field (colour, design tweaks…) is rejected. Custom work goes through /consultations.
 const createBody = z
   .object({
+    requestId: z.string().uuid().optional(),
     items: z
       .array(
         z
@@ -42,7 +52,7 @@ const idParams = z.object({ id: z.string().min(1) });
 router.post(
   '/',
   validate({ body: createBody }),
-  asyncHandler(async (req, res) => created(res, await orders.createOrder(req.user!, req.body))),
+  asyncHandler(async (req, res) => created(res, publicOrder(await orders.createOrder(req.user!, req.body)))),
 );
 
 router.get(
@@ -51,7 +61,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const q = req.query as unknown as z.infer<typeof pageQuery>;
     const page = await orders.listMine(req.user!.uid, q.limit, q.cursor);
-    ok(res, page.items, { nextCursor: page.nextCursor });
+    ok(res, page.items.map(publicOrder), { nextCursor: page.nextCursor });
   }),
 );
 
@@ -69,20 +79,20 @@ router.get(
   asyncHandler(async (req, res) => {
     const q = req.query as unknown as z.infer<typeof staffQuery>;
     const page = await orders.listAll(q);
-    ok(res, page.items, { nextCursor: page.nextCursor });
+    ok(res, page.items.map(publicOrder), { nextCursor: page.nextCursor });
   }),
 );
 
 router.get(
   '/:id',
   validate({ params: idParams }),
-  asyncHandler(async (req, res) => ok(res, await orders.getForUser(req.params.id, req.user!))),
+  asyncHandler(async (req, res) => ok(res, publicOrder(await orders.getForUser(req.params.id, req.user!)))),
 );
 
 router.post(
   '/:id/cancel',
   validate({ params: idParams }),
-  asyncHandler(async (req, res) => ok(res, await orders.cancelOwn(req.params.id, req.user!))),
+  asyncHandler(async (req, res) => ok(res, publicOrder(await orders.cancelOwn(req.params.id, req.user!)))),
 );
 
 const statusBody = z
@@ -99,7 +109,7 @@ router.patch(
   asyncHandler(async (req, res) => {
     const order = await orders.updateStatus(req.params.id, req.body.status, req.body.note);
     audit(req.user, 'order.status', 'order', order.id, { status: req.body.status });
-    ok(res, order);
+    ok(res, publicOrder(order));
   }),
 );
 

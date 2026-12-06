@@ -9,13 +9,13 @@ export interface NavEntry {
 /** One list powers both the radial menu (small screens) and the full navbar (large screens). */
 export const NAV_ENTRIES: NavEntry[] = [
   { key: 'account', label: 'Account', to: '/account' },
-  { key: 'collections', label: 'Collections', to: '/collections' },
   { key: 'singles', label: 'Singles', to: '/pieces' },
   { key: 'collab', label: 'Collab', to: '/collaborations' },
   { key: 'world', label: 'World', to: '/world' },
-  { key: 'community', label: 'Community', to: '/community' },
-  { key: 'museum', label: 'Museum', to: '/museum', xlOnly: true },
   { key: 'team', label: 'Team', to: '/team', xlOnly: true },
+  { key: 'museum', label: 'Museum', to: '/museum', xlOnly: true },
+  { key: 'community', label: 'Community', to: '/community' },
+  { key: 'collections', label: 'Collections', to: '/collections' },
 
 ]
 

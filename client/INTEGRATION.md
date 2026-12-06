@@ -79,14 +79,14 @@ src/
 | `/museum`, `/community`, `/community/:id`, `/team`, `/collaborations` | Gallery, news/discussions/comments, team + org chart + map data, placeholder | public |
 | `/verify/:code` | QR-code landing page: verify and claim a piece | public (claim needs sign-in) |
 | `/cart`, `/support`, `/login`, `/register`, `/forgot-password` | | public |
-| `/checkout`, `/checkout/complete` | Address → create order → Paystack → confirm | signed in |
+| `/checkout`, `/checkout/complete` | Address → save order → My orders → Paystack → confirm | signed in |
 | `/account`, `/account/orders[/:id]`, `/account/consultations[/new|/:id]`, `/account/inbox` | Profile, orders, bookings, inbox | signed in |
 | `/closet`, `/closet/:id` | Private digital closet | signed in |
 | `/admin` … | Overview, collections, pieces, orders, consultations, custom pieces, QR codes, messages, support chats, museum, community, team, landing page, people & roles, audit log | staff, per permission |
 
 ## 6. Payment round-trip
 
-`/checkout` → `POST /orders` → `POST /payments/initialize` → browser goes to Paystack → returns to `/checkout/complete?reference=…` → the page calls `GET /payments/verify/:reference`.
+`/checkout` → `POST /orders` → `/account/orders` → open order → Pay now (`POST /payments/initialize`) → browser goes to Paystack → returns to `/checkout/complete?reference=…` → the page calls `GET /payments/verify/:reference`.
 Set the Paystack webhook URL on the server as described in the server README.
 
 ## 7. Known gaps (by design)

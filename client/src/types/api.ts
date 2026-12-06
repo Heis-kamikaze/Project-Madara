@@ -177,6 +177,8 @@ export interface Order {
   status: OrderStatus
   paymentStatus: 'unpaid' | 'paid' | 'refunded'
   paymentReference: string | null
+  paymentProviderStatus?: string | null
+  duplicatePaymentReferences?: string[]
   paidAt?: string | null
   createdAt: string
   updatedAt: string
@@ -195,6 +197,7 @@ export interface PaymentVerification {
   orderNumber: string
   status: OrderStatus
   paymentStatus: Order['paymentStatus']
+  providerStatus: string
 }
 
 // ── Consultations ────────────────────────────────────────────────────

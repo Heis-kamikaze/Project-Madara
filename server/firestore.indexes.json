@@ -27,13 +27,27 @@
           "order": "DESCENDING"
         },
         {
-      "fieldPath": "paymentStatus",
-      "order": "ASCENDING"
+          "fieldPath": "paymentStatus",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "totalNgn",
+          "order": "ASCENDING"
+        }
+      ]
     },
     {
-      "fieldPath": "totalNgn",
-      "order": "ASCENDING"
-    }
+      "collectionGroup": "orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {

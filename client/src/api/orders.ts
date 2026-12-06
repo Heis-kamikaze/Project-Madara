@@ -4,6 +4,7 @@ import type { Address, InitializedPayment, Order, OrderStatus, PaymentVerificati
 import { useApiMutation, useGet, usePaged } from './query'
 
 export type NewOrder = {
+  requestId?: string
   items: { productId: string; quantity: number; size?: string }[]
   shippingAddress: Address
   notes?: string
@@ -28,6 +29,8 @@ export const startPayment = async (orderId: string): Promise<InitializedPayment>
 export const useVerifyPayment = (reference: string | null) =>
   useGet<PaymentVerification>(['payments', 'verify', reference], `/payments/verify/${encodeURIComponent(reference ?? '')}`, undefined, {
     enabled: !!reference,
+    staleTime: 0,
+    refetchOnMount: 'always',
   })
 
 // ── Staff ──

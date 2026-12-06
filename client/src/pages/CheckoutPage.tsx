@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { startPayment, useCreateOrder } from '../api/orders'
+import { useRef, useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { useCreateOrder } from '../api/orders'
 import { useAuth } from '../auth/useAuth'
 import { useCart } from '../cart/useCart'
 import AddressForm from '../components/ui/AddressForm'
@@ -20,27 +20,30 @@ function CheckoutForm({ initialAddress }: { initialAddress: Address | null | und
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  const [unpaidOrderId, setUnpaidOrderId] = useState<string | null>(null)
+  const navigate = useNavigate()
+  const submitting = useRef(false)
+  const attempt = useRef<{ payload: string; id: string } | null>(null)
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
+    if (submitting.current) return
+    submitting.current = true
     setBusy(true)
     setError(null)
-    let orderId: string | null = null
     try {
-      const res = await createOrder.mutateAsync({
+      const body = {
         items: items.map((i) => ({ productId: i.productId, quantity: i.quantity, ...(i.size ? { size: i.size } : {}) })),
         shippingAddress: toAddress(address),
         notes: notes.trim() || undefined,
-      })
-      orderId = res.data.id
-      const payment = await startPayment(orderId)
+      }
+      const payload = JSON.stringify(body)
+      if (attempt.current?.payload !== payload) attempt.current = { payload, id: crypto.randomUUID() }
+      const res = await createOrder.mutateAsync({ ...body, requestId: attempt.current.id })
       clear()
-      window.location.assign(payment.authorizationUrl) // off to Paystack
+      navigate('/account/orders', { replace: true, state: { createdOrderId: res.data.id } })
     } catch (err) {
       setError(err)
-      // The order exists but payment could not start: let the customer retry from the order page.
-      if (orderId) setUnpaidOrderId(orderId)
+      submitting.current = false
       setBusy(false)
     }
   }
@@ -57,15 +60,11 @@ function CheckoutForm({ initialAddress }: { initialAddress: Address | null | und
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} rows={3} />
         </Field>
         <button type="submit" disabled={busy} className="btn btn-block">
-          {busy ? <PendingLabel label="Placing your order…">Place order and pay</PendingLabel> : 'Place order and pay'}
+          {busy ? <PendingLabel label="Placing your order…">Place order</PendingLabel> : 'Place order'}
         </button>
         {error ? <p role="alert">{errorMessage(error)}</p> : null}
         {showHelp ? <div><HelpLink /></div> : null}
-        {unpaidOrderId ? (
-          <p className="text-[12px]">
-            Your order was saved. <Link to={`/account/orders/${unpaidOrderId}`} className="underline underline-offset-4">Open it to try paying again.</Link>
-          </p>
-        ) : null}
+        <p className="mt-2 text-[11px] text-ink-soft">Pay from your saved order in My orders.</p>
       </form>
 
       <aside aria-label="Order summary" className="card mt-8 h-fit p-4 lg:mt-0">

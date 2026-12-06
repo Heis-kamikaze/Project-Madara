@@ -8,6 +8,7 @@ const handler: RequestHandler = (_req, res) => {
 
 /** Applied to the whole API. */
 export const globalLimiter = rateLimit({
+  skip: (req) => req.method === 'POST' && req.path === `${env.API_PREFIX}/payments/webhook`,
   windowMs: env.RATE_LIMIT_WINDOW_MS,
   limit: env.RATE_LIMIT_MAX,
   standardHeaders: 'draft-7',
