@@ -9,22 +9,21 @@
  *   bg-bg  bg-bg-alt  bg-card  text-ink  text-ink-soft  text-ink-faint  text-gold  bg-gold-light
  *   border-line  text-burnt  bg-espresso  font-serif  font-sans …
  */
- @layer utilities {
+@layer utilities {
   .text-outline-bg {
     /* Option A: Crisp ~1.25px hairline halo */
     text-shadow:
       -1px -1px 0.5px var(--color-bg),
-       0px -1px 0.5px var(--color-bg),
-       1px -1px 0.5px var(--color-bg),
-      -1px  0px 0.5px var(--color-bg),
-       1px  0px 0.5px var(--color-bg),
-      -1px  1px 0.5px var(--color-bg),
-       0px  1px 0.5px var(--color-bg),
-       1px  1px 0.5px var(--color-bg),
-       0    1px 3px   rgb(0 0 0 / 0.2);
+      0px -1px 0.5px var(--color-bg),
+      1px -1px 0.5px var(--color-bg),
+      -1px 0px 0.5px var(--color-bg),
+      1px 0px 0.5px var(--color-bg),
+      -1px 1px 0.5px var(--color-bg),
+      0px 1px 0.5px var(--color-bg),
+      1px 1px 0.5px var(--color-bg),
+      0 1px 3px rgb(0 0 0 / 0.2);
   }
 }
-
 
 @theme {
   --color-bg: #fdf9ee;
@@ -369,8 +368,8 @@
   .topbar-blur {
     position: absolute;
     inset: 0;
-    z-index: -1;
     pointer-events: none;
+    /* Removed z-index: -1 so it doesn't drop behind page content or isolate backdrop-filter */
 
     background: linear-gradient(
       to bottom,
@@ -393,7 +392,6 @@
       black var(--start),
       transparent var(--end)
     );
-
     -webkit-mask-image: linear-gradient(
       to bottom,
       black var(--start),

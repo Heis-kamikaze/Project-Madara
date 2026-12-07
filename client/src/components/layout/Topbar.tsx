@@ -166,8 +166,7 @@ export default function Topbar() {
 
         {/* Existing small and large screen navigation */}
         {/* ── Small screens ───────────────────────────── */}
-        {/* ── Small screens ───────────────────────────── */}
-        <div className="grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-8 px-[18px] lg:hidden">
+        <div className="relative z-10 grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-8 px-[18px] lg:hidden">
           {/* Left: radial menu (main pages) or back arrow (sub-pages) */}
           <div className="flex items-center justify-start">
             {isSub ? (
@@ -223,7 +222,7 @@ export default function Topbar() {
         </div>
 
         {/* ── Large screens ───────────────────────────── */}
-        <div className="mx-auto hidden h-[76px] max-w-[1280px] items-center gap-5 px-5 lg:flex">
+        <div className="relative z-10 mx-auto hidden h-[76px] max-w-[1280px] items-center gap-5 px-5 lg:flex">
           <Link
             to="/"
             aria-label="Aradam home"
