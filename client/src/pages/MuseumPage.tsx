@@ -14,8 +14,8 @@ export default function MuseumPage() {
   const motionRoot = usePageMotion({ listKey: data ? JSON.stringify(data.map((entry) => entry.id)) : false, scroll: true })
 
   return (
-    <section ref={motionRoot} className="pt-2 lg:pt-6">
-      <h1 className="sr-only">Museum</h1>
+    <section ref={motionRoot} className="atelier-catalog pt-2 lg:pt-6">
+      <div className="atelier-masthead"><p className="eyebrow">The archive</p><h1>Museum</h1></div>
       {isLoading ? <Loading variant="exhibits" /> : null}
       <ErrorMessage error={error} />
       {data && data.length === 0 ? <p className="font-serif text-[15px] italic text-ink-soft">The museum is being curated. Check back soon.</p> : null}
@@ -31,7 +31,7 @@ export default function MuseumPage() {
                   ))}
                 </div>
               ) : null}
-              <h2 className="mt-3 font-serif text-[18px]">{entry.title}</h2>
+              <h2 className="mt-4 font-serif text-2xl lg:text-3xl">{entry.title}</h2>
               {entry.story ? <p className="mt-1.5 text-[12px] leading-[1.7] text-ink-soft lg:text-[14px]">{entry.story}</p> : null}
               <p className="tag mt-2.5">{formatMonthYear(entry.createdAt)}</p>
             </article>

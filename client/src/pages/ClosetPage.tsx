@@ -28,7 +28,7 @@ export default function ClosetPage() {
 
   return (
     <section ref={motionRoot} className="pt-2 lg:mx-auto lg:max-w-3xl lg:pt-6">
-      <h1 className="sr-only">Closet</h1>
+      <div className="atelier-masthead"><p className="eyebrow">Membership</p><h1>Closet</h1></div>
       {isLoading ? <Loading variant="rail" /> : null}
       <ErrorMessage error={error} />
       {items ? (

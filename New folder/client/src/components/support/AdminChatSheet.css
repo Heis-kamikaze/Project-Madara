@@ -1,0 +1,29 @@
+.admin-chat-dialog {
+  position: fixed;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  inset: auto 0 0;
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+  width: min(100%, 760px);
+  max-width: 100%;
+  height: 72dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  transform: translateY(var(--chat-drag, 0px));
+  transition: height 220ms ease, transform 220ms ease, width 220ms ease, border-radius 220ms ease;
+  animation: admin-chat-rise 220ms ease-out;
+}
+.admin-chat-dialog::backdrop { background: rgb(0 0 0 / 0.55); }
+.admin-chat-dialog[data-expanded='true'] { height: 100dvh; width: 100%; border-radius: 0; }
+.admin-chat-dialog[data-dragging='true'] { transition: none; animation: none; }
+.admin-chat-dialog[data-closing='true'] { transform: translateY(105%); animation: none; }
+.admin-chat-sheet-content { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; padding: 0 18px max(16px, env(safe-area-inset-bottom)); }
+.admin-chat-grab { flex: none; display: flex; justify-content: center; align-items: center; height: 30px; touch-action: none; user-select: none; cursor: grab; }
+.admin-chat-grab span { width: 44px; height: 4px; border-radius: 999px; background: currentColor; opacity: .35; }
+.admin-chat-grab:active { cursor: grabbing; }
+@keyframes admin-chat-rise { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .admin-chat-dialog { animation: none; transition: none; } }

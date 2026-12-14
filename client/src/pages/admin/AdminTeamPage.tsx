@@ -1,3 +1,5 @@
+import { atelierConfirm } from '../../lib/atelierConfirm'
+import AtelierSelect from '../../components/ui/AtelierSelect'
 import { useState, type FormEvent } from 'react'
 import { uploadMedia } from '../../api/media'
 import { useCreateTeamMember, useDeleteTeamMember, useTeam, useUpdateTeamMember, type TeamInput } from '../../api/team'
@@ -52,7 +54,7 @@ function TeamForm({ initial, members, onDone }: { initial: TeamMember | null; me
       </Field>
       <ImageUploader label="Portrait" value={portrait} onChange={(urls) => setPortrait(urls.slice(-1))} upload={(f) => uploadMedia('team', f)} max={1} />
       <Field label="Reports to">
-        <select value={parentId} onChange={(e) => setParentId(e.target.value)}>
+        <AtelierSelect value={parentId} onValueChange={(value) => setParentId(value)}>
           <option value="">Nobody (top of the chart)</option>
           {members
             .filter((m) => m.id !== initial?.id)
@@ -61,7 +63,7 @@ function TeamForm({ initial, members, onDone }: { initial: TeamMember | null; me
                 {m.name}
               </option>
             ))}
-        </select>
+        </AtelierSelect>
       </Field>
       <Field label="Position" hint="Lower numbers come first">
         <input type="number" min={0} value={order} onChange={(e) => setOrder(e.target.value)} />
@@ -104,7 +106,7 @@ export default function AdminTeamPage() {
             <button type="button" onClick={() => setEditing(m.id)}>
               Edit
             </button>
-            <button type="button" onClick={() => window.confirm(`Remove ${m.name}?`) && remove.mutate(m.id)}>
+            <button type="button" onClick={async () => await atelierConfirm(`Remove ${m.name}?`) && remove.mutate(m.id)}>
               Remove
             </button>
           </li>

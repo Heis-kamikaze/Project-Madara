@@ -1,3 +1,5 @@
+import { atelierConfirm } from '../../lib/atelierConfirm'
+import AtelierSelect from '../../components/ui/AtelierSelect'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAllOrders, useUpdateOrderStatus, type StaffOrderStatus } from '../../api/orders'
@@ -65,8 +67,8 @@ function OrderRow({ order }: { order: Order }) {
                 key={s}
                 type="button"
                 disabled={update.isPending}
-                onClick={() => {
-                  if ((s === 'cancelled' || s === 'refunded') && !window.confirm(`Mark this order as ${s}?`)) return
+                onClick={async () => {
+                  if ((s === 'cancelled' || s === 'refunded') && !await atelierConfirm(`Mark this order as ${s}?`)) return
                   update.mutate({ id: order.id, status: s, note: note.trim() || undefined })
                 }}
               >
@@ -91,14 +93,14 @@ export default function AdminOrdersPage() {
       <h1 data-anim="content">Orders</h1>
       <label>
         <span>Status</span>
-        <select value={status} onChange={(e) => setStatus(e.target.value as OrderStatus | '')}>
+        <AtelierSelect value={status} onValueChange={(value) => setStatus(value as OrderStatus | '')}>
           <option value="">All</option>
           {STATUSES.map((s) => (
             <option key={s} value={s}>
               {humanize(s)}
             </option>
           ))}
-        </select>
+        </AtelierSelect>
       </label>
       {orders.isLoading ? <Loading variant="rows" /> : null}
       <ErrorMessage error={orders.error} />

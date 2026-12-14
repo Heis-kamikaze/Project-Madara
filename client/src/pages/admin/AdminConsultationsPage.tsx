@@ -1,3 +1,6 @@
+import { atelierConfirm } from '../../lib/atelierConfirm'
+import AtelierDate from '../../components/ui/AtelierDate'
+import AtelierSelect from '../../components/ui/AtelierSelect'
 import SkeletonImage from '../../components/ui/SkeletonImage'
 import { IconArrow } from '../../components/icons'
 import { useState } from 'react'
@@ -51,7 +54,7 @@ function ConsultationRow({ c }: { c: Consultation }) {
           >
             <label>
               <span>Time</span>
-              <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} required />
+              <AtelierDate value={when} onValueChange={setWhen} withTime required />
             </label>
             <label>
               <span>Internal notes</span>
@@ -68,7 +71,7 @@ function ConsultationRow({ c }: { c: Consultation }) {
             <button
               type="button"
               disabled={update.isPending}
-              onClick={() => window.confirm('Cancel this consultation?') && update.mutate({ id: c.id, patch: { status: 'cancelled' } })}
+              onClick={async () => await atelierConfirm('Cancel this consultation?') && update.mutate({ id: c.id, patch: { status: 'cancelled' } })}
             >
               {update.isPending ? <PendingLabel label="Cancelling consultation">Cancel</PendingLabel> : <>Cancel</>}
             </button>
@@ -95,13 +98,13 @@ export default function AdminConsultationsPage() {
       <h1 data-anim="content">Consultations</h1>
       <label>
         <span>Status</span>
-        <select value={status} onChange={(e) => setStatus(e.target.value as ConsultationStatus | '')}>
+        <AtelierSelect value={status} onValueChange={(value) => setStatus(value as ConsultationStatus | '')}>
           <option value="">All</option>
           <option value="requested">To confirm</option>
           <option value="confirmed">Scheduled</option>
           <option value="completed">Completed</option>
           <option value="cancelled">Cancelled</option>
-        </select>
+        </AtelierSelect>
       </label>
       {list.isLoading ? <Loading variant="rows" /> : null}
       <ErrorMessage error={list.error} />

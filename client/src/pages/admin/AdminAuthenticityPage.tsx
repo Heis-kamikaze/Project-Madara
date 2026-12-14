@@ -1,3 +1,4 @@
+import AtelierSelect from '../../components/ui/AtelierSelect'
 import SkeletonImage from '../../components/ui/SkeletonImage'
 import { useState, type FormEvent } from 'react'
 import { useAuthenticityCodes, useGenerateCodes } from '../../api/authenticity'
@@ -32,14 +33,14 @@ export default function AdminAuthenticityPage() {
       <h1 data-anim="content">QR codes</h1>
       <form onSubmit={onSubmit}>
         <Field label="Piece">
-          <select disabled={products.isLoading} value={productId} onChange={(e) => setProductId(e.target.value)} required>
+          <AtelierSelect disabled={products.isLoading} value={productId} onValueChange={(value) => setProductId(value)} required>
             <option value="">Choose a piece</option>
             {products.data?.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.title}
               </option>
             ))}
-          </select>
+          </AtelierSelect>
         </Field>
         {products.isLoading ? <Loading variant="inline" label="Loading products" /> : null}
         <ErrorMessage error={products.error} />

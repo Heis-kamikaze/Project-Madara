@@ -1,3 +1,4 @@
+import { atelierConfirm } from '../../lib/atelierConfirm'
 import { Link } from 'react-router-dom'
 import { useArchiveCollection, useCollections, useDeleteCollection, usePublishCollection } from '../../api/collections'
 import ErrorMessage from '../../components/ui/ErrorMessage'
@@ -50,13 +51,13 @@ export default function AdminCollectionsPage() {
                     <button type="button" onClick={() => publish.mutate(c.id)}>
                       Publish
                     </button>
-                    <button type="button" onClick={() => window.confirm(`Delete "${c.title}"?`) && remove.mutate(c.id)}>
+                    <button type="button" onClick={async () => await atelierConfirm(`Delete "${c.title}"?`) && remove.mutate(c.id)}>
                       Delete
                     </button>
                   </>
                 ) : null}
                 {c.status === 'active' ? (
-                  <button type="button" onClick={() => window.confirm(`Archive "${c.title}" now? Its pieces will no longer be orderable.`) && archive.mutate(c.id)}>
+                  <button type="button" onClick={async () => await atelierConfirm(`Archive "${c.title}" now? Its pieces will no longer be orderable.`) && archive.mutate(c.id)}>
                     Archive
                   </button>
                 ) : null}

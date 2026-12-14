@@ -85,13 +85,13 @@ export default function SearchBox({ className = '', autoFocus = false, onDone, f
           placeholder="Search the atelier"
           aria-label="Search pieces"
           autoComplete="off"
-          className="!rounded-full !py-2.5 !pl-9 !pr-4"
+          className="!rounded-[2px] !py-2.5 !pl-9 !pr-4"
         />
       </form>
 
       {showPanel ? (
         <div
-          className={`${floating ? 'absolute right-0 top-[calc(100%+8px)] z-50 w-[320px] rounded-[14px] border border-line bg-card p-2 shadow-[0_20px_40px_-20px_rgb(28_28_21/0.35)]' : 'mt-4'}`}
+          className={`${floating ? 'absolute right-0 top-[calc(100%+8px)] z-50 w-[320px] rounded-[2px] border border-line bg-card p-2 shadow-[0_12px_28px_-20px_rgb(28_28_21/0.35)]' : 'mt-4'}`}
           data-anim="search-results"
         >
           {results.isLoading ? <Loading variant="search" label="Searching pieces" className="px-2" /> : null}
@@ -105,7 +105,7 @@ export default function SearchBox({ className = '', autoFocus = false, onDone, f
                     setOpen(false)
                     onDone?.()
                   }}
-                  className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-bg-alt"
+                  className="flex items-center gap-3 rounded-[2px] px-2 py-2 hover:bg-bg-alt"
                 >
                   <Media src={p.imageUrls[0]} seed={p.slug} className="size-11 flex-none !rounded" />
                   <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{p.title}</span>
@@ -117,7 +117,7 @@ export default function SearchBox({ className = '', autoFocus = false, onDone, f
           {results.data && results.data.length > 0 ? (
             <button
               type="button"
-              className="mt-1 w-full rounded-lg px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-gold hover:bg-bg-alt"
+              className="mt-1 w-full rounded-[2px] px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-gold hover:bg-bg-alt"
               onClick={() => {
                 setOpen(false)
                 navigate(`/pieces?q=${encodeURIComponent(query)}`)

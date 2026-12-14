@@ -1,3 +1,4 @@
+import { atelierConfirm } from '../../lib/atelierConfirm'
 import { useState, type FormEvent } from 'react'
 import { uploadMedia } from '../../api/media'
 import { useCreateMuseumEntry, useDeleteMuseumEntry, useMuseum, useUpdateMuseumEntry, type MuseumInput } from '../../api/museum'
@@ -94,7 +95,7 @@ export default function AdminMuseumPage() {
             <button type="button" onClick={() => setEditing(entry.id)}>
               Edit
             </button>
-            <button type="button" onClick={() => window.confirm(`Delete "${entry.title}"?`) && remove.mutate(entry.id)}>
+            <button type="button" onClick={async () => await atelierConfirm(`Delete "${entry.title}"?`) && remove.mutate(entry.id)}>
               Delete
             </button>
           </li>

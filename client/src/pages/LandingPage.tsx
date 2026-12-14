@@ -87,7 +87,7 @@ function IntroRing({
             to={node.to}
             data-anim="node"
             style={{ left: `${node.left}%`, top: `${node.top}%` }}
-            className="absolute w-max min-w-16 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full px-1 py-1.5 text-center font-sans text-[11px] tracking-[0.05em] text-on-dark/90 transition-all ease-in-out hover:scale-130  hover:text-gold-light focus-visible:outline-gold-light lg:text-[13px]"
+            className="absolute w-max min-w-16 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full px-1 py-1.5 text-center font-sans text-[11px] tracking-[0.09em] text-on-dark/90 transition-all ease-in-out hover:text-gold-light focus-visible:outline-gold-light lg:text-[13px]"
           >
             {node.label}
           </Link>
@@ -231,12 +231,12 @@ export default function LandingPage() {
   });
 
   return (
-    <div ref={rootRef} className="pt-1 lg:pt-4">
+    <div ref={rootRef} className="atelier-landing pt-1 lg:pt-4">
       {/* The video's normal place on the page. It stays in the layout during the intro so nothing below jumps. */}
       <section
         ref={slotRef}
         data-anim="hero"
-        className="relative h-[260px] rounded-md sm:h-[360px] lg:h-[560px] lg:rounded-xl"
+        className="atelier-hero relative h-[340px] rounded-[2px] sm:h-[440px] lg:h-[min(64vw,650px)]"
       >
         <div
           data-anim="hero-stage"
@@ -269,19 +269,20 @@ export default function LandingPage() {
           />
 
           <div
-            className="on-dark absolute inset-x-0 bottom-0 bg-gradient-to-t from-dark-surface/75 via-dark-surface/20 to-transparent p-5 text-on-dark lg:p-10"
+            className="on-dark absolute inset-x-0 bottom-0 bg-gradient-to-t from-dark-surface/75 via-dark-surface/20 to-transparent p-6 text-on-dark lg:p-12"
             style={fade(!intro, 450)}
           >
+            <p className="atelier-hero-kicker">The house of Aradam</p>
             <h1
               data-anim="reveal"
-              className="text-[clamp(28px,5vw,56px)] leading-[1.05]"
+              className="atelier-hero-title font-serif text-[clamp(40px,7vw,92px)] leading-[0.98]"
             >
               {landing.isLoading ? <><span className="sr-only" role="status">Loading headline</span><SkeletonBlock className="h-[1em] w-40 max-w-full sm:w-64" /></> : l?.headline ?? "Aradam"}
             </h1>
             {l?.subheadline ? (
               <p
                 data-anim="reveal"
-                className="mt-2 max-w-[520px] text-[13px] text-on-dark/80 lg:text-[15px]"
+                className="mt-3 max-w-[520px] text-[14px] leading-relaxed text-on-dark/90 lg:text-[16px]"
               >
                 {l.subheadline}
               </p>
@@ -310,7 +311,7 @@ export default function LandingPage() {
             : `opacity 700ms ease ${intro ? 0 : 500}ms, transform 800ms ${EASE} ${intro ? 0 : 500}ms`,
         }}
       >
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-3 lg:mt-5">
+        <div className="atelier-feature-caption mt-5 flex flex-wrap items-center justify-between gap-4 lg:mt-7">
           <div>
             <p className="tag">
               {featured.isLoading ? <><span className="sr-only" role="status">Loading featured collection</span><SkeletonBlock className="h-3 w-32" /></> : featured.data?.collection
@@ -318,7 +319,7 @@ export default function LandingPage() {
                 : "Current runway film"}
             </p>
             <p className="mt-1 text-[13px] text-ink-soft">
-              The house's rotating shop window
+              The house’s rotating shop window
             </p>
           </div>
           {featured.data?.collection ? (
@@ -332,15 +333,13 @@ export default function LandingPage() {
         </div>
         <ErrorMessage error={landing.error} />
 
-        <div className="divider lg:my-10" />
-        <p className="mb-3 text-[10px] uppercase tracking-[0.08em] text-ink-faint">
-          Peices across Aradam...
-        </p>
+        <div className="divider lg:my-12" />
+        <div className="atelier-section-heading"><p className="eyebrow">The house selection</p><h2>Pieces across Aradam</h2></div>
         {pieces.isLoading ? <Loading variant="cards" label="Loading pieces" /> : null}
         <ErrorMessage error={pieces.error} />
         <ul
           data-anim="stagger"
-          className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-6"
+          className="atelier-gallery-grid grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12"
         >
           {stream.map((p) => (
             <li key={p.id}>

@@ -77,7 +77,7 @@ export default function ChatThread({ conversation, staff = false, tone = 'dark',
             key={m.id}
             data-sender={m.sender}
             data-anim="message"
-            className={`max-w-[80%] rounded-[14px] px-3.5 py-2.5 text-[12px] leading-relaxed ${m.sender === 'system' ? `self-center text-center text-[10.5px] italic ${dark ? 'text-white/55' : 'text-ink-faint'}` : isMine(m.sender) ? mine : theirs}`}
+            className={`max-w-[80%] rounded-[2px] px-3.5 py-2.5 text-[12px] leading-relaxed ${m.sender === 'system' ? `self-center text-center text-[10.5px] italic ${dark ? 'text-white/55' : 'text-ink-faint'}` : isMine(m.sender) ? mine : theirs}`}
           >
             {m.sender !== 'system' && !isMine(m.sender) ? <span className="mb-0.5 block text-[9px] font-semibold uppercase tracking-[0.08em] opacity-60">{label(m.sender)}</span> : null}
             {m.text}

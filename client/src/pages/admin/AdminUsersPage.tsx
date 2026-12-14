@@ -1,3 +1,5 @@
+import { atelierConfirm } from '../../lib/atelierConfirm'
+import AtelierSelect from '../../components/ui/AtelierSelect'
 import { useState } from 'react'
 import { useRoleMatrix } from '../../api/admin'
 import { useSetUserRole, useUsers } from '../../api/profile'
@@ -27,14 +29,14 @@ export default function AdminUsersPage() {
       <h1 data-anim="content">People & roles</h1>
       <label>
         <span>Role</span>
-        <select value={filter} onChange={(e) => setFilter(e.target.value as Role | '')}>
+        <AtelierSelect value={filter} onValueChange={(value) => setFilter(value as Role | '')}>
           <option value="">Everyone</option>
           {ROLES.map((r) => (
             <option key={r} value={r}>
               {humanize(r)}
             </option>
           ))}
-        </select>
+        </AtelierSelect>
       </label>
 
       {users.isLoading ? <span role="status" className="sr-only">Loading records</span> : null}
@@ -64,13 +66,13 @@ export default function AdminUsersPage() {
                   <code>{u.id}</code>
                 </td>
                 <td>
-                  <select
+                  <AtelierSelect
                     aria-label={`Role for ${u.displayName ?? u.email ?? u.id}`}
                     value={u.role}
                     disabled={locked || setRole.isPending}
-                    onChange={(e) => {
-                      const role = e.target.value as Role
-                      if (window.confirm(`Change this person's role to ${role}?`)) {
+                    onValueChange={async (value) => {
+                      const role = value as Role
+                      if (await atelierConfirm(`Change this person's role to ${role}?`)) {
                         setRole.mutate({ uid: u.id, role }, { onSuccess: () => void refresh() })
                       }
                     }}
@@ -80,7 +82,7 @@ export default function AdminUsersPage() {
                         {humanize(r)}
                       </option>
                     ))}
-                  </select>
+                  </AtelierSelect>
                 </td>
               </tr>
             )

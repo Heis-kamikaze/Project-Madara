@@ -1,3 +1,4 @@
+import AtelierSelect from '../components/ui/AtelierSelect'
 import { usePageMotion } from "../lib/usePageMotion";
 import { useRef, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -74,7 +75,7 @@ export default function CollectionPage() {
   const archived = collection.status === "archived";
 
   return (
-    <article ref={motionRoot} className="pt-1 lg:pt-6">
+    <article ref={motionRoot} className="atelier-collection pt-1 lg:pt-6">
       {/* Cover art and story, side by side at every size */}
       <div
         data-anim="collection-intro"
@@ -88,14 +89,15 @@ export default function CollectionPage() {
           className="aspect-[4/5] w-full lg:max-h-[520px]"
         />
         <div className="min-w-0 lg:self-center">
+          <p className="eyebrow mb-2">The collection</p>
           <h1
             data-anim="reveal"
-            className="text-[20px] leading-tight sm:text-[28px] lg:text-[40px]"
+            className="font-serif text-[26px] leading-tight sm:text-[34px] lg:text-[54px]"
           >
             {collection.title}
           </h1>
           {collection.story ? (
-            <p className="mt-2 text-[11.5px] italic leading-relaxed text-ink-soft sm:text-[13px] lg:mt-3 lg:max-w-[520px] lg:text-[15px]">
+            <p className="mt-3 text-[12px] leading-relaxed text-ink-soft sm:text-[14px] lg:mt-4 lg:max-w-[520px] lg:text-[16px]">
               {collection.story}
             </p>
           ) : null}
@@ -123,7 +125,7 @@ export default function CollectionPage() {
       {archived ? (
         <aside
           role="note"
-          className="mt-6 rounded-[10px] border border-line bg-surface-subtle p-4"
+          className="mt-6 rounded-[2px] border border-line bg-surface-subtle p-4"
         >
           <p className="text-[12px] leading-relaxed text-ink-soft">
             This collection has been archived and can no longer be ordered.
@@ -135,7 +137,7 @@ export default function CollectionPage() {
       ) : null}
 
       {/* Pieces: one horizontally scrolling row */}
-      <div className="mt-8 flex flex-wrap items-end justify-between gap-3">
+      <div className="atelier-catalog-toolbar mt-10 flex flex-wrap items-end justify-between gap-3">
         <p className="tag">
           {pieces.data?.length ?? 0}{" "}
           {pieces.data?.length === 1 ? "piece" : "pieces"} in this drop
@@ -164,14 +166,14 @@ export default function CollectionPage() {
               </label>
               <label className="col-span-2">
                 <span>Sort by</span>
-                <select
+                <AtelierSelect
                   value={sort}
-                  onChange={(e) => setSort(e.target.value as typeof sort)}
+                  onValueChange={(value) => setSort(value as typeof sort)}
                 >
                   <option value="release">Release order</option>
                   <option value="price-asc">Price: low to high</option>
                   <option value="price-desc">Price: high to low</option>
-                </select>
+                </AtelierSelect>
               </label>
             </div>
           </details>

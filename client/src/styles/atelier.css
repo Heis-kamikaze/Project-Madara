@@ -1,0 +1,138 @@
+/* ARADAM / The atelier edition
+ * This layer refines the active experience without changing brand colour tokens,
+ * routing, data, breakpoints or the circular house navigation.
+ */
+:root {
+  --radius-atelier: 2px;
+  --atelier-ease: cubic-bezier(.22, .68, .24, 1);
+}
+html { text-rendering: optimizeLegibility; }
+body { font-kerning: normal; }
+.atelier-shell { min-width: 0; }
+.atelier-main { min-width: 0; }
+.atelier-wordmark {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: .18em;
+  line-height: 1;
+  color: var(--color-ink);
+}
+.atelier-footer nav { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+.atelier-footer nav a { padding-block: 8px; }
+.atelier-footer nav a:hover { text-decoration: underline; text-underline-offset: 5px; }
+/* Opaque-enough, quiet header; do not add filters/transforms to the header itself,
+   which would change the fixed-position radial menu's containing block. */
+.aradam-topbar > .topbar-blur {
+  background: color-mix(in srgb, var(--color-bg) 96%, transparent);
+  border-bottom: 1px solid var(--color-line);
+}
+.topbar-blur-layer { display: none; }
+.atelier-nav-link { white-space: nowrap; }
+.aradam-topbar [data-page-title] { min-width: 0; }
+.aradam-topbar [role="search"] input { font-size: 12px; min-height: 36px; }
+.aradam-topbar [role="search"] input:focus { box-shadow: none; }
+/* An editorial title system. Existing route titles remain the source of truth. */
+.atelier-shell[data-area="house"] main h1:not(.sr-only),
+.atelier-section-heading h2 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.atelier-shell[data-area="house"] main h2.font-serif,
+.atelier-shell[data-area="house"] main h3.font-serif { font-weight: 400; letter-spacing: -.02em; }
+.atelier-masthead {
+  padding-block: 12px 22px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--color-line);
+  text-align: left;
+}
+.atelier-masthead h1 {
+  font-size: clamp(36px, 5.1vw, 68px);
+  line-height: 1.04;
+  margin-top: 8px;
+}
+.atelier-section-heading { margin-bottom: 24px; }
+.atelier-section-heading h2 {
+  font-size: clamp(30px, 4vw, 51px);
+  line-height: 1.12;
+  margin-top: 6px;
+}
+.atelier-catalog-toolbar { border-block: 1px solid var(--color-line); padding-block: 12px; }
+.atelier-masthead + .atelier-catalog-toolbar { border-top: 0; padding-top: 0; }
+.atelier-filter { padding-bottom: 12px; }
+.atelier-filter summary { cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+.atelier-catalog-toolbar [role="tab"] { min-height: 36px; letter-spacing: .11em; text-transform: uppercase; }
+.atelier-catalog-toolbar select { min-height: 36px; }
+.atelier-gallery-grid { margin-top: 24px; }
+/* Framed photography, with no artificial highlight over uploaded imagery. */
+.atelier-media { border-radius: var(--radius-atelier); isolation: isolate; }
+.atelier-media[data-has-image="true"]::after { display: none; }
+.atelier-media:not([data-has-image="true"])::after { opacity: .55; }
+.atelier-gallery-card { min-width: 0; }
+.atelier-gallery-link { position: relative; }
+.atelier-gallery-link .atelier-media { outline: 1px solid color-mix(in srgb, var(--color-ink) 7%, transparent); outline-offset: -1px; }
+.atelier-gallery-link .atelier-media img { transition: transform 700ms var(--atelier-ease); }
+.atelier-gallery-link .atelier-caption { padding-top: 2px; }
+.atelier-gallery-link .atelier-caption::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 1px;
+  margin-right: 8px;
+  vertical-align: middle;
+  background: var(--color-gold);
+}
+.atelier-collection-name { font-size: clamp(19px, 2.15vw, 29px); line-height: 1.16; overflow-wrap: anywhere; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .atelier-gallery-link:hover .atelier-media:not([data-locked="true"]) img { transform: scale(1.035); }
+  .atelier-gallery-link:hover .atelier-collection-name, .atelier-gallery-link:hover .atelier-caption { color: var(--color-gold); }
+}
+/* Runway / collection / piece detail hierarchy. */
+.atelier-hero { border-radius: var(--radius-atelier); }
+.atelier-hero-kicker {
+  margin-bottom: 11px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .21em;
+  text-transform: uppercase;
+  color: var(--color-gold-light);
+}
+.atelier-hero-title { max-width: 18ch; }
+.atelier-feature-caption .tag { font-size: 12px; }
+.atelier-feature-caption .btn-outline { min-height: 40px; }
+.atelier-product-details { min-width: 0; }
+.atelier-price-row { border-block: 1px solid var(--color-line); padding-block: 16px; }
+.atelier-collection [data-anim="collection-intro"] { align-items: center; }
+.atelier-collection [data-anim="collection-intro"] h1 { overflow-wrap: anywhere; }
+/* Shared utility-style panels are intentionally crisp; functional icons, swatches,
+   map markers, drag handles and navigation rings keep their circular geometry. */
+.atelier-main :is(input, select, textarea):not([type="radio"]):not([type="checkbox"]):not([type="range"]):not([type="file"]):not([type="color"]) { border-radius: var(--radius-atelier); }
+.atelier-main .btn:focus-visible { outline-offset: 3px; }
+.atelier-main .btn:disabled { cursor: not-allowed; }
+.atelier-main :where(.card) { box-shadow: none; }
+.atelier-main :where(a, button) { text-decoration-thickness: 1px; }
+.atelier-admin > aside nav a[aria-current="page"] { font-weight: 600; }
+.atelier-admin > aside nav a { letter-spacing: .015em; }
+.atelier-admin table th { letter-spacing: .12em; }
+.aradam-toast { box-shadow: 0 8px 28px rgb(0 0 0 / .08); }
+.aradam-skeleton { border-radius: var(--radius-atelier); }
+@media (min-width: 64rem) {
+  .atelier-masthead { padding-block: 22px 32px; margin-bottom: 32px; }
+  .atelier-section-heading { margin-bottom: 32px; }
+  .atelier-gallery-grid { margin-top: 32px; }
+  .atelier-admin > aside { border-right: 1px solid var(--color-line); padding-right: 16px; }
+}
+@media (max-width: 39.99rem) {
+  .atelier-masthead { padding-block: 10px 18px; margin-bottom: 18px; }
+  .atelier-hero-kicker { font-size: 9px; }
+  .atelier-hero-title { max-width: 15ch; }
+  .atelier-footer nav { gap: 12px; }
+  .atelier-main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), .atelier-main select, .atelier-main textarea { font-size: 16px; }
+  .atelier-collection [data-anim="collection-intro"] h1 { font-size: clamp(22px, 5.4vw, 30px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atelier-gallery-link .atelier-media img { transition: none; transform: none; }
+}

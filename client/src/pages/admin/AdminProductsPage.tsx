@@ -1,3 +1,5 @@
+import { atelierConfirm } from '../../lib/atelierConfirm'
+import AtelierSelect from '../../components/ui/AtelierSelect'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCollections } from '../../api/collections'
@@ -23,14 +25,14 @@ export default function AdminProductsPage() {
       </p>
       <label>
         <span>Collection</span>
-        <select disabled={collections.isLoading} value={collectionId} onChange={(e) => setCollectionId(e.target.value)}>
+        <AtelierSelect disabled={collections.isLoading} value={collectionId} onValueChange={(value) => setCollectionId(value)}>
           <option value="">All</option>
           {collections.data?.map((c) => (
             <option key={c.id} value={c.id}>
               {c.title}
             </option>
           ))}
-        </select>
+        </AtelierSelect>
       </label>
         {collections.isLoading ? <Loading variant="inline" label="Loading collections" /> : null}
         <ErrorMessage error={collections.error} />
@@ -62,7 +64,7 @@ export default function AdminProductsPage() {
               </td>
               <td>
                 {p.status === 'draft' ? (
-                  <button type="button" onClick={() => window.confirm(`Delete "${p.title}"?`) && remove.mutate(p.id)}>
+                  <button type="button" onClick={async () => await atelierConfirm(`Delete "${p.title}"?`) && remove.mutate(p.id)}>
                     Delete
                   </button>
                 ) : null}

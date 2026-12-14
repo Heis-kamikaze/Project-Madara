@@ -17,9 +17,9 @@ import SearchOverlay from "./SearchOverlay";
 
 // 1. Update the shared constants at the top of Topbar.tsx
 const titleClass =
-  "font-sans text-[13px] font-medium uppercase tracking-[0.14em] text-outline-bg";
+  "font-sans text-[12px] font-medium uppercase tracking-[0.16em]";
 const navLink =
-  "text-[12px] tracking-[0.04em] transition-colors hover:text-gold text-outline-bg";
+  "atelier-nav-link text-[11px] font-medium tracking-[0.09em] transition-colors hover:text-gold";
 
 /**
  * The one topbar for the whole app. It reads the current route's `handle` (see pageMeta.ts):
@@ -166,7 +166,7 @@ export default function Topbar() {
 
         {/* Existing small and large screen navigation */}
         {/* ── Small screens ───────────────────────────── */}
-        <div className="relative z-10 grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-8 px-[18px] lg:hidden">
+        <div className="relative z-10 grid h-14 grid-cols-[44px_minmax(0,1fr)_auto] sm:grid-cols-[1fr_auto_1fr] items-center gap-2 px-[18px] lg:hidden">
           {/* Left: radial menu (main pages) or back arrow (sub-pages) */}
           <div className="flex items-center justify-start">
             {isSub ? (
@@ -195,7 +195,7 @@ export default function Topbar() {
             <button
               type="button"
               onClick={() => openHelp()}
-              className="px-1 text-[12px] text-ink-soft transition-colors hover:text-gold text-outline-bg"
+              className="px-1 text-[12px] text-ink-soft transition-colors hover:text-gold"
             >
               Help
             </button>
@@ -209,7 +209,7 @@ export default function Topbar() {
             <Link
               to="/cart"
               aria-label={`Bag${count > 0 ? `, ${count} items` : ""}`}
-              className="relative flex size-[34px] shrink-0 items-center justify-center rounded-full border border-line bg-surface hover:bg-bg-alt"
+              className="relative flex size-[34px] shrink-0 items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
             >
               <IconBag />
               {count > 0 ? (
@@ -222,18 +222,18 @@ export default function Topbar() {
         </div>
 
         {/* ── Large screens ───────────────────────────── */}
-        <div className="relative z-10 mx-auto hidden h-[76px] max-w-[1280px] items-center gap-5 px-5 lg:flex">
+        <div className="relative z-10 mx-auto hidden h-[76px] max-w-[1280px] items-center gap-4 px-10 lg:flex">
           <Link
             to="/"
             aria-label="Aradam home"
-            className="flex flex-none items-center justify-center rounded-sm"
+            className="atelier-brand flex flex-none items-center justify-center gap-2"
           >
-            <SwanMark className="size-8" />
+            <SwanMark className="size-9" /><span className="atelier-wordmark hidden 2xl:inline">ARADAM</span>
           </Link>
 
           <nav
             aria-label="Main"
-            className="flex min-w-0 flex-1 items-center justify-center gap-5 xl:gap-7 font-bold"
+            className="flex min-w-0 flex-1 items-center justify-center gap-3 xl:gap-5"
           >
             {NAV_ENTRIES_L.map((entry) => {
               const active = isNavActiveL(
@@ -248,7 +248,7 @@ export default function Topbar() {
                   aria-current={active ? "page" : undefined}
                   className={`${navLink} ${entry.xlOnly ? "hidden xl:inline" : ""} ${
                     active
-                      ? "font-semibold text-ink underline decoration-gold decoration-2 underline-offset-[10px]"
+                      ? "text-ink underline decoration-gold decoration-1 underline-offset-[9px]"
                       : "text-ink-soft"
                   }`}
                 >
@@ -260,7 +260,7 @@ export default function Topbar() {
               <Link
                 to="/admin"
                 aria-current={adminActive ? "page" : undefined}
-                className={`${navLink} ${adminActive ? "font-semibold text-ink underline decoration-gold decoration-2 underline-offset-[10px]" : "text-ink-soft"}`}
+                className={`${navLink} ${adminActive ? "text-ink underline decoration-gold decoration-1 underline-offset-[9px]" : "text-ink-soft"}`}
               >
                 Admin
               </Link>
@@ -273,7 +273,7 @@ export default function Topbar() {
             <button
               type="button"
               onClick={() => openHelp()}
-              className="mr-1 text-[12px] text-ink-soft hover:text-gold text-outline-bg"
+              className="mr-1 text-[12px] text-ink-soft hover:text-gold"
             >
               Help
             </button>
@@ -281,7 +281,7 @@ export default function Topbar() {
             <Link
               to="/cart"
               aria-label={`Bag${count > 0 ? `, ${count} items` : ""}`}
-              className="relative flex size-[34px] items-center justify-center rounded-full border border-line bg-surface hover:bg-bg-alt"
+              className="relative flex size-[34px] items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
             >
               <IconBag />
               {count > 0 ? (
@@ -294,7 +294,7 @@ export default function Topbar() {
               <Link
                 to="/account/inbox"
                 aria-label={`Inbox${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
-                className="relative flex size-[34px] items-center justify-center rounded-full border border-line bg-surface hover:bg-bg-alt"
+                className="relative flex size-[34px] items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
               >
                 <IconMail />
                 {unreadCount > 0 ? (
@@ -305,7 +305,7 @@ export default function Topbar() {
             <Link
               to={signedIn ? "/account" : "/login"}
               aria-label={signedIn ? "Account" : "Sign in"}
-              className="flex size-[34px] items-center justify-center rounded-full border border-line bg-surface hover:bg-bg-alt"
+              className="flex size-[34px] items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
             >
               <IconUser />
             </Link>

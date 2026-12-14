@@ -16,7 +16,7 @@ interface Props {
 export default function Media({ src, seed, alt = '', className = '', locked = false }: Props) {
   const gradient = swatchFor(seed)
   return (
-    <div className={`swatch ${src || locked ? 'bg-bg-alt' : gradient} ${className}`} data-locked={locked || undefined}>
+    <div className={`atelier-media swatch ${src || locked ? 'bg-bg-alt' : gradient} ${className}`} data-locked={locked || undefined} data-has-image={!!src}>
       {/* The artwork sits on its own layer so greying it out never greys the lock icon. */}
       <div className={`absolute inset-0 ${!src && locked ? gradient : ''} ${locked ? 'opacity-60 grayscale' : ''}`}>
         {src ? <SkeletonImage src={src} alt={alt} loading="lazy" className="absolute inset-0 size-full object-cover" /> : null}

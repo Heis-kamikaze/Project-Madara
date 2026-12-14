@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test:admin-dashboard": "node tests/admin-dashboard.test.cjs"
+    "test:admin-dashboard": "node tests/admin-dashboard.test.cjs",
+    "test:atelier-gestures": "node tests/atelier-gestures.test.cjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

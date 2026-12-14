@@ -1,3 +1,4 @@
+import AtelierSelect from '../../components/ui/AtelierSelect'
 import SkeletonImage from '../../components/ui/SkeletonImage'
 import { PendingLabel } from '../../components/ui/Loading'
 import { useState, type FormEvent } from 'react'
@@ -77,10 +78,10 @@ export default function AdminCustomPiecesPage() {
         </Field>
         <ImageUploader label="Photos or sketches" value={images} onChange={setImages} upload={(f) => uploadMedia('products', f)} max={8} />
         <Field label="Current stage">
-          <select value={status} onChange={(e) => setItemStatus(e.target.value as typeof status)}>
+          <AtelierSelect value={status} onValueChange={(value) => setItemStatus(value as typeof status)}>
             <option value="in_production">In production</option>
             <option value="ready">Ready</option>
-          </select>
+          </AtelierSelect>
         </Field>
         <Field label="Notes for the customer (optional)">
           <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
@@ -112,11 +113,11 @@ export default function AdminCustomPiecesPage() {
           <input value={itemId} onChange={(e) => setItemId(e.target.value)} required />
         </Field>
         <Field label="New stage">
-          <select value={status2} onChange={(e) => setStatus2(e.target.value as typeof status2)}>
+          <AtelierSelect value={status2} onValueChange={(value) => setStatus2(value as typeof status2)}>
             <option value="in_production">In production</option>
             <option value="ready">Ready</option>
             <option value="delivered">Delivered</option>
-          </select>
+          </AtelierSelect>
         </Field>
         <button type="submit" disabled={setStatus.isPending}>
           {setStatus.isPending ? <PendingLabel label="Updating custom piece">Update and notify customer</PendingLabel> : <>Update and notify customer</>}

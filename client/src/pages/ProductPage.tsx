@@ -51,7 +51,7 @@ export default function ProductPage() {
   }
 
   return (
-    <article ref={motionRoot} className="pt-1 lg:grid lg:grid-cols-2 lg:gap-14 lg:pt-6">
+    <article ref={motionRoot} className="atelier-product pt-1 lg:grid lg:grid-cols-2 lg:gap-16 lg:pt-6">
       <div>
         <Media src={product.imageUrls[imageIndex] ?? product.imageUrls[0]} seed={product.slug} alt={product.title} locked={product.status === 'archived'} className="aspect-[4/5] w-full max-h-[78dvh]" />
         {product.imageUrls.length > 1 ? (
@@ -73,12 +73,12 @@ export default function ProductPage() {
         ) : null}
       </div>
 
-      <div className="mt-4 lg:mt-0 lg:self-center">
+      <div className="atelier-product-details mt-6 lg:mt-0 lg:self-center">
         <p className="tag">{collection ? collection.title : 'Single piece'}</p>
-        <h1 data-anim="reveal" className="mt-1 font-serif text-[22px] lg:text-[36px]">
+        <h1 data-anim="reveal" className="mt-2 font-serif text-[32px] leading-tight lg:text-[52px]">
           {product.title}
         </h1>
-        <div className="mt-3 flex items-center justify-between gap-4">
+        <div className="atelier-price-row mt-5 flex flex-wrap items-center justify-between gap-4">
           <p className="price text-[19px] lg:text-[24px]">{formatNaira(product.priceNgn)}</p>
           {product.orderable && !needsSize ? (
             <button type="button" onClick={addToCart} className="btn btn-sm">
@@ -87,7 +87,7 @@ export default function ProductPage() {
           ) : null}
         </div>
 
-        {product.story ? <p className="mt-4 text-[12px] leading-[1.7] text-ink-soft lg:text-[14px]">{product.story}</p> : null}
+        {product.story ? <p className="mt-5 text-[14px] leading-[1.8] text-ink-soft lg:text-[16px]">{product.story}</p> : null}
         <p className="mt-3 flex items-center gap-2 text-[12px] text-ink-soft">
           Colour: {product.colorName}
           {product.colorHex ? <span aria-hidden="true" data-swatch={product.colorHex} style={{ background: product.colorHex }} className="inline-block size-3.5 rounded-full border border-line" /> : null}
@@ -114,7 +114,7 @@ export default function ProductPage() {
                       type="button"
                       aria-pressed={size === s}
                       onClick={() => setSize(s)}
-                      className={`min-w-11 rounded-full border px-3.5 py-2 text-[12px] ${size === s ? 'border-ink bg-ink text-bg' : 'border-line text-ink-soft hover:bg-bg-alt'}`}
+                      className={`min-h-11 min-w-11 rounded-[2px] border px-3.5 py-2 text-[12px] ${size === s ? 'border-ink bg-ink text-bg' : 'border-line text-ink-soft hover:bg-bg-alt'}`}
                     >
                       {s}
                     </button>
@@ -138,7 +138,7 @@ export default function ProductPage() {
             </p>
           </div>
         ) : (
-          <aside role="note" className="mt-5 rounded-[10px] border border-line bg-surface-subtle p-4 text-[12px] leading-relaxed text-ink-soft">
+          <aside role="note" className="mt-5 rounded-[2px] border border-line bg-surface-subtle p-4 text-[12px] leading-relaxed text-ink-soft">
             {collection?.status === 'archived' || product.status === 'archived' ? (
               <>
                 <p>This piece belongs to an archived collection and can no longer be ordered.</p>

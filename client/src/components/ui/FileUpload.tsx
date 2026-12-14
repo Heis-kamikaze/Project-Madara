@@ -1,3 +1,4 @@
+import AtelierFileInput from './AtelierFileInput'
 import { PendingLabel } from './Loading'
 import { notify } from '../../lib/toast'
 import { useState, type ChangeEvent } from 'react'
@@ -36,7 +37,7 @@ export default function FileUpload({ label, accept, upload, onUploaded }: Props)
   return (
     <label>
       <span>{label}</span>
-      <input type="file" accept={accept} disabled={busy} onChange={onFile} />
+      <AtelierFileInput accept={accept} disabled={busy} onChange={onFile} />
       {busy ? <PendingLabel label="Uploading file">Upload</PendingLabel> : null}
       {error ? <small role="alert">{error}</small> : null}
     </label>

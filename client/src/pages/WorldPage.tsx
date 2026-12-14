@@ -65,14 +65,14 @@ export default function WorldPage() {
   const motionRoot = usePageMotion()
   return (
     <section ref={motionRoot} className="pt-2 lg:pt-6">
-      <div className="on-dark space-y-4 rounded-[22px] bg-dark-surface p-4 text-on-dark lg:p-8">
+      <div className="on-dark space-y-4 rounded-[2px] bg-dark-surface p-4 text-on-dark lg:p-8">
         <div data-anim="reveal">
           <p className="text-[10px] uppercase tracking-[0.18em] text-white/60">{precise ? 'Staff · order locations' : 'A global presence'}</p>
           <h1 className="mt-1 font-serif text-2xl lg:text-4xl">World of Aradam</h1>
         </div>
         {precise && uid ? <StaffOrderMap key={uid} uid={uid} /> : <PublicOrderMap />}
       </div>
-      {registry && uid ? <section className="mt-6 space-y-4 rounded-[22px] border border-line bg-card p-4 lg:mt-8 lg:p-8" aria-labelledby="world-piece-registry">
+      {registry && uid ? <section className="mt-6 space-y-4 rounded-[2px] border border-line bg-card p-4 lg:mt-8 lg:p-8" aria-labelledby="world-piece-registry">
         <div><p className="eyebrow">Staff · private registry</p><h2 id="world-piece-registry" className="mt-1 text-xl lg:text-2xl">Piece claims &amp; owner messaging</h2></div>
         <PieceRegistry key={uid} uid={uid} world />
       </section> : null}

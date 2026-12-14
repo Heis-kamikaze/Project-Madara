@@ -93,6 +93,7 @@ console.log('World registry: aggregate count, correct owner, permissions and err
 let payload
 const state = links[0].props.state
 const ComposerPage = load('src/pages/admin/AdminMessagesPage.tsx', {
+  '../../components/ui/AtelierSelect': { default: 'AtelierSelect' },
   react: { useState }, 'react-router-dom': { Link: 'Link', useLocation: () => ({ state, key: 'key' }) },
   '../../api/inbox': { useSendMessage: () => ({ mutateAsync: async value => { payload = value } }) },
   '../../components/ui/Loading': { PendingLabel: 'PendingLabel' }, '../../components/ui/ErrorMessage': defaultStub, '../../components/ui/Field': defaultStub, '../../hooks/usePageTitle': { usePageTitle() {} },

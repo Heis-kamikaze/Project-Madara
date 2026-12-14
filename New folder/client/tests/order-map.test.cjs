@@ -1,0 +1,20 @@
+const assert = require('node:assert/strict')
+const { mkdtempSync, rmSync } = require('node:fs')
+const { tmpdir } = require('node:os')
+const { join } = require('node:path')
+const { execFileSync } = require('node:child_process')
+const out = mkdtempSync(join(tmpdir(), 'aradam-map-'))
+try {
+  const tsc = process.env.TSC_PATH || require.resolve('typescript/bin/tsc')
+  execFileSync(process.execPath, [tsc, '--strict', '--skipLibCheck', '--target', 'es2022', '--module', 'commonjs', '--rootDir','src','--outDir',out,'src/lib/orderMap.ts','src/data/map/worldGeography.ts'], { stdio: 'inherit' })
+  const { countryMarkers, preciseMarkers, project, validCoordinates } = require(join(out, 'lib/orderMap.js'))
+  const { countryShapes, countryAnchors } = require(join(out, 'data/map/worldGeography.js'))
+  assert.deepEqual(countryMarkers([{country:'NG',count:2},{country:'NG',count:3},{country:'US',count:1},{country:'XX',count:2},null]).map(({country,count})=>({country,count})), [{country:'NG',count:5},{country:'US',count:1}])
+  const p = {id:'1',orderNumber:'A',country:'NG',latitude:6.5,longitude:3.3}
+  const markers=preciseMarkers([p,p,{...p,id:'2'},{...p,id:'3',longitude:181},null])
+  assert.equal(markers.length,1); assert.equal(markers[0].count,2)
+  assert.equal(validCoordinates(90,-180),true); assert.equal(validCoordinates(NaN,0),false)
+  assert.deepEqual(project(90,-180),{x:0,y:0}); assert.deepEqual(project(-90,180),{x:1000,y:500})
+  assert(countryShapes.length>=170); assert(Object.keys(countryAnchors).length>=249)
+  console.log('Active client order-map tests passed.')
+} finally { rmSync(out, { recursive: true, force: true }) }

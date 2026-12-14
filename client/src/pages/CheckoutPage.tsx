@@ -51,8 +51,8 @@ function CheckoutForm({ initialAddress }: { initialAddress: Address | null | und
   const showHelp = error instanceof ApiError && error.code === 'COLLECTION_ARCHIVED'
 
   return (
-    <section className="pt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-14 lg:pt-6">
-      <h1 className="sr-only">Checkout</h1>
+    <section className="pt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-14 lg:gap-y-0 lg:pt-6">
+      <div className="atelier-masthead lg:col-span-2"><p className="eyebrow">Your selection</p><h1>Checkout</h1></div>
       <form onSubmit={onSubmit}>
         <h2 data-anim="content" className="font-serif text-[20px]">Delivery address</h2>
         <AddressForm value={address} onChange={setAddress} />
@@ -98,7 +98,7 @@ export default function CheckoutPage() {
   if (items.length === 0) {
     return (
       <section className="pt-6 text-center">
-        <h1 className="sr-only">Checkout</h1>
+        <div className="atelier-masthead"><p className="eyebrow">Your selection</p><h1>Checkout</h1></div>
         <p data-anim="content" className="font-serif text-[17px] italic text-ink-soft">Your bag is empty.</p>
         <Link to="/pieces" className="btn btn-outline btn-sm mt-5">
           Browse singles

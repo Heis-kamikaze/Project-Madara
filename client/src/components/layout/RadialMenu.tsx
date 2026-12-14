@@ -214,7 +214,7 @@ export default function RadialMenu() {
                       : "opacity 100ms ease, transform 100ms ease",
                   pointerEvents: isOpen ? "auto" : "none",
                 }}
-                className={`absolute w-max min-w-[64px] whitespace-nowrap rounded-full px-1 py-1.5 text-center font-sans text-[10px] tracking-[0.05em] transition-colors hover:text-gold-light focus-visible:outline-gold-light ${
+                className={`absolute w-max min-w-[64px] whitespace-nowrap rounded-full px-1 py-1.5 text-center font-sans text-[10px] tracking-[0.08em] transition-colors hover:text-gold-light focus-visible:outline-gold-light ${
                   active
                     ? "font-semibold text-gold-light underline decoration-gold-light/60 decoration-1 underline-offset-4"
                     : "text-on-dark/90"

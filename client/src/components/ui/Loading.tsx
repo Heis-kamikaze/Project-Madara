@@ -80,7 +80,7 @@ export default function Loading({
               ? "flex gap-3 overflow-hidden"
               : variant === "exhibits"
                 ? "grid gap-10 md:grid-cols-2 lg:gap-14"
-                : "grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-6"
+                : "grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12"
           }
         >
           {repeat(count ?? 4).map((i) => (
@@ -135,7 +135,7 @@ export default function Loading({
             <SkeletonBlock className="h-5 w-1/3" />
             <Lines />
             <Lines />
-            <SkeletonBlock className="h-10 w-3/4 rounded-full" />
+            <SkeletonBlock className="h-10 w-3/4 rounded-[2px]" />
           </div>
         </div>
       );

@@ -1,3 +1,5 @@
+import AtelierDate from '../../components/ui/AtelierDate'
+import AtelierSelect from '../../components/ui/AtelierSelect'
 import { IconLeft } from '../../components/icons'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -68,14 +70,14 @@ function ProductForm({ initial }: { initial: Product | null }) {
       <p>Pieces in a collection have a fixed colour and design. Customers cannot change them when ordering.</p>
       <form onSubmit={onSubmit}>
         <Field label="Collection" hint="Leave empty for a standalone piece">
-          <select disabled={collections.isLoading} value={collectionId} onChange={(e) => setCollectionId(e.target.value)}>
+          <AtelierSelect disabled={collections.isLoading} value={collectionId} onValueChange={(value) => setCollectionId(value)}>
             <option value="">No collection</option>
             {collections.data?.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.title} ({c.status})
               </option>
             ))}
-          </select>
+          </AtelierSelect>
         </Field>
         {collections.isLoading ? <Loading variant="inline" label="Loading collections" /> : null}
         <ErrorMessage error={collections.error} />
@@ -105,14 +107,14 @@ function ProductForm({ initial }: { initial: Product | null }) {
           <input type="number" min={0} step={1} value={stock} onChange={(e) => setStock(e.target.value)} required />
         </Field>
         <Field label="Status" hint="Stock 0 shows as sold out automatically.">
-          <select value={status} onChange={(e) => setStatus(e.target.value as ProductInput['status'])}>
+          <AtelierSelect value={status} onValueChange={(value) => setStatus(value as ProductInput['status'])}>
             <option value="draft">Draft (hidden)</option>
             <option value="active">Active</option>
             <option value="archived">Archived</option>
-          </select>
+          </AtelierSelect>
         </Field>
         <Field label="Release date (optional)">
-          <input type="datetime-local" value={releaseAt} onChange={(e) => setReleaseAt(e.target.value)} />
+          <AtelierDate value={releaseAt} onValueChange={setReleaseAt} withTime />
         </Field>
         <button type="submit" disabled={create.isPending || update.isPending}>
           {create.isPending || update.isPending ? <PendingLabel label="Saving…">Save</PendingLabel> : 'Save'}

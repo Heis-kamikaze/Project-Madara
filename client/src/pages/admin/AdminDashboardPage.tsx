@@ -117,7 +117,7 @@ export default function AdminDashboardPage() {
             ].map(({ label, value, detail, alert }) => (
               <div
                 key={label}
-                className="flex min-w-0 flex-col gap-3 rounded-lg border border-line p-4"
+                className="flex min-w-0 flex-col gap-3 rounded-[2px] border border-line p-4"
               >
                 <dt className="order-2 m-0 min-h-8 text-xs leading-4">
                   {label}

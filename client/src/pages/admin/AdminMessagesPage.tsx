@@ -1,3 +1,4 @@
+import AtelierSelect from '../../components/ui/AtelierSelect'
 import { PendingLabel } from '../../components/ui/Loading'
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
@@ -52,12 +53,12 @@ function MessageComposer({ reminder, returnTo }: { reminder?: { userId: string; 
           <input value={userId} readOnly={!!reminder} onChange={(e) => setUserId(e.target.value)} required />
         </Field>
         <Field label="Type">
-          <select value={type} onChange={(e) => setType(e.target.value as InboxType)}>
+          <AtelierSelect value={type} onValueChange={(value) => setType(value as InboxType)}>
             <option value="general">General</option>
             <option value="production">Production update</option>
             <option value="consultation">Fitting / consultation</option>
             <option value="order">Order</option>
-          </select>
+          </AtelierSelect>
         </Field>
         <Field label="Title">
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required />

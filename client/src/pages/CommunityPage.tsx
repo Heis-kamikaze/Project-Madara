@@ -46,8 +46,8 @@ export default function CommunityPage() {
   }
 
   return (
-    <section ref={motionRoot} className="pt-2 lg:pt-6">
-      <h1 className="sr-only">Community</h1>
+    <section ref={motionRoot} className="atelier-catalog pt-2 lg:pt-6">
+      <div className="atelier-masthead"><p className="eyebrow">The journal</p><h1>Community</h1></div>
       <div role="tablist" aria-label="Filter posts" className="no-scrollbar -mx-[18px] flex gap-2 overflow-x-auto px-[18px] lg:mx-0 lg:px-0">
         {FILTERS.map((f) => (
           <button
@@ -56,7 +56,7 @@ export default function CommunityPage() {
             role="tab"
             aria-selected={type === f.value}
             onClick={() => setType(f.value)}
-            className={`flex-none rounded-full border px-4 py-1.5 text-[11px] font-semibold tracking-[0.06em] ${type === f.value ? 'border-ink bg-ink text-bg' : 'border-line text-ink-soft hover:bg-bg-alt'}`}
+            className={`flex-none rounded-[2px] border px-4 py-2 text-[11px] font-semibold tracking-[0.06em] ${type === f.value ? 'border-ink bg-ink text-bg' : 'border-line text-ink-soft hover:bg-bg-alt'}`}
           >
             {f.label}
           </button>
@@ -71,8 +71,8 @@ export default function CommunityPage() {
         {posts.items.map((post) => (
           <li key={post.id} data-type={post.type} data-pinned={post.pinned} className="py-4 first:pt-0">
             <Link to={`/community/${post.id}`} className="block">
-              {post.coverImageUrl ? <Media src={post.coverImageUrl} seed={post.id} alt="" className="mb-2 h-[140px] w-full !rounded-lg lg:h-[240px]" /> : null}
-              <h2 className="font-sans text-[13px] font-semibold lg:text-[15px]">{post.title}</h2>
+              {post.coverImageUrl ? <Media src={post.coverImageUrl} seed={post.id} alt="" className="mb-2 h-[140px] w-full !rounded-[2px] lg:h-[240px]" /> : null}
+              <h2 className="font-serif text-xl lg:text-2xl">{post.title}</h2>
               <p className="mt-0.5 text-[10.5px] text-ink-faint">
                 {byline(post)} · {post.commentCount} comments
               </p>

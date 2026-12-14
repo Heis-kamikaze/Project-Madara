@@ -1,5 +1,5 @@
 import { notify } from '../lib/toast'
-import { IconArrow } from '../components/icons'
+import { IconNext, IconBox, IconCalendar, IconCloset, IconInbox, IconSignOut } from '../components/icons'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useUpdateProfile } from '../api/profile'
@@ -57,7 +57,7 @@ function ProfileForm({ me }: { me: AuthMe }) {
       </label>
       <h2 data-anim="content" className="mt-2 font-serif text-[18px]">Delivery address</h2>
       <p className="-mt-3 text-[11.5px] text-ink-faint">Saved here to speed up checkout. Leave it blank to remove it.</p>
-      <AddressForm value={address} onChange={setAddress} />
+      <AddressForm value={address} onChange={setAddress} required={!!(address.line1.trim() || address.line2.trim() || address.city.trim() || address.state.trim() || address.postalCode.trim())} />
       <button type="submit" disabled={update.isPending} className="btn self-start">
         {update.isPending ? <PendingLabel label="Saving…">Save changes</PendingLabel> : 'Save changes'}
       </button>
@@ -67,7 +67,7 @@ function ProfileForm({ me }: { me: AuthMe }) {
   )
 }
 
-const rowClass = 'flex items-center justify-between py-3.5 text-[13px] hover:text-gold'
+const rowClass = 'flex items-center justify-between py-4 text-[14px] hover:text-gold'
 
 export default function AccountPage() {
   usePageTitle('Account')
@@ -76,28 +76,28 @@ export default function AccountPage() {
 
   return (
     <section className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6">
-      <h1 className="sr-only">My account</h1>
-      <p className="font-serif text-[22px]">{me.profile?.displayName ?? me.email}</p>
+      <div className="atelier-masthead"><p className="eyebrow">Membership</p><h1>My account</h1></div>
+      <p className="font-serif text-[28px]">{me.profile?.displayName ?? me.email}</p>
       <p className="mt-0.5 text-[11.5px] text-ink-faint">{me.email}</p>
 
       <nav aria-label="Account" className="mt-6">
         <ul data-anim="content-list" className="divide-y divide-line border-y border-line">
-          <li><Link to="/account/orders" className={rowClass}>My orders <IconArrow /></Link></li>
-          <li><Link to="/account/consultations" className={rowClass}>Private salon bookings <IconArrow /></Link></li>
-          <li><Link to="/closet" className={rowClass}>My closet <IconArrow /></Link></li>
-          <li><Link to="/account/inbox" className={rowClass}>Inbox <IconArrow /></Link></li>
+          <li><Link to="/account/orders" className={rowClass}><span className="atelier-row-label"><IconBox /> My orders</span><IconNext /></Link></li>
+          <li><Link to="/account/consultations" className={rowClass}><span className="atelier-row-label"><IconCalendar /> Private salon bookings</span><IconNext /></Link></li>
+          <li><Link to="/closet" className={rowClass}><span className="atelier-row-label"><IconCloset /> My closet</span><IconNext /></Link></li>
+          <li><Link to="/account/inbox" className={rowClass}><span className="atelier-row-label"><IconInbox /> Inbox</span><IconNext /></Link></li>
         </ul>
       </nav>
 
       <section aria-labelledby="appearance-heading" className="mt-10">
-        <h2 data-anim="content" id="appearance-heading" className="mb-4 font-serif text-[18px]">Appearance</h2>
+        <h2 data-anim="content" id="appearance-heading" className="mb-4 font-serif text-[24px]">Appearance</h2>
         <ThemeToggle />
       </section>
 
-      <h2 data-anim="content" className="mb-4 mt-10 font-serif text-[18px]">Your details</h2>
+      <h2 data-anim="content" className="mb-4 mt-10 font-serif text-[24px]">Your details</h2>
       <ProfileForm me={me} />
       <button type="button" onClick={() => void signOut()} className="btn btn-outline btn-sm mt-8">
-        Sign out
+        <IconSignOut /> Sign out
       </button>
     </section>
   )

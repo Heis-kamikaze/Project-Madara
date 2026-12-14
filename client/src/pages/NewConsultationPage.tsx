@@ -1,3 +1,4 @@
+import AtelierSelect from '../components/ui/AtelierSelect'
 import { PendingLabel } from '../components/ui/Loading'
 import { usePageMotion } from '../lib/usePageMotion'
 import { useState, type FormEvent } from 'react'
@@ -82,12 +83,12 @@ export default function NewConsultationPage() {
 
       <form onSubmit={onSubmit}>
         <Field label="What is this for?">
-          <select value={type} onChange={(e) => setType(e.target.value as ConsultationType)}>
+          <AtelierSelect value={type} onValueChange={(value) => setType(value as ConsultationType)}>
             <option value="custom_piece">A custom piece</option>
             <option value="measurements">Taking measurements</option>
             <option value="fitting">A fitting</option>
             <option value="general">Something else</option>
-          </select>
+          </AtelierSelect>
         </Field>
 
         <div>

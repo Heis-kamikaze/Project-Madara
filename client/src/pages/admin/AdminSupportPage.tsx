@@ -1,3 +1,4 @@
+import AtelierSelect from '../../components/ui/AtelierSelect'
 import { useState } from 'react'
 import { useAllConversations, useUpdateConversation } from '../../api/support'
 import { useAuth } from '../../auth/useAuth'
@@ -25,16 +26,16 @@ export default function AdminSupportPage() {
       <h1 data-anim="content">Support chats</h1>
       <label>
         <span>Show</span>
-        <select
+        <AtelierSelect
           value={status}
-          onChange={(e) => {
-            setStatus(e.target.value as 'open' | 'resolved')
+          onValueChange={(value) => {
+            setStatus(value as 'open' | 'resolved')
             setSelected(null)
           }}
         >
           <option value="open">Open</option>
           <option value="resolved">Resolved</option>
-        </select>
+        </AtelierSelect>
       </label>
 
       {list.isLoading ? <Loading variant="rows" /> : null}

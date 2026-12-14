@@ -12,7 +12,7 @@ export default function RootLayout() {
   const location = useLocation()
   const pendingPath = navigation.state === 'loading' && navigation.location?.pathname !== location.pathname ? navigation.location?.pathname : undefined
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="atelier-shell flex min-h-dvh flex-col" data-area={location.pathname === "/admin" || location.pathname.startsWith("/admin/") ? "staff" : "house"}>
       <Topbar />
       {bootError ? (
         <p role="alert" className="mx-auto w-full max-w-[1280px] px-[18px] py-2 lg:px-10">
@@ -20,13 +20,13 @@ export default function RootLayout() {
         </p>
       ) : null}
       {/* <main className="mx-auto w-full max-w-[1280px] flex-1 pb-20"> */}
-      <main className="mx-auto w-full max-w-[1280px] flex-1 px-[18px] pb-20 lg:px-10">
+      <main className="atelier-main mx-auto w-full max-w-[1280px] flex-1 px-[18px] pb-20 lg:px-10">
         {pendingPath ? <RouteLoading pathname={pendingPath} /> : null}
         <div className={pendingPath ? 'hidden' : 'contents'}><Outlet /></div>
       </main>
-      <footer className="border-t border-line px-[18px] py-6 text-[11px] text-ink-faint lg:px-10">
+      <footer className="atelier-footer border-t border-line px-[18px] py-8 text-[11px] text-ink-soft lg:px-10 lg:py-10">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3">
-          <span>© {new Date().getFullYear()} Aradam</span>
+          <div><Link to="/" className="atelier-wordmark">ARADAM</Link><p className="mt-2">© {new Date().getFullYear()} Aradam</p></div>
           <nav aria-label="Footer" className="flex gap-5">
             <Link to="/about" className="hover:text-gold">About</Link>
             <Link to="/team" className="hover:text-gold">Team</Link>

@@ -75,7 +75,7 @@ export default function HelpPanel({ initialMessage = '' }: { initialMessage?: st
           required
           placeholder="How can the atelier help today?"
           aria-label="How can we help?"
-          className="!rounded-[14px] !border-white/10 !bg-white/10 !text-on-dark placeholder:!text-white/50"
+          className="!rounded-[2px] !border-white/10 !bg-white/10 !text-on-dark placeholder:!text-white/50"
         />
         <button type="submit" disabled={start.isPending} className="btn btn-gold btn-block">
           {start.isPending ? <PendingLabel label="Sending…">Start a conversation</PendingLabel> : 'Start a conversation'}

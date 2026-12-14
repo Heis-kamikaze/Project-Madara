@@ -1,3 +1,5 @@
+import { atelierConfirm } from '../../lib/atelierConfirm'
+import AtelierSelect from '../../components/ui/AtelierSelect'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useCreatePost, useDeletePost, useHidePost, usePosts } from '../../api/community'
@@ -44,10 +46,10 @@ export default function AdminCommunityPage() {
       <form onSubmit={onSubmit}>
         <h2 data-anim="content">Publish an update</h2>
         <Field label="Type">
-          <select value={type} onChange={(e) => setType(e.target.value as typeof type)}>
+          <AtelierSelect value={type} onValueChange={(value) => setType(value as typeof type)}>
             <option value="news">News</option>
             <option value="campaign">Campaign</option>
-          </select>
+          </AtelierSelect>
         </Field>
         <Field label="Title">
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} required />
@@ -74,7 +76,7 @@ export default function AdminCommunityPage() {
                 <button type="button" onClick={() => hide.mutate(p.id)}>
                   Hide
                 </button>
-                <button type="button" onClick={() => window.confirm(`Delete "${p.title}"?`) && remove.mutate(p.id)}>
+                <button type="button" onClick={async () => await atelierConfirm(`Delete "${p.title}"?`) && remove.mutate(p.id)}>
                   Delete
                 </button>
               </>

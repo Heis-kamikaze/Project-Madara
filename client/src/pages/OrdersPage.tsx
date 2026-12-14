@@ -18,8 +18,8 @@ export default function OrdersPage() {
   if (reference) return <Navigate replace to={`/checkout/complete?reference=${encodeURIComponent(reference)}`} />
   return (
     <section className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6">
-      <h1 className="sr-only">My orders</h1>
-      {createdOrderId ? <p role="status" className="mb-4 rounded-lg border border-line p-3 text-[12px]">Order created. <Link className="underline" to={`/account/orders/${createdOrderId}`}>Open your order</Link> to pay.</p> : null}
+      <div className="atelier-masthead"><p className="eyebrow">Membership</p><h1>My orders</h1></div>
+      {createdOrderId ? <p role="status" className="mb-4 rounded-[2px] border border-line p-3 text-[12px]">Order created. <Link className="underline" to={`/account/orders/${createdOrderId}`}>Open your order</Link> to pay.</p> : null}
       {orders.isLoading ? <Loading variant="rows" /> : null}
       <ErrorMessage error={orders.error} />
       {!orders.isLoading && orders.items.length === 0 ? (

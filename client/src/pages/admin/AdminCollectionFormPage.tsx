@@ -1,3 +1,4 @@
+import AtelierDate from '../../components/ui/AtelierDate'
 import { IconLeft } from '../../components/icons'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -74,10 +75,10 @@ function CollectionForm({ initial }: { initial: Collection | null }) {
         </Field>
         <ImageUploader label="Cover art" value={cover} onChange={(urls) => setCover(urls.slice(-1))} upload={(f) => uploadMedia('collections', f)} max={1} />
         <Field label="Available from">
-          <input type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <AtelierDate value={from} onValueChange={setFrom} withTime />
         </Field>
         <Field label="Available until" hint="When this time passes, the collection is archived automatically.">
-          <input type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} />
+          <AtelierDate value={until} onValueChange={setUntil} withTime />
         </Field>
         <button type="submit" disabled={pending}>
           {pending ? <PendingLabel label="Saving…">Save</PendingLabel> : 'Save'}

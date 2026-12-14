@@ -1,7 +1,7 @@
 import { usePageMotion } from '../lib/usePageMotion'
 import { Link } from 'react-router-dom'
 import { useDeleteMessage, useInbox, useMarkAllRead, useMarkRead } from '../api/inbox'
-import { IconArrow, IconBox, IconMail } from '../components/icons'
+import { IconProduction, IconBox, IconMail, IconCalendar, IconBell, IconHelp } from '../components/icons'
 import ErrorMessage from '../components/ui/ErrorMessage'
 import Loading, { PendingLabel } from '../components/ui/Loading'
 import { usePageTitle } from '../hooks/usePageTitle'
@@ -10,10 +10,10 @@ import type { InboxType } from '../types/api'
 
 const ICON: Record<InboxType, typeof IconMail> = {
   order: IconBox,
-  production: IconArrow,
-  consultation: IconMail,
-  system: IconMail,
-  support: IconMail,
+  production: IconProduction,
+  consultation: IconCalendar,
+  system: IconBell,
+  support: IconHelp,
   general: IconMail,
 }
 
@@ -31,7 +31,7 @@ export default function InboxPage() {
 
   return (
     <section ref={motionRoot} className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6">
-      <h1 className="sr-only">Inbox</h1>
+      <div className="atelier-masthead"><p className="eyebrow">Membership</p><h1>Inbox</h1></div>
       <div className="flex items-center justify-between gap-3">
         <p className="text-[11px] text-ink-faint">Also sent to your email</p>
         {unread > 0 ? (
@@ -48,15 +48,15 @@ export default function InboxPage() {
         {messages.map((m) => {
           const Icon = ICON[m.type] ?? IconMail
           return (
-            <li key={m.id} data-read={m.read} data-type={m.type} className="flex items-start gap-3 py-3">
+            <li key={m.id} data-read={m.read} data-type={m.type} className="flex items-start gap-3 py-4">
               <span className={`mt-4 size-1.5 flex-none rounded-full ${m.read ? 'bg-transparent' : 'bg-gold'}`} aria-label={m.read ? undefined : 'Unread'} />
               <span className="flex size-[34px] flex-none items-center justify-center rounded-full bg-bg-alt">
                 <Icon />
               </span>
               <div className="min-w-0 flex-1">
-                <p className={`text-[12px] font-semibold ${m.read ? 'text-ink-soft' : ''}`}>{m.title}</p>
-                <p className="mt-0.5 text-[10.5px] leading-relaxed text-ink-faint">{m.body}</p>
-                <div className="mt-1.5 flex gap-3 text-[10.5px]">
+                <p className={`text-[14px] font-semibold ${m.read ? 'text-ink-soft' : ''}`}>{m.title}</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">{m.body}</p>
+                <div className="mt-2 flex flex-wrap gap-3 text-[12px]">
                   {m.link ? (
                     <Link to={m.link} onClick={() => !m.read && markRead.mutate(m.id)} className="font-semibold text-gold underline underline-offset-4">
                       Open

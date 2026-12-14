@@ -1,6 +1,6 @@
 import { EASE, MOTION_OK, gsap, useGSAP } from '../../lib/anim'
 import { useRef, useState } from 'react'
-import { IconBack, IconArrow } from '../icons'
+import { IconBack, IconNext } from '../icons'
 
 interface Props {
   /** Selected day as YYYY-MM-DD, or '' */
@@ -50,7 +50,7 @@ export default function CalendarPicker({ value, onChange }: Props) {
         </button>
         <p className="font-serif text-[14px]">{label}</p>
         <button type="button" aria-label="Next month" onClick={() => shift(1)} className="flex size-8 items-center justify-center rounded-full border border-line">
-          <IconArrow className="size-3.5" />
+          <IconNext className="size-3.5" />
         </button>
       </div>
       <div className="grid grid-cols-7 gap-1.5 text-center text-[10.5px] text-ink-soft">

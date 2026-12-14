@@ -15,7 +15,7 @@ export default function CartPage() {
   if (items.length === 0) {
     return (
       <section className="pt-6 text-center">
-        <h1 className="sr-only">Your Bag</h1>
+        <div className="atelier-masthead"><p className="eyebrow">Your selection</p><h1>Your Bag</h1></div>
         <p data-anim="content" className="font-serif text-[17px] italic text-ink-soft">Your bag is empty.</p>
         <Link to="/pieces" className="btn btn-outline btn-sm mt-5">
           Browse singles
@@ -26,10 +26,10 @@ export default function CartPage() {
 
   return (
     <section ref={motionRoot} className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6">
-      <h1 className="sr-only">Your Bag</h1>
+      <div className="atelier-masthead"><p className="eyebrow">Your selection</p><h1>Your Bag</h1></div>
       <ul data-anim="stagger">
         {items.map((item) => (
-          <li key={`${item.productId}:${item.size ?? ''}`} className="flex gap-3 border-b border-line py-3.5">
+          <li key={`${item.productId}:${item.size ?? ''}`} className="flex gap-3 border-b border-line py-5">
             <Media src={item.imageUrl} seed={item.slug} className="h-[70px] w-14 flex-none lg:h-24 lg:w-20" />
             <div className="min-w-0 flex-1">
               <Link to={`/pieces/${item.slug}`} className="block truncate text-[12.5px] font-semibold lg:text-[14px]">
@@ -37,12 +37,12 @@ export default function CartPage() {
               </Link>
               {item.size ? <p className="mt-0.5 text-[10.5px] text-ink-faint">Size {item.size}</p> : null}
               <div className="mt-2 flex items-center gap-3">
-                <div className="inline-flex items-center rounded-full border border-line">
-                  <button type="button" aria-label="Decrease quantity" onClick={() => setQuantity(item.productId, item.size, item.quantity - 1)} className="grid size-7 place-items-center">
+                <div className="inline-flex items-center rounded-[2px] border border-line">
+                  <button type="button" aria-label="Decrease quantity" onClick={() => setQuantity(item.productId, item.size, item.quantity - 1)} className="grid size-9 place-items-center">
                     <IconMinus />
                   </button>
                   <span className="min-w-5 text-center text-[11.5px]" aria-live="polite">{item.quantity}</span>
-                  <button type="button" aria-label="Increase quantity" onClick={() => setQuantity(item.productId, item.size, item.quantity + 1)} className="grid size-7 place-items-center">
+                  <button type="button" aria-label="Increase quantity" onClick={() => setQuantity(item.productId, item.size, item.quantity + 1)} className="grid size-9 place-items-center">
                     <IconPlus />
                   </button>
                 </div>

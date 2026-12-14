@@ -1,3 +1,5 @@
+import AtelierDate from '../components/ui/AtelierDate'
+import AtelierSelect from '../components/ui/AtelierSelect'
 import { usePageMotion } from '../lib/usePageMotion'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -37,40 +39,40 @@ export default function CollectionsPage() {
       role="tab"
       aria-selected={archived === isArchive}
       onClick={() => setParams(isArchive ? { view: 'archive' } : {})}
-      className={`rounded-full border px-4 py-1.5 text-[11px] font-semibold tracking-[0.06em] transition-colors ${archived === isArchive ? 'border-ink bg-ink text-bg' : 'border-line text-ink-soft hover:bg-bg-alt'}`}
+      className={`rounded-[2px] border px-4 py-2 text-[11px] font-semibold tracking-[0.06em] transition-colors ${archived === isArchive ? 'border-ink bg-ink text-bg' : 'border-line text-ink-soft hover:bg-bg-alt'}`}
     >
       {label}
     </button>
   )
 
   return (
-    <section ref={motionRoot} className="pt-2 lg:pt-6">
-      <h1 className="sr-only">{archived ? 'Archive' : 'Collections'}</h1>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section ref={motionRoot} className="atelier-catalog pt-2 lg:pt-6">
+      <div className="atelier-masthead"><p className="eyebrow">The collections</p><h1>{archived ? 'Archive' : 'Collections'}</h1></div>
+      <div className="atelier-catalog-toolbar flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label="Collections view" className="flex gap-2">
           {tab(false, 'Current')}
           {tab(true, 'Archive')}
         </div>
         <label className="!flex items-center gap-2">
           <span className="!mb-0 whitespace-nowrap">Sort</span>
-          <select value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)} className="!w-auto !rounded-full !py-2 !pr-8">
+          <AtelierSelect value={sortKey} onValueChange={(value) => setSortKey(value as SortKey)} className="atelier-select-compact">
             <option value="newest">Newest</option>
             <option value="oldest">Oldest</option>
             <option value="az">A–Z</option>
-          </select>
+          </AtelierSelect>
         </label>
       </div>
 
-      <details className="mt-3 text-[12px] text-ink-soft">
+      <details className="atelier-filter mt-3 text-[13px] text-ink-soft">
         <summary className="inline-block">Filter by release date</summary>
         <div className="mt-3 grid max-w-md grid-cols-2 gap-3">
           <label>
             <span>From</span>
-            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <AtelierDate value={from} onValueChange={setFrom} />
           </label>
           <label>
             <span>Until</span>
-            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            <AtelierDate value={to} onValueChange={setTo} />
           </label>
         </div>
       </details>
@@ -80,7 +82,7 @@ export default function CollectionsPage() {
       {isLoading ? <Loading variant="cards" /> : null}
       <ErrorMessage error={error} />
       {data && data.length === 0 ? <p className="mt-8 text-[13px] text-ink-faint">{archived ? 'The archive is empty.' : 'No collections are open right now.'}</p> : null}
-      <ul data-anim="stagger" className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-6">
+      <ul data-anim="stagger" className="mt-5 atelier-gallery-grid grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12">
         {data?.map((c) => (
           <li key={c.id}>
             <CollectionCard collection={c} />

@@ -1,18 +1,12 @@
-import { IconArrow, IconLeft, IconUp, IconDown, IconPlus, IconMinus, IconClose, IconRefresh } from '../icons'
+import { IconLocate, IconArrow, IconLeft, IconUp, IconDown, IconPlus, IconMinus, IconClose, IconRefresh } from '../icons'
 import { useEffect, useId, useRef, useState, type PointerEvent } from 'react'
 import { countryShapes, WORLD_HEIGHT, WORLD_WIDTH } from '../../data/map/worldGeography'
 import { countryName, project, type MapMarker } from '../../lib/orderMap'
+import { boundedMapView as bounded, gestureView, MAX_MAP_ZOOM as MAX_ZOOM, type MapView as View } from '../../lib/mapGesture'
 
-const MAX_ZOOM = 128
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
-type View = { x: number; y: number; zoom: number }
 const INITIAL: View = { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2, zoom: 1 }
-const bounded = ({ x, y, zoom }: View): View => ({
-  zoom,
-  x: clamp(x, WORLD_WIDTH / zoom / 2, WORLD_WIDTH - WORLD_WIDTH / zoom / 2),
-  y: clamp(y, WORLD_HEIGHT / zoom / 2, WORLD_HEIGHT - WORLD_HEIGHT / zoom / 2),
-})
-const controlClass = 'grid min-h-10 min-w-10 place-items-center rounded-md border border-white/20 bg-[#22382f] px-2 text-sm text-white hover:bg-[#355546] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fedeaa] disabled:opacity-40'
+const controlClass = 'grid min-h-11 min-w-11 place-items-center rounded-md border border-white/20 bg-[#22382f] px-2 text-sm text-white hover:bg-[#355546] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fedeaa] disabled:opacity-40'
 
 export default function OrderWorldMap({ markers, precise, subject = 'order' }: { markers: readonly MapMarker[]; precise: boolean; subject?: 'order' | 'piece' }) {
   const noun = (count: number) => count === 1 ? subject : `${subject}s`
@@ -31,7 +25,12 @@ export default function OrderWorldMap({ markers, precise, subject = 'order' }: {
   }, [])
   const [view, setView] = useState<View>(INITIAL)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
-  const drag = useRef<{ id: number; x: number; y: number; view: View } | null>(null)
+  const points = useRef(new Map<number, { x: number; y: number }>())
+  const gesture = useRef<{ view: View; x: number; y: number; distance: number } | null>(null)
+  const moved = useRef(false)
+  const liveView = useRef<View>(INITIAL)
+  const updateView = (next: View) => { const safe = bounded(next); liveView.current = safe; setView(safe) }
+  useEffect(() => { liveView.current = view }, [view])
   const selected = markers.find((marker) => marker.key === selectedKey)
   const activeCountries = new Set(markers.map((marker) => marker.country))
   const width = WORLD_WIDTH / view.zoom
@@ -43,20 +42,33 @@ export default function OrderWorldMap({ markers, precise, subject = 'order' }: {
     return bounded({ ...position, zoom: clamp(current.zoom * factor, 1, MAX_ZOOM) })
   })
   const pan = (dx: number, dy: number) => setView((current) => bounded({ ...current, x: current.x + dx * WORLD_WIDTH / current.zoom / 4, y: current.y + dy * WORLD_HEIGHT / current.zoom / 4 }))
+  const measure = () => {
+    const [a, b] = Array.from(points.current.values())
+    if (!a) return null
+    return b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) } : { ...a, distance: 0 }
+  }
+  const rebase = () => { const m = measure(); gesture.current = m ? { ...m, view: liveView.current } : null }
   const startDrag = (event: PointerEvent<SVGSVGElement>) => {
-    if (view.zoom === 1 || event.button !== 0 || (event.target instanceof Element && event.target.closest('[data-map-marker]'))) return
-    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, view }
-    event.currentTarget.setPointerCapture(event.pointerId)
+    if (event.button !== 0 || points.current.size >= 2) return
+    if (!points.current.size) moved.current = false
+    else moved.current = true
+    points.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    // Preserve native marker taps; capture background pointers to keep swipes continuous.
+    if (!(event.target instanceof Element && event.target.closest('[data-map-marker]'))) event.currentTarget.setPointerCapture(event.pointerId)
+    rebase()
   }
   const moveDrag = (event: PointerEvent<SVGSVGElement>) => {
-    const start = drag.current
-    if (!start || start.id !== event.pointerId) return
-    const rect = event.currentTarget.getBoundingClientRect()
-    if (!rect.width || !rect.height) return
-    setView(bounded({ zoom: start.view.zoom, x: start.view.x - (event.clientX - start.x) * WORLD_WIDTH / start.view.zoom / rect.width, y: start.view.y - (event.clientY - start.y) * WORLD_HEIGHT / start.view.zoom / rect.height }))
+    if (!points.current.has(event.pointerId)) return
+    points.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    const start = gesture.current, current = measure(), rect = event.currentTarget.getBoundingClientRect()
+    if (!start || !current || !rect.width || !rect.height) return
+    if (!moved.current && Math.hypot(current.x - start.x, current.y - start.y) < 7) return
+    moved.current = true
+    updateView(gestureView(start, current, rect, event.pointerType === 'touch'))
   }
   const stopDrag = (event: PointerEvent<SVGSVGElement>) => {
-    if (drag.current?.id === event.pointerId) drag.current = null
+    if (!points.current.delete(event.pointerId)) return
+    rebase()
   }
   const select = (marker: MapMarker) => {
     setSelectedKey(marker.key)
@@ -66,10 +78,10 @@ export default function OrderWorldMap({ markers, precise, subject = 'order' }: {
 
   return (
     <div data-map className="space-y-3">
-      <div className="overflow-hidden rounded-xl border border-white/15 bg-[#142a24]">
-        <svg ref={svgRef} className={`block aspect-[2/1] w-full select-none ${view.zoom > 1 ? 'touch-none cursor-grab' : 'touch-pan-y'}`} viewBox={`${view.x - width / 2} ${view.y - height / 2} ${width} ${height}`} aria-labelledby={`${titleId} ${descriptionId}`} role="group" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag} onLostPointerCapture={stopDrag}>
+      <div className="atelier-map-viewport overflow-hidden rounded-xl border border-white/15 bg-[#142a24]">
+        <svg ref={svgRef} className="block aspect-[2/1] w-full select-none touch-none cursor-grab" viewBox={`${view.x - width / 2} ${view.y - height / 2} ${width} ${height}`} aria-labelledby={`${titleId} ${descriptionId}`} role="group" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag} onLostPointerCapture={stopDrag} onPointerLeave={event => { if (event.pointerType === 'mouse' && !event.currentTarget.hasPointerCapture(event.pointerId)) stopDrag(event) }}>
           <title id={titleId}>Aradam world {subject} map</title>
-          <desc id={descriptionId}>{precise ? 'Order shipping coordinates for authorized staff. Select a pin to inspect it.' : subject === 'piece' ? 'Confirmed pieces grouped by voluntarily shared country. Pins do not represent individual owners.' : 'Orders grouped by destination country. Pins represent countries, not customer locations.'} Use the controls to pan or zoom.</desc>
+          <desc id={descriptionId}>{precise ? 'Order shipping coordinates for authorized staff. Select a pin to inspect it.' : subject === 'piece' ? 'Confirmed pieces grouped by voluntarily shared country. Pins do not represent individual owners.' : 'Orders grouped by destination country. Pins represent countries, not customer locations.'} Swipe or drag to move, pinch to zoom, or use the controls.</desc>
           <rect width={WORLD_WIDTH} height={WORLD_HEIGHT} fill="#142a24" />
           <g aria-hidden="true" fill="none" stroke="#324840" strokeWidth={0.5}>
             {[-60, -30, 0, 30, 60].map((latitude) => { const { y } = project(latitude, 0); return <path key={latitude} d={`M0,${y}H${WORLD_WIDTH}`} /> })}
@@ -85,7 +97,7 @@ export default function OrderWorldMap({ markers, precise, subject = 'order' }: {
             const isSelected = selected?.key === marker.key
             const label = precise ? `${marker.count} ${noun(marker.count)} at a shipping location in ${countryName(marker.country)}` : `${countryName(marker.country)}: ${marker.count} ${noun(marker.count)}`
             return (
-              <g key={marker.key} data-map-marker role="button" tabIndex={0} aria-label={label} aria-pressed={isSelected} className="cursor-pointer focus:outline-none focus-visible:[&>circle]:stroke-white focus-visible:[&>circle]:stroke-2" onClick={() => select(marker)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(marker) } }}>
+              <g key={marker.key} data-map-marker role="button" tabIndex={0} aria-label={label} aria-pressed={isSelected} className="cursor-pointer focus:outline-none focus-visible:[&>circle]:stroke-white focus-visible:[&>circle]:stroke-2" onClick={() => { if (!moved.current) select(marker) }} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(marker) } }}>
                 <title>{label}</title>
                 <circle cx={x} cy={y} r={Math.max(radius, 12 * pixel)} fill="transparent" />
                 <circle cx={x} cy={y} r={radius} fill={isSelected ? '#ffffff' : '#f0cd91'} stroke={isSelected ? '#e9b96f' : '#172a23'} strokeWidth={1.5 * pixel} />
@@ -94,13 +106,14 @@ export default function OrderWorldMap({ markers, precise, subject = 'order' }: {
             )
           })}
         </svg>
+        <span aria-hidden="true" className="atelier-map-hint">Drag or swipe · Pinch to zoom</span>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2" aria-label="Map controls">
         <div className="flex flex-wrap gap-1">
           <button type="button" className={controlClass} aria-label="Zoom in" onClick={() => zoomBy(2)} disabled={view.zoom >= MAX_ZOOM}><IconPlus /></button>
           <button type="button" className={controlClass} aria-label="Zoom out" onClick={() => zoomBy(0.5)} disabled={view.zoom <= 1}><IconMinus /></button>
           <button type="button" className={controlClass} onClick={() => { setView(INITIAL); setSelectedKey(null) }} aria-label="Reset map"><span className="inline-flex items-center gap-1"><IconRefresh /> Reset</span></button>
-          {selected ? <button type="button" className={controlClass} onClick={() => setView(bounded({ ...project(selected.latitude, selected.longitude), zoom: precise ? 64 : 4 }))}>Focus pin</button> : null}
+          {selected ? <button type="button" className={controlClass} onClick={() => setView(bounded({ ...project(selected.latitude, selected.longitude), zoom: precise ? 64 : 4 }))}><span className="inline-flex items-center gap-1"><IconLocate /> Focus pin</span></button> : null}
         </div>
         <div className="flex gap-1" aria-label="Pan map">
           {([{ label: 'left', Symbol: IconLeft, x: -1, y: 0 }, { label: 'up', Symbol: IconUp, x: 0, y: -1 }, { label: 'down', Symbol: IconDown, x: 0, y: 1 }, { label: 'right', Symbol: IconArrow, x: 1, y: 0 }]).map((direction) => <button key={direction.label} type="button" className={controlClass} aria-label={`Pan ${direction.label}`} disabled={view.zoom === 1} onClick={() => pan(direction.x, direction.y)}><direction.Symbol /></button>)}

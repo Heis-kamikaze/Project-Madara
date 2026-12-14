@@ -1,3 +1,4 @@
+import { atelierConfirm } from '../lib/atelierConfirm'
 import { usePageMotion } from '../lib/usePageMotion'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -47,7 +48,7 @@ export default function PostPage() {
 
   async function onDeletePost() {
     try {
-      if (!id || !window.confirm('Delete this post and its comments?')) return
+      if (!id || !await atelierConfirm('Delete this post and its comments?')) return
       await deletePost.mutateAsync(id)
       navigate('/community')
     } catch {
@@ -65,7 +66,7 @@ export default function PostPage() {
       <p className="mt-1.5 text-[11px] text-ink-faint">
         {p.authorName} · {formatDate(p.publishedAt, true)}
       </p>
-      {p.coverImageUrl ? <Media src={p.coverImageUrl} seed={p.id} alt="" className="mt-4 h-[200px] w-full !rounded-lg lg:h-[340px]" /> : null}
+      {p.coverImageUrl ? <Media src={p.coverImageUrl} seed={p.id} alt="" className="mt-4 h-[200px] w-full !rounded-[2px] lg:h-[340px]" /> : null}
       <div className="mt-5 whitespace-pre-wrap text-[13px] leading-[1.75] text-ink-soft lg:text-[15px]">{p.body}</div>
 
       {canDeletePost ? (

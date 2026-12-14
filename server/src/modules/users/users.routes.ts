@@ -8,6 +8,8 @@ import { authenticate } from '../../middleware/authenticate';
 import { requirePermission } from '../../middleware/authorize';
 import { validate } from '../../middleware/validate';
 import * as users from './users.service';
+import { strictLimiter } from '../../middleware/rateLimit';
+import { reverseAddress } from '../map/geocoding';
 
 const router = Router();
 router.use(authenticate);
@@ -42,6 +44,16 @@ router.patch(
   validate({ body: patchMe }),
   asyncHandler(async (req, res) => ok(res, await users.updateProfile(req.user!.uid, req.body))),
 );
+
+
+// Explicit customer request only. POST keeps GPS coordinates out of URL access logs.
+router.post('/me/location-address', strictLimiter, validate({ body: z.object({
+  latitude: z.number().finite().min(-90).max(90), longitude: z.number().finite().min(-180).max(180),
+}).strict() }), asyncHandler(async (req,res) => {
+  res.set('Cache-Control','private, no-store');
+  res.set('Pragma','no-cache');
+  ok(res, await reverseAddress(req.body));
+}));
 
 // ── Staff ─────────────────────────────────────────────────────────────
 const listQuery = z.object({

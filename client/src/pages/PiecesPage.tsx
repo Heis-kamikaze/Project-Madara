@@ -1,3 +1,5 @@
+import AtelierDate from '../components/ui/AtelierDate'
+import AtelierSelect from '../components/ui/AtelierSelect'
 import { usePageMotion } from '../lib/usePageMotion'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -46,24 +48,24 @@ export default function PiecesPage() {
   const motionRoot = usePageMotion({ listKey: JSON.stringify(items.map((item) => item.id)), scroll: true })
 
   return (
-    <section ref={motionRoot} className="pt-2 lg:pt-6">
-      <h1 className="sr-only">Singles</h1>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section ref={motionRoot} className="atelier-catalog pt-2 lg:pt-6">
+      <div className="atelier-masthead"><p className="eyebrow">The pieces</p><h1>Singles</h1></div>
+      <div className="atelier-catalog-toolbar flex flex-wrap items-center justify-between gap-3">
         <p className="tag">Price · Date · A–Z</p>
         <label className="!flex items-center gap-2">
           <span className="!mb-0">Sort</span>
-          <select value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)} className="!w-auto !rounded-full !py-2 !pr-8">
+          <AtelierSelect value={sortKey} onValueChange={(value) => setSortKey(value as SortKey)} className="atelier-select-compact">
             <option value="newest">Newest</option>
             <option value="oldest">Oldest</option>
             <option value="price-asc">Price: low to high</option>
             <option value="price-desc">Price: high to low</option>
             <option value="az">A–Z</option>
-          </select>
+          </AtelierSelect>
         </label>
       </div>
 
       {q ? (
-        <p className="mt-3 text-[12px] text-ink-soft">
+        <p className="atelier-filter mt-3 text-[13px] text-ink-soft">
           Results for “{q}” ·{' '}
           <Link to="/pieces" className="underline underline-offset-4">
             clear
@@ -71,7 +73,7 @@ export default function PiecesPage() {
         </p>
       ) : null}
 
-      <details className="mt-3 text-[12px] text-ink-soft">
+      <details className="atelier-filter mt-3 text-[13px] text-ink-soft">
         <summary className="inline-block">Filters</summary>
         <div className="mt-3 grid max-w-xl grid-cols-2 gap-3">
           <label>
@@ -84,11 +86,11 @@ export default function PiecesPage() {
           </label>
           <label>
             <span>Released from</span>
-            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <AtelierDate value={from} onValueChange={setFrom} />
           </label>
           <label>
             <span>Released until</span>
-            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            <AtelierDate value={to} onValueChange={setTo} />
           </label>
           <label className="col-span-2">
             <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
@@ -100,7 +102,7 @@ export default function PiecesPage() {
       {isLoading ? <Loading variant="cards" /> : null}
       <ErrorMessage error={error} />
       {data && items.length === 0 ? <p className="mt-8 text-[13px] text-ink-faint">No pieces match.</p> : null}
-      <ul data-anim="stagger" className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-6">
+      <ul data-anim="stagger" className="mt-4 atelier-gallery-grid grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12">
         {items.map((p) => (
           <li key={p.id}>
             <ProductCard slug={p.slug} title={p.title} priceNgn={p.priceNgn} imageUrl={p.imageUrls[0]} status={p.status} />

@@ -1,3 +1,4 @@
+import AtelierSelect from '../../components/ui/AtelierSelect'
 import SkeletonVideo from '../../components/ui/SkeletonVideo'
 import SkeletonImage from '../../components/ui/SkeletonImage'
 import { useState, type FormEvent } from 'react'
@@ -48,14 +49,14 @@ function LandingForm({ initial }: { initial: LandingConfig }) {
         <input value={subheadline} onChange={(e) => setSubheadline(e.target.value)} maxLength={240} />
       </Field>
       <Field label="Featured collection">
-        <select disabled={collections.isLoading} value={featured} onChange={(e) => setFeatured(e.target.value)}>
+        <AtelierSelect disabled={collections.isLoading} value={featured} onValueChange={(value) => setFeatured(value)}>
           <option value="">None</option>
           {collections.data?.map((c) => (
             <option key={c.id} value={c.id}>
               {c.title}
             </option>
           ))}
-        </select>
+        </AtelierSelect>
       </Field>
 
       {collections.isLoading ? <Loading variant="inline" label="Loading collections" /> : null}

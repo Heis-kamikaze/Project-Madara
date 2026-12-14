@@ -35,8 +35,8 @@ export default function TeamPage() {
   
   const {isStaff} = useAuth()
   return (
-    <section ref={motionRoot} className="pt-2 lg:pt-6">
-      <h1 className="sr-only">The Team</h1>
+    <section ref={motionRoot} className="atelier-catalog pt-2 lg:pt-6">
+      <div className="atelier-masthead"><p className="eyebrow">The house</p><h1>The Team</h1></div>
       {team.isLoading ? <Loading variant="portraits" /> : null}
       <ErrorMessage error={team.error} />
 
@@ -49,14 +49,14 @@ export default function TeamPage() {
     )}
       
 
-      <ul data-anim="stagger" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-6">
+      <ul data-anim="stagger" className="atelier-gallery-grid grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12">
         {team.data?.members.map((m, i) => (
           <li key={m.id}>
             <figure>
               <Media src={m.portraitUrl} seed={`portrait-${i}`} alt={m.name} className="aspect-[4/5] w-full !bg-dark-surface" />
               <figcaption className="mt-1.5">
-                <span className="block text-[11px] font-semibold lg:text-[13px]">{m.name}</span>
-                <span className="block text-[9.5px] text-ink-faint lg:text-[11px]">{m.title}</span>
+                <span className="block font-serif text-[19px] lg:text-[25px]">{m.name}</span>
+                <span className="block text-[11px] text-ink-soft lg:text-[12px]">{m.title}</span>
               </figcaption>
             </figure>
             {m.bio ? <p className="mt-1 hidden text-[11px] leading-relaxed text-ink-soft lg:block">{m.bio}</p> : null}

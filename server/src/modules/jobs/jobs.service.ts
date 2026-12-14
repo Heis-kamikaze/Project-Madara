@@ -1,11 +1,13 @@
 import { logger } from '../../lib/logger';
 import * as collections from '../collections/collections.service';
 import * as orders from '../orders/orders.service';
+import { geocodePaidOrders } from '../map/geocoding-job';
 
-export const JOB_NAMES = ['archive-collections', 'cancel-stale-orders'] as const;
+export const JOB_NAMES = ['archive-collections', 'cancel-stale-orders', 'geocode-paid-orders'] as const;
 export type JobName = (typeof JOB_NAMES)[number];
 
 const JOBS: Record<JobName, () => Promise<unknown>> = {
+  'geocode-paid-orders': geocodePaidOrders,
   /** Collections whose availability window has closed move to the archive. */
   'archive-collections': async () => ({ archived: await collections.archiveExpired() }),
   /** Orders never paid within STALE_ORDER_HOURS are cancelled. */

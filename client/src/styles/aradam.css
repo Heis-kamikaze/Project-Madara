@@ -50,18 +50,10 @@
   --color-scrim: #0c0b08;
   --color-art-burnt: #b5471a;
 
-  /*
-   * ONE typeface across the whole app. Neue Montreal is a paid font, so 'Instrument Sans' (free, Google Fonts)
-   * is the stand-in. Neue Montreal is listed first: once you self-host it (see "Self-hosting Neue Montreal"
-   * at the bottom of this file) it takes over everywhere with no other change.
-   * `font-serif` is kept as an alias so existing classes keep working.
-   */
-  --font-sans:
-    "Neue Montreal", "Instrument Sans", ui-sans-serif, system-ui, -apple-system,
-    "Segoe UI", sans-serif;
-  --font-serif:
-    "Neue Montreal", "Instrument Sans", ui-sans-serif, system-ui, -apple-system,
-    "Segoe UI", sans-serif;
+  /* Editorial display + discreet, highly legible functional typography. */
+  --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Bodoni Moda", "Times New Roman", Georgia, serif;
+  --radius-atelier: 2px;
 
   --breakpoint-xs: 26rem;
 }
@@ -125,16 +117,18 @@
   textarea {
     width: 100%;
     border: 1px solid var(--color-line);
-    background: var(--color-surface);
-    border-radius: 6px;
+    background: transparent;
+    border-radius: var(--radius-atelier);
     padding: 12px 14px;
-    font-size: 13px;
+    min-height: 44px;
+    font-size: 14px;
     color: var(--color-ink);
   }
   input:not([type="checkbox"]):not([type="radio"]):focus,
   select:focus,
   textarea:focus {
-    border-color: var(--color-gold-bright);
+    border-color: var(--color-gold);
+    box-shadow: 0 0 0 1px var(--color-gold);
     outline: none;
   }
   textarea {
@@ -173,9 +167,9 @@
   label > span:first-child:not(:last-child) {
     display: block;
     margin-bottom: 6px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 500;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--color-ink-soft);
   }
@@ -191,7 +185,7 @@
   form {
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 22px;
   }
   fieldset {
     border: 0;
@@ -201,9 +195,9 @@
   }
   legend {
     margin-bottom: 8px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 500;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--color-ink-soft);
   }
@@ -212,8 +206,8 @@
   button:where(:not([class])) {
     border: 1px solid var(--color-line);
     background: var(--color-surface);
-    border-radius: 999px;
-    padding: 9px 16px;
+    border-radius: var(--radius-atelier);
+    padding: 10px 17px;
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.06em;
@@ -259,9 +253,9 @@
   }
   th {
     text-align: left;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 500;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--color-ink-soft);
     padding: 10px 8px;
@@ -307,21 +301,24 @@
 
 /* ─────────────────────── Components ─────────────────────── */
 @layer components {
-  /* Primary action: full pill. */
+  /* Primary action: tailored, rectangular house button. */
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    border-radius: 999px;
+    border-radius: var(--radius-atelier);
     border: 1px solid var(--color-ink);
     background: var(--color-ink);
     color: var(--color-bg);
-    padding: 13px 22px;
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    white-space: nowrap;
+    min-height: 44px;
+    padding: 13px 24px;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    white-space: normal;
+    text-align: center;
     cursor: pointer;
     transition:
       background-color 0.2s,
@@ -339,7 +336,7 @@
   }
   .btn-outline:hover {
     background: var(--color-bg-alt);
-    border-color: var(--color-line);
+    border-color: var(--color-gold);
   }
   .btn-gold {
     background: var(--color-gold-light);
@@ -351,8 +348,9 @@
     border-color: #fbd38d;
   }
   .btn-sm {
-    padding: 9px 16px;
-    font-size: 10.5px;
+    min-height: 36px;
+    padding: 9px 18px;
+    font-size: 11px;
   }
   .btn-block {
     display: flex;
@@ -434,16 +432,16 @@
   }
 
   .eyebrow {
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.16em;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.18em;
     text-transform: uppercase;
     color: var(--color-gold);
   }
   .tag {
-    font-size: 9.5px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--color-gold);
   }
@@ -455,12 +453,12 @@
   .divider {
     height: 1px;
     background: var(--color-line);
-    margin: 18px 0;
+    margin: 28px 0;
   }
   .card {
     border: 1px solid var(--color-line);
-    border-radius: 10px;
-    background: var(--color-surface-subtle);
+    border-radius: var(--radius-atelier);
+    background: transparent;
   }
   .no-scrollbar {
     scrollbar-width: none;
@@ -473,7 +471,7 @@
   .swatch {
     position: relative;
     overflow: hidden;
-    border-radius: 6px;
+    border-radius: var(--radius-atelier);
   }
   .swatch::after {
     content: "";
@@ -565,9 +563,9 @@ html[data-intro] [data-anim="topbar"] {
   pointer-events: none;
 }
 
-/* ───────────── Self-hosting Neue Montreal ─────────────
+/* ───────────── Optional self-hosting (legacy notes) ─────────────
  * 1. Buy/download the web fonts and put the .woff2 files in /public/fonts.
- * 2. Uncomment and adjust:
+ * 2. Uncomment, adjust, and add the face to --font-sans if desired:
  *
  * @font-face { font-family: 'Neue Montreal'; src: url('/fonts/NeueMontreal-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
  * @font-face { font-family: 'Neue Montreal'; src: url('/fonts/NeueMontreal-Italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
@@ -595,7 +593,7 @@ html[data-intro] [data-anim="topbar"] {
   padding: 15px 12px 15px 16px;
   border: 1px solid var(--color-line);
   border-inline-start: 2px solid var(--color-gold);
-  border-radius: 10px;
+  border-radius: var(--radius-atelier);
   color: var(--color-ink);
   background: var(--color-card);
   box-shadow: 0 8px 32px rgb(0 0 0 / 0.12);
@@ -678,7 +676,7 @@ html[data-intro] [data-anim="topbar"] {
   animation: aradam-skeleton-pulse 1.65s ease-in-out infinite;
 }
 .aradam-skeleton:not([class*="rounded"]) {
-  border-radius: 6px;
+  border-radius: var(--radius-atelier);
 }
 .on-dark .aradam-skeleton {
   background-color: rgb(255 255 255 / 0.15);
