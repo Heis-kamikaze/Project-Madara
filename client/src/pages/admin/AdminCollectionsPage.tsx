@@ -1,7 +1,8 @@
+import '../../styles/admin-actions.css'
 import { DeleteAction } from '../../components/ui/AdminRecord'
 import { atelierConfirm } from '../../lib/atelierConfirm'
 import { Link } from 'react-router-dom'
-import { useArchiveCollection, useCollections, useDeleteCollection, usePublishCollection } from '../../api/collections'
+import { useArchiveCollection, useCollections, useDeleteCollection, usePublishCollection, useUpdateCollection } from '../../api/collections'
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import { TableSkeletonRows } from '../../components/ui/Loading'
 import StatusBadge from '../../components/ui/StatusBadge'
@@ -14,6 +15,8 @@ export default function AdminCollectionsPage() {
   const publish = usePublishCollection()
   const archive = useArchiveCollection()
   const remove = useDeleteCollection()
+  const restore = useUpdateCollection()
+  const pending = publish.isPending || archive.isPending || remove.isPending || restore.isPending
 
   return (
     <div>
@@ -22,7 +25,7 @@ export default function AdminCollectionsPage() {
         <Link className="btn admin-primary" to="/admin/collections/new">New collection</Link>
       </p>
       {isLoading ? <span role="status" className="sr-only">Loading records</span> : null}
-      <ErrorMessage error={error ?? publish.error ?? archive.error ?? remove.error} />
+      <ErrorMessage error={error ?? publish.error ?? archive.error ?? remove.error ?? restore.error} />
       <div className="atelier-table-scroll" role="region" aria-label="Collections table" tabIndex={0}>
       <table className="admin-responsive-table" role="table">
         <thead role="rowgroup">
@@ -47,19 +50,29 @@ export default function AdminCollectionsPage() {
               <td role="cell" data-label="Window"><div className="admin-cell-value">
                 {formatDate(c.availableFrom)} to {formatDate(c.availableUntil)}
               </div></td>
-              <td role="cell" data-label="Actions"><div className="admin-cell-value">
+              <td role="cell" data-label="Actions"><div className="admin-cell-value admin-row-actions">
+                <Link className="admin-row-action" to={`/admin/collections/${c.id}`} aria-label={`Edit ${c.title}`}>Edit</Link>
                 {c.status === 'draft' ? (
                   <>
-                    <button type="button" disabled={publish.isPending || archive.isPending || remove.isPending} onClick={() => publish.mutate(c.id)}>
+                    <button type="button" className="admin-row-action" disabled={pending} onClick={() => publish.mutate(c.id)}>
                       Publish
                     </button>
-                    <DeleteAction name={c.title} pending={remove.isPending || publish.isPending || archive.isPending} onDelete={()=>remove.mutate(c.id)} detail="Only drafts can be deleted. This cannot be undone."/>
+                    <DeleteAction name={c.title} pending={pending} onDelete={()=>remove.mutate(c.id)} detail="Only empty draft collections can be deleted. This cannot be undone."/>
                   </>
                 ) : null}
                 {c.status === 'active' ? (
-                  <button type="button" disabled={publish.isPending || archive.isPending || remove.isPending} onClick={async () => await atelierConfirm(`Archive "${c.title}" now? Its pieces will no longer be orderable.`) && archive.mutate(c.id)}>
+                  <button type="button" className="admin-row-action" disabled={pending} onClick={async () => await atelierConfirm(`Archive "${c.title}" now? Its pieces will no longer be orderable.`) && archive.mutate(c.id)}>
                     Archive
                   </button>
+                ) : null}
+                {c.status === 'archived' ? (
+                  c.availableUntil && new Date(c.availableUntil).getTime() <= Date.now() ? (
+                    <Link className="admin-row-action" to={`/admin/collections/${c.id}#availability`} aria-label={`Restore ${c.title}: reschedule availability`}>Restore</Link>
+                  ) : (
+                    <button type="button" className="admin-row-action" disabled={pending} onClick={async () => {
+                      if (await atelierConfirm(`Restore “${c.title}”? Pieces archived with this collection will return according to their stock. Older archived pieces without archive history can be reviewed and restored in Edit.`, { confirmLabel: 'Restore' })) restore.mutate({ id: c.id, patch: { restore: true } })
+                    }}>Restore</button>
+                  )
                 ) : null}
               </div></td>
             </tr>

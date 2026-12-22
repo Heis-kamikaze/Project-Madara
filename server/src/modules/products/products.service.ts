@@ -158,6 +158,7 @@ export async function create(input: ProductInput, actorUid: string): Promise<Pro
     imageUrls: input.imageUrls,
     stock: input.stock,
     status: normalizeStatus(input.status, input.stock),
+    archivedByCollectionId: null,
     releaseAt: toTimestamp(input.releaseAt),
     createdBy: actorUid,
     createdAt: FieldValue.serverTimestamp(),
@@ -168,25 +169,37 @@ export async function create(input: ProductInput, actorUid: string): Promise<Pro
 
 export async function update(id: string, patch: Partial<ProductInput>): Promise<ProductView> {
   const ref = products.doc(id);
-  const snap = await ref.get();
-  if (!snap.exists) throw notFound('Piece not found');
-  const current = snapToObject<Product>(snap);
-
-  if (patch.collectionId !== undefined) await assertCollectionExists(patch.collectionId);
-
-  const next: Record<string, unknown> = { updatedAt: FieldValue.serverTimestamp() };
-  const assign = <K extends keyof ProductInput>(k: K) => {
-    if (patch[k] !== undefined) next[k] = patch[k];
-  };
-  (['collectionId', 'title', 'story', 'priceNgn', 'colorName', 'colorHex', 'sizes', 'imageUrls', 'stock'] as const).forEach(assign);
-  if (patch.slug !== undefined) next.slug = await uniqueSlug(products, patch.slug, id);
-  if (patch.releaseAt !== undefined) next.releaseAt = toTimestamp(patch.releaseAt);
-
-  const stock = patch.stock ?? current.stock;
-  const status = normalizeStatus((patch.status ?? current.status) as ProductStatus, stock);
-  next.status = status;
-
-  await ref.update(next);
+  const slug = patch.slug !== undefined ? await uniqueSlug(products, patch.slug, id) : undefined;
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw notFound('Piece not found');
+    const current = snapToObject<Product>(snap);
+    const collectionId = patch.collectionId !== undefined ? patch.collectionId : current.collectionId;
+    const restoring = current.status === 'archived' && patch.status === 'active';
+    if (current.status !== 'draft' && patch.status === 'draft') throw conflict('Published pieces cannot be returned to draft. Archive them instead.', 'INVALID_STATE');
+    if (collectionId && (patch.collectionId !== undefined || restoring)) {
+      const parent = await tx.get(collections.doc(collectionId));
+      if (!parent.exists) throw badRequest('collectionId does not match any collection', undefined, 'UNKNOWN_COLLECTION');
+      if (restoring) {
+        const c = snapToObject<Collection>(parent);
+        if (c.status !== 'active' || availabilityOf(c) === 'ended') throw conflict('Restore or reopen the parent collection first, or move the piece to an available collection.', 'COLLECTION_UNAVAILABLE');
+      }
+    }
+    const next: Record<string, unknown> = { updatedAt: FieldValue.serverTimestamp() };
+    const assign = <K extends keyof ProductInput>(k: K) => {
+      if (patch[k] !== undefined) next[k] = patch[k];
+    };
+    (['collectionId', 'title', 'story', 'priceNgn', 'colorName', 'colorHex', 'sizes', 'imageUrls', 'stock'] as const).forEach(assign);
+    if (slug !== undefined) next.slug = slug;
+    if (patch.releaseAt !== undefined) next.releaseAt = toTimestamp(patch.releaseAt);
+    const stock = patch.stock ?? current.stock;
+    const status = normalizeStatus((patch.status ?? current.status) as ProductStatus, stock);
+    next.status = status;
+    // An independent archive must not be resurrected by a later collection restore.
+    // An ordinary edit to an already archived piece preserves existing provenance.
+    if (status !== 'archived' || current.status !== 'archived' || collectionId !== current.collectionId) next.archivedByCollectionId = null;
+    tx.update(ref, next);
+  });
   return get(id, true);
 }
 

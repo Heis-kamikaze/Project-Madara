@@ -1,8 +1,9 @@
+import '../../styles/admin-actions.css'
 import AtelierDate from '../../components/ui/AtelierDate'
 import { IconLeft } from '../../components/icons'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useCollection, useCreateCollection, usePublishCollection, useUpdateCollection } from '../../api/collections'
+import { useCollection, useCreateCollection, usePublishCollection, useUpdateCollection, type CollectionInput, type CollectionUpdate } from '../../api/collections'
 import { uploadMedia } from '../../api/media'
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import Field from '../../components/ui/Field'
@@ -23,20 +24,34 @@ function CollectionForm({ initial }: { initial: Collection | null }) {
   const [cover, setCover] = useState<string[]>(initial?.coverImageUrl ? [initial.coverImageUrl] : [])
   const [from, setFrom] = useState(toLocalInput(initial?.availableFrom))
   const [until, setUntil] = useState(toLocalInput(initial?.availableUntil))
+  const [restoreLegacy, setRestoreLegacy] = useState(false)
+  const archived = initial?.status === 'archived'
+  const untilIso = fromLocalInput(until)
+  const dateChanged = until !== toLocalInput(initial?.availableUntil)
+  const extendsWindow = archived && dateChanged && !!untilIso && new Date(untilIso).getTime() > Date.now() &&
+    (!initial?.availableUntil || new Date(untilIso) > new Date(initial.availableUntil))
 
   async function onSubmit(e: FormEvent) {
     try {
       e.preventDefault()
-      const body = {
+      const explicitRestore = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'restore'
+      const body: CollectionInput = {
         title: title.trim(),
         slug: slug.trim() || undefined,
         story: story.trim(),
         coverImageUrl: cover[0] ?? null,
         availableFrom: fromLocalInput(from),
-        availableUntil: fromLocalInput(until),
+        availableUntil: untilIso,
       }
-      if (initial) await update.mutateAsync({ id: initial.id, patch: body })
-      else await create.mutateAsync(body)
+      if (initial) {
+        // Date picker has minute precision; don't turn an unchanged timestamp into a reschedule.
+        const patch: CollectionUpdate = { ...body }
+        if (!dateChanged) delete patch.availableUntil
+        if (from === toLocalInput(initial.availableFrom)) delete patch.availableFrom
+        if (explicitRestore) patch.restore = true
+        if (restoreLegacy && (explicitRestore || extendsWindow)) patch.restoreLegacyPieces = true
+        await update.mutateAsync({ id: initial.id, patch })
+      } else await create.mutateAsync(body)
       navigate('/admin/collections')
     } catch {
       // The mutation cache reports the failure; keep the form intact.
@@ -77,14 +92,25 @@ function CollectionForm({ initial }: { initial: Collection | null }) {
         <Field label="Available from">
           <AtelierDate value={from} onValueChange={setFrom} withTime />
         </Field>
-        <Field label="Available until" hint="When this time passes, the collection is archived automatically.">
-          <AtelierDate value={until} onValueChange={setUntil} withTime />
-        </Field>
-        <button type="submit" disabled={pending}>
-          {pending ? <PendingLabel label="Saving…">Save</PendingLabel> : 'Save'}
+        <div id="availability" tabIndex={-1}>
+          <Field label="Available until" hint="When this time passes, the collection is archived automatically. Extending an archived collection to a future date restores it when saved.">
+            <AtelierDate value={until} onValueChange={setUntil} withTime />
+          </Field>
+        </div>
+        {archived && <div className="admin-restore-notice" role="status">
+          <p>{extendsWindow ? 'Saving this future archive date will restore the collection and its eligible pieces.' : 'This collection is archived. Set a future Available until date (or clear it), then select Restore collection.'}</p>
+          <p>Previously sold-out pieces remain sold out unless restocked. Independently archived pieces stay archived.</p>
+          <label><input type="checkbox" checked={restoreLegacy} onChange={e => setRestoreLegacy(e.target.checked)} /> Also restore legacy archived pieces with unknown archive history.</label>
+          <small>Only select this if you have reviewed those pieces. Older records may include individually archived items.</small>
+        </div>}
+        <button type="submit" disabled={pending || publish.isPending}>
+          {pending ? <PendingLabel label="Saving…">Save</PendingLabel> : extendsWindow ? 'Save & restore' : 'Save'}
         </button>
+        {archived && !extendsWindow ? (
+          <button type="submit" value="restore" disabled={pending || (!!untilIso && new Date(untilIso).getTime() <= Date.now())}>Restore collection</button>
+        ) : null}
         {initial?.status === 'draft' ? (
-          <button type="button" disabled={publish.isPending} onClick={() => void onPublish()}>
+          <button type="button" disabled={publish.isPending || pending} onClick={() => void onPublish()}>
             {publish.isPending ? <PendingLabel label="Publishing collection">Publish now</PendingLabel> : <>Publish now</>}
           </button>
         ) : null}

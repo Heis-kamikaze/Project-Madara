@@ -61,6 +61,8 @@ export interface Product {
   imageUrls: string[];
   stock: number;
   status: ProductStatus;
+  /** null = independent archive; absent = legacy unknown; ID = collection cascade. */
+  archivedByCollectionId?: string | null;
   releaseAt: string | null;
   createdAt: string;
   updatedAt: string;

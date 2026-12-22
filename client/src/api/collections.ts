@@ -27,13 +27,15 @@ export type CollectionInput = {
   availableUntil: string | null
 }
 
-const refresh = [['collections'], ['collection'], ['products']]
+export type CollectionUpdate = Partial<CollectionInput> & { restore?: boolean; restoreLegacyPieces?: boolean }
+
+const refresh = [['collections'], ['collection'], ['products'], ['product']]
 
 export const useCreateCollection = () =>
   useApiMutation((body: CollectionInput) => api.post<Collection>('/collections', body), refresh)
 
 export const useUpdateCollection = () =>
-  useApiMutation((v: { id: string; patch: Partial<CollectionInput> }) => api.patch<Collection>(`/collections/${v.id}`, v.patch), refresh)
+  useApiMutation((v: { id: string; patch: CollectionUpdate }) => api.patch<Collection>(`/collections/${v.id}`, v.patch), refresh)
 
 export const usePublishCollection = () =>
   useApiMutation((id: string) => api.post<Collection>(`/collections/${id}/publish`), refresh)

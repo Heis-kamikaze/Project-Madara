@@ -1,9 +1,11 @@
+import '../../styles/admin-actions.css'
+import { atelierConfirm } from '../../lib/atelierConfirm'
 import { DeleteAction } from '../../components/ui/AdminRecord'
 import AtelierSelect from '../../components/ui/AtelierSelect'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCollections } from '../../api/collections'
-import { useDeleteProduct, useProducts } from '../../api/products'
+import { useDeleteProduct, useProducts, useUpdateProduct } from '../../api/products'
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import Loading, { TableSkeletonRows } from '../../components/ui/Loading'
 import StatusBadge from '../../components/ui/StatusBadge'
@@ -16,6 +18,8 @@ export default function AdminProductsPage() {
   const collections = useCollections({ status: 'all' })
   const { data, isLoading, error } = useProducts({ status: 'all', collectionId: collectionId || undefined, sort: 'date', order: 'desc', limit: 200 })
   const remove = useDeleteProduct()
+  const update = useUpdateProduct()
+  const pending = remove.isPending || update.isPending
 
   return (
     <div>
@@ -37,7 +41,7 @@ export default function AdminProductsPage() {
         {collections.isLoading ? <Loading variant="inline" label="Loading collections" /> : null}
         <ErrorMessage error={collections.error} />
       {isLoading ? <span role="status" className="sr-only">Loading records</span> : null}
-      <ErrorMessage error={error ?? remove.error} />
+      <ErrorMessage error={error ?? remove.error ?? update.error} />
       <div className="atelier-table-scroll" role="region" aria-label="Pieces table" tabIndex={0}>
       <table className="admin-responsive-table" role="table">
         <thead role="rowgroup">
@@ -63,9 +67,27 @@ export default function AdminProductsPage() {
               <td role="cell" data-label="Status"><div className="admin-cell-value">
                 <StatusBadge status={p.status} />
               </div></td>
-              <td role="cell" data-label="Actions"><div className="admin-cell-value">
+              <td role="cell" data-label="Actions"><div className="admin-cell-value admin-row-actions">
+                <Link className="admin-row-action" to={`/admin/pieces/${p.id}`} aria-label={`Edit ${p.title}`}>Edit</Link>
                 {p.status === 'draft' ? (
-                  <DeleteAction name={p.title} pending={remove.isPending} onDelete={()=>remove.mutate(p.id)} detail="Only drafts can be deleted. This cannot be undone."/>
+                  <button type="button" className="admin-row-action" disabled={pending} onClick={async () => {
+                    const detail = p.stock === 0 ? 'With no stock, it will appear as sold out.' : 'It will be visible according to its collection and availability.'
+                    if (await atelierConfirm(`Publish “${p.title}”? ${detail}`, { confirmLabel: 'Publish' })) update.mutate({ id: p.id, patch: { status: 'active' } })
+                  }}>Publish</button>
+                ) : null}
+                {p.status === 'active' || p.status === 'sold_out' ? (
+                  <button type="button" className="admin-row-action" disabled={pending} onClick={async () => {
+                    if (await atelierConfirm(`Archive “${p.title}”? This piece will no longer be orderable.`, { confirmLabel: 'Archive' })) update.mutate({ id: p.id, patch: { status: 'archived' } })
+                  }}>Archive</button>
+                ) : null}
+                {p.status === 'archived' ? (
+                  <button type="button" className="admin-row-action" disabled={pending} onClick={async () => {
+                    const detail = p.stock === 0 ? 'It will return as sold out until stock is added.' : 'It will return according to its collection and availability.'
+                    if (await atelierConfirm(`Restore “${p.title}”? ${detail}`, { confirmLabel: 'Restore' })) update.mutate({ id: p.id, patch: { status: 'active' } })
+                  }}>Restore</button>
+                ) : null}
+                {p.status === 'draft' ? (
+                  <DeleteAction name={p.title} pending={pending} onDelete={()=>remove.mutate(p.id)} detail="Only drafts can be deleted. This cannot be undone."/>
                 ) : null}
               </div></td>
             </tr>

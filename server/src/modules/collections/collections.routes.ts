@@ -59,7 +59,7 @@ const windowOk = (v: { availableFrom?: string | null; availableUntil?: string | 
 const windowMsg = { message: 'availableUntil must be after availableFrom', path: ['availableUntil'] };
 
 const createBody = baseFields.strict().refine(windowOk, windowMsg);
-const updateBody = baseFields.partial().strict().refine(windowOk, windowMsg);
+const updateBody = baseFields.partial().extend({ restore: z.boolean().optional(), restoreLegacyPieces: z.boolean().optional() }).strict().refine(windowOk, windowMsg);
 const idParams = z.object({ id: z.string().min(1) });
 
 router.post(
@@ -81,7 +81,7 @@ router.patch(
   validate({ params: idParams, body: updateBody }),
   asyncHandler(async (req, res) => {
     const c = await collections.update(req.params.id, req.body);
-    audit(req.user, 'collection.update', 'collection', c.id);
+    audit(req.user, req.body.restore === true ? 'collection.restore' : 'collection.update', 'collection', c.id);
     ok(res, c);
   }),
 );

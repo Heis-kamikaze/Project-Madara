@@ -106,9 +106,9 @@ function ProductForm({ initial }: { initial: Product | null }) {
         <Field label="Stock">
           <input type="number" min={0} step={1} value={stock} onChange={(e) => setStock(e.target.value)} required />
         </Field>
-        <Field label="Status" hint="Stock 0 shows as sold out automatically.">
+        <Field label="Status" hint="Choose Active to restore an archived piece. Stock 0 shows as sold out automatically. Reopen its collection first if necessary.">
           <AtelierSelect value={status} onValueChange={(value) => setStatus(value as ProductInput['status'])}>
-            <option value="draft">Draft (hidden)</option>
+            {(!initial || initial.status === 'draft') && <option value="draft">Draft (hidden)</option>}
             <option value="active">Active</option>
             <option value="archived">Archived</option>
           </AtelierSelect>

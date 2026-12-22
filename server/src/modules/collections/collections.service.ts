@@ -116,25 +116,58 @@ export async function create(input: CollectionInput, actorUid: string): Promise<
   return withDerived(snapToObject<Collection>(await ref.get()));
 }
 
-export async function update(id: string, patch: Partial<CollectionInput>): Promise<CollectionView> {
+export interface CollectionUpdate extends Partial<CollectionInput> {
+  /** Explicit restore; a forward extension of an archived window also restores it. */
+  restore?: boolean;
+  /** Legacy archives did not record provenance. Opt in only after reviewing those pieces. */
+  restoreLegacyPieces?: boolean;
+}
+
+export async function update(id: string, patch: CollectionUpdate): Promise<CollectionView> {
   const ref = collections.doc(id);
-  const snap = await ref.get();
-  if (!snap.exists) throw notFound('Collection not found');
-  const current = snapToObject<Collection>(snap);
+  // Slug allocation retains the existing uniqueness check outside the transaction.
+  const slug = patch.slug !== undefined ? await uniqueSlug(collections, patch.slug, id) : undefined;
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw notFound('Collection not found');
+    const current = snapToObject<Collection>(snap);
+    const now = new Date();
+    const from = patch.availableFrom !== undefined ? patch.availableFrom : current.availableFrom;
+    const until = patch.availableUntil !== undefined ? patch.availableUntil : current.availableUntil;
+    if (from && until && new Date(until) <= new Date(from)) throw badRequest('availableUntil must be after availableFrom');
 
-  const next: Record<string, unknown> = { updatedAt: FieldValue.serverTimestamp() };
-  if (patch.title !== undefined) next.title = patch.title;
-  if (patch.story !== undefined) next.story = patch.story;
-  if (patch.coverImageUrl !== undefined) next.coverImageUrl = patch.coverImageUrl;
-  if (patch.slug !== undefined) next.slug = await uniqueSlug(collections, patch.slug, id);
-  if (patch.availableFrom !== undefined) next.availableFrom = toTimestamp(patch.availableFrom);
-  if (patch.availableUntil !== undefined) next.availableUntil = toTimestamp(patch.availableUntil);
+    const next: Record<string, unknown> = { updatedAt: FieldValue.serverTimestamp() };
+    if (patch.title !== undefined) next.title = patch.title;
+    if (patch.story !== undefined) next.story = patch.story;
+    if (patch.coverImageUrl !== undefined) next.coverImageUrl = patch.coverImageUrl;
+    if (slug !== undefined) next.slug = slug;
+    if (patch.availableFrom !== undefined) next.availableFrom = toTimestamp(patch.availableFrom);
+    if (patch.availableUntil !== undefined) next.availableUntil = toTimestamp(patch.availableUntil);
 
-  const from = patch.availableFrom !== undefined ? patch.availableFrom : current.availableFrom;
-  const until = patch.availableUntil !== undefined ? patch.availableUntil : current.availableUntil;
-  if (from && until && new Date(until) <= new Date(from)) throw badRequest('availableUntil must be after availableFrom');
-
-  await ref.update(next);
+    const extended = !!patch.availableUntil && new Date(patch.availableUntil) > now &&
+      (!current.availableUntil || new Date(patch.availableUntil) > new Date(current.availableUntil));
+    const restoring = current.status === 'archived' && (patch.restore === true || extended);
+    if (patch.restore && !restoring) throw conflict('Only archived collections can be restored', 'INVALID_STATE');
+    if (patch.restoreLegacyPieces && !restoring) throw badRequest('Legacy pieces can only be restored with their archived collection');
+    if (restoring) {
+      if (until && new Date(until) <= now) throw conflict('Move Available until to a future date, or clear it, before restoring.', 'WINDOW_ENDED');
+      if (!(patch.coverImageUrl !== undefined ? patch.coverImageUrl : current.coverImageUrl)) throw badRequest('Add cover art before restoring', undefined, 'COVER_REQUIRED');
+      const pieceSnaps = await tx.get(products.where('collectionId', '==', id));
+      const restorePieces = pieceSnaps.docs.filter((d) => {
+        const p = snapToObject<Product>(d);
+        return p.status === 'archived' && (p.archivedByCollectionId === id ||
+          (patch.restoreLegacyPieces === true && p.archivedByCollectionId === undefined));
+      });
+      // Keep all lifecycle writes atomic, including inventory-sensitive piece status.
+      if (restorePieces.length > 499) throw conflict('Too many pieces for an atomic restore. Restore requires administrator maintenance.', 'COLLECTION_TOO_LARGE');
+      for (const d of restorePieces) {
+        const p = snapToObject<Product>(d);
+        tx.update(d.ref, { status: p.stock > 0 ? 'active' : 'sold_out', archivedByCollectionId: null, updatedAt: FieldValue.serverTimestamp() });
+      }
+      Object.assign(next, { status: 'active', archivedAt: null, archiveReason: null });
+    }
+    tx.update(ref, next);
+  });
   return withDerived(snapToObject<Collection>(await ref.get()));
 }
 
@@ -149,47 +182,46 @@ export async function publish(id: string): Promise<CollectionView> {
   return withDerived(snapToObject<Collection>(await ref.get()));
 }
 
-/**
- * Moves a collection to the archive. Its live pieces are archived too, so they
- * disappear from normal browsing but remain viewable on the collection's archive page.
+/** Archive only if the current state still satisfies the triggering reason.
+ * Reading the collection and its pieces in one transaction prevents stale jobs from
+ * undoing a reschedule/restore and prevents an archive racing a stock update.
  */
-export async function archive(id: string, reason: ArchiveReason): Promise<CollectionView> {
+async function archiveTransition(id: string, reason: ArchiveReason): Promise<boolean> {
   const ref = collections.doc(id);
-  const snap = await ref.get();
-  if (!snap.exists) throw notFound('Collection not found');
-  const c = snapToObject<Collection>(snap);
-  if (c.status === 'archived') return withDerived(c);
-  if (c.status === 'draft') throw conflict('Draft collections cannot be archived; delete them instead', 'INVALID_STATE');
-
-  const pieceSnaps = await products.where('collectionId', '==', id).get();
-  const live = pieceSnaps.docs.filter((d) => d.data().status === 'active');
-  for (let i = 0; i < live.length; i += 400) {
-    const batch = db.batch();
-    live.slice(i, i + 400).forEach((d) => batch.update(d.ref, { status: 'archived', updatedAt: FieldValue.serverTimestamp() }));
-    await batch.commit();
-  }
-
-  await ref.update({
-    status: 'archived',
-    archivedAt: FieldValue.serverTimestamp(),
-    archiveReason: reason,
-    updatedAt: FieldValue.serverTimestamp(),
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) {
+      if (reason !== 'manual') return false;
+      throw notFound('Collection not found');
+    }
+    const c = snapToObject<Collection>(snap);
+    if (c.status === 'archived') return false;
+    if (c.status === 'draft') {
+      if (reason !== 'manual') return false;
+      throw conflict('Draft collections cannot be archived; delete them instead', 'INVALID_STATE');
+    }
+    if (reason === 'expired' && (!c.availableUntil || new Date(c.availableUntil) > new Date())) return false;
+    const pieceSnaps = await tx.get(products.where('collectionId', '==', id));
+    const published = pieceSnaps.docs.filter((d) => d.data().status !== 'draft');
+    if (reason === 'sold_out' && (!published.length || !published.every((d) => ['sold_out', 'archived'].includes(d.data().status)))) return false;
+    const live = published.filter((d) => d.data().status === 'active');
+    if (live.length > 499) throw conflict('Too many pieces for an atomic archive. Archive requires administrator maintenance.', 'COLLECTION_TOO_LARGE');
+    for (const d of live) tx.update(d.ref, { status: 'archived', archivedByCollectionId: id, updatedAt: FieldValue.serverTimestamp() });
+    tx.update(ref, {
+      status: 'archived', archivedAt: FieldValue.serverTimestamp(), archiveReason: reason, updatedAt: FieldValue.serverTimestamp(),
+    });
+    return true;
   });
-  return withDerived(snapToObject<Collection>(await ref.get()));
 }
 
-/** Called after payments: archives the collection once every non-draft piece is gone. */
+export async function archive(id: string, reason: ArchiveReason): Promise<CollectionView> {
+  await archiveTransition(id, reason);
+  return withDerived(await getRaw(id));
+}
+
+/** Called after payments: archives a collection once every non-draft piece is gone. */
 export async function archiveIfSoldOut(collectionId: string): Promise<boolean> {
-  const snap = await collections.doc(collectionId).get();
-  if (!snap.exists || snap.data()?.status !== 'active') return false;
-  const pieces = await products.where('collectionId', '==', collectionId).get();
-  const statuses = pieces.docs.map((d) => d.data().status as string).filter((s) => s !== 'draft');
-  if (statuses.length === 0) return false;
-  if (statuses.every((s) => s === 'sold_out' || s === 'archived')) {
-    await archive(collectionId, 'sold_out');
-    return true;
-  }
-  return false;
+  return archiveTransition(collectionId, 'sold_out');
 }
 
 /** Job: archives active collections whose availability window has closed. */
@@ -199,10 +231,7 @@ export async function archiveExpired(): Promise<string[]> {
   const archived: string[] = [];
   for (const d of snaps.docs) {
     const c = snapToObject<Collection>(d);
-    if (c.availableUntil && new Date(c.availableUntil) <= now) {
-      await archive(c.id, 'expired');
-      archived.push(c.id);
-    }
+    if (c.availableUntil && new Date(c.availableUntil) <= now && await archiveTransition(c.id, 'expired')) archived.push(c.id);
   }
   return archived;
 }
