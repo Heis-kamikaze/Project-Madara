@@ -25,8 +25,8 @@ function ConsultationRow({ c }: { c: Consultation }) {
   return (
     <li>
       <details>
-        <summary>
-          {humanize(c.type)} · {c.userEmail ?? c.userId} · {formatDate(c.scheduledAt ?? c.requestedSlot, true)} · <StatusBadge status={c.status} />
+        <summary className="admin-record-summary">
+          <span className="admin-summary-main"><strong>{humanize(c.type)}</strong><span>{c.userEmail ?? c.userId}</span><span>{formatDate(c.scheduledAt ?? c.requestedSlot,true)}</span></span><span className="admin-summary-side"><StatusBadge status={c.status}/></span>
         </summary>
         <p>
           Customer id: <code>{c.userId}</code>
@@ -106,14 +106,14 @@ export default function AdminConsultationsPage() {
           <option value="cancelled">Cancelled</option>
         </AtelierSelect>
       </label>
-      {list.isLoading ? <Loading variant="rows" /> : null}
+      {list.isLoading ? <Loading variant="admin-consultations" /> : null}
       <ErrorMessage error={list.error} />
       <ul data-anim="content-list">
         {list.items.map((c) => (
-          <ConsultationRow key={`${c.id}:${c.updatedAt}`} c={c} />
+          <ConsultationRow key={c.id} c={c} />
         ))}
       </ul>
-      {!list.isLoading && list.items.length === 0 ? <p>Nothing here.</p> : null}
+      {!list.isLoading && !list.error && list.items.length === 0 ? <p>Nothing here.</p> : null}
       <LoadMore hasNextPage={!!list.hasNextPage} isFetchingNextPage={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
     </div>
   )

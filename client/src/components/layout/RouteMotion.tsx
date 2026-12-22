@@ -1,4 +1,5 @@
-import { useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 import { EASE, MOTION_OK, gsap, useGSAP } from '../../lib/anim'
 
 const selector = '[data-anim="content"], [data-anim="content-list"] > li, [data-anim="content-list"] > tr'
@@ -6,6 +7,21 @@ const selector = '[data-anim="content"], [data-anim="content-list"] > li, [data-
 /** A scope per lazy route. Only new, explicitly labelled content participates; existing GSAP/CSS owners are untouched. */
 export default function RouteMotion({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null)
+  const { pathname } = useLocation()
+  // Animate the committed route, not navigation attempts or search-param-only filters.
+  // No transform on the route wrapper: fixed overlays and sticky layout keep their coordinate system.
+  useLayoutEffect(() => {
+    if (pathname === '/' || !window.matchMedia(MOTION_OK).matches) return
+    const page = root.current?.firstElementChild
+    if (!(page instanceof HTMLElement) || page.matches('[data-skeleton]') || typeof page.animate !== 'function') return
+    const staff = pathname === '/admin' || pathname.startsWith('/admin/')
+    const animation = page.animate([{ opacity: staff ? .28 : .62 }, { opacity: 1 }], { duration: staff ? 380 : 320, easing: 'cubic-bezier(.22,1,.36,1)' })
+    const media = window.matchMedia(MOTION_OK)
+    const cancel = () => animation.cancel()
+    const focus = () => animation.cancel()
+    media.addEventListener('change', cancel); page.addEventListener('focusin', focus)
+    return () => { media.removeEventListener('change', cancel); page.removeEventListener('focusin', focus); animation.cancel() }
+  }, [pathname])
   useGSAP(() => {
     const element = root.current
     if (!element) return

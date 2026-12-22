@@ -30,7 +30,7 @@ function visibleText(value, hidden = false) {
   return visibleText(value.props.children, hidden || !!value.props['aria-hidden'] || /(?:^|\s)(sr-only|invisible)(?:\s|$)/.test(value.props.className || ''))
 }
 const { default: Loading, PendingLabel, TableSkeletonRows } = load('src/components/ui/Loading.tsx')
-const variants = ['rows', 'cards', 'portraits', 'exhibits', 'feed', 'detail', 'collection', 'form', 'chat', 'search', 'map', 'stats', 'rail', 'hero', 'notice', 'inline']
+const variants = ['rows', 'cards', 'portraits', 'exhibits', 'feed', 'detail', 'collection', 'form', 'chat', 'search', 'map', 'stats', 'rail', 'hero', 'notice', 'inline', 'collection-pieces', 'world', 'post', 'order', 'consultation', 'bag', 'checkout', 'closet', 'account', 'intro', 'admin-table', 'closet-detail', 'admin-media', 'admin-records', 'admin-support', 'admin-consultations', 'admin-qr', 'admin-site', 'admin-community', 'admin-authenticity', 'admin-media-page', 'admin-custom', 'admin-message', 'admin-product-form', 'admin-collection-form']
 for (const variant of variants) {
   const view = Loading({ variant, label: 'Loading test data' })
   assert.equal(view.props.role, 'status')
@@ -49,7 +49,7 @@ assert.equal(table.filter(n => n.type === 'td').length, 15)
 console.log(`Skeleton contracts passed (${variants.length} variants + pending label + table rows).`)
 
 const { routeSkeleton } = load('src/lib/routeSkeleton.ts')
-const expected = { '/': 'hero', '/pieces': 'cards', '/pieces/example': 'detail', '/collections/example': 'collection', '/collections/': 'cards', '/team': 'portraits', '/museum': 'exhibits', '/account': 'form', '/account/orders': 'rows', '/account/orders/123': 'form', '/closet': 'rail', '/support': 'chat', '/world': 'map', '/admin': 'stats', '/admin/piece-map': 'map', '/admin/messages': 'form', '/admin/pieces/new': 'form', '/checkout/complete': 'notice', '/verify/ABC': 'notice' }
+const expected = { '/': 'hero', '/pieces': 'cards', '/pieces/example': 'detail', '/collections/example': 'collection', '/collections/': 'cards', '/team': 'portraits', '/museum': 'exhibits', '/account': 'account', '/account/orders': 'rows', '/account/orders/123': 'order', '/closet': 'closet', '/support': 'chat', '/world': 'world', '/admin': 'stats', '/admin/piece-map': 'map', '/admin/messages': 'admin-message', '/admin/pieces/new': 'admin-product-form', '/admin/pieces': 'admin-table', '/admin/collections': 'admin-table', '/admin/users': 'admin-table', '/admin/audit': 'admin-table', '/checkout/complete': 'notice', '/checkout': 'checkout', '/cart': 'bag', '/community/123': 'post', '/account/consultations/123': 'consultation', '/account/consultations/new': 'form', '/verify/ABC': 'notice' }
 for (const [route, variant] of Object.entries(expected)) assert.equal(routeSkeleton(route), variant, route)
 console.log(`Route skeleton mapping passed (${Object.keys(expected).length} paths).`)
 

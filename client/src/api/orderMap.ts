@@ -5,8 +5,10 @@ import type { OrderMapPoint, OrderMapRegion } from '../lib/orderMap'
 /** Public contract: country codes and counts ONLY. Never request precise points here. */
 export const useOrderMapRegions = () => useQuery({
   queryKey: ['order-map'],
-  staleTime: 60_000,
-  refetchInterval: 60_000,
+  staleTime: 10_000,
+  refetchInterval: 30_000,
+  refetchOnMount: 'always',
+  refetchOnWindowFocus: 'always',
   queryFn: ({ signal }) => request<OrderMapRegion[]>('/map/orders/regions', { signal, cache: 'no-store' }),
 })
 
@@ -20,6 +22,7 @@ export const useOrderMapPoints = (uid: string) => useInfiniteQuery({
   staleTime: 0,
   gcTime: 0,
   retry: false,
+  refetchInterval: 30_000,
   refetchOnWindowFocus: 'always',
   refetchOnReconnect: 'always',
 })

@@ -48,7 +48,7 @@ function MessageComposer({ reminder, returnTo }: { reminder?: { userId: string; 
     <div>
       <h1 data-anim="content">Message a customer</h1>
       {reminder ? <div className="mb-4 space-y-2 text-xs text-ink-soft"><Link to={returnTo} className="underline">Back to piece map</Link><p>Review the recipient and reminder before sending. Nothing has been sent automatically.</p></div> : null}
-      <form onSubmit={onSubmit}>
+      <form data-anim="content" onSubmit={onSubmit}>
         <Field label="Customer id">
           <input value={userId} readOnly={!!reminder} onChange={(e) => setUserId(e.target.value)} required />
         </Field>

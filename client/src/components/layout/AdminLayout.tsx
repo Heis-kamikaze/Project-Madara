@@ -1,7 +1,8 @@
 import { LayoutDashboard, Layers, Shirt, Package, CalendarDays, Scissors, MapPin, QrCode, Mail, MessagesSquare, Frame, UsersRound, Network, PanelTop, ShieldCheck, ClipboardList, type LucideIcon } from 'lucide-react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate, useNavigation } from 'react-router-dom'
 import { useAuth } from '../../auth/useAuth'
 import type { Permission } from '../../types/api'
+import RouteLoading from './RouteLoading'
 
 const LINKS: { to: string; label: string; permission: Permission | null; end?: boolean; icon: LucideIcon }[] = [
   { to: '/admin', label: 'Overview', permission: null, end: true, icon: LayoutDashboard },
@@ -22,36 +23,32 @@ const LINKS: { to: string; label: string; permission: Permission | null; end?: b
   { to: '/admin/audit', label: 'Audit log', permission: 'audit:read', icon: ClipboardList },
 ]
 
-/** Staff tools live inside the same site; each link appears only if the role holds the permission. */
+const GROUPS = [
+  { label: 'Workspace', paths: ['/admin'] },
+  { label: 'Catalogue & atelier', paths: ['/admin/collections','/admin/pieces','/admin/orders','/admin/consultations','/admin/custom-pieces','/admin/piece-map','/admin/authenticity'] },
+  { label: 'Client services', paths: ['/admin/messages','/admin/support'] },
+  { label: 'Editorial', paths: ['/admin/museum','/admin/community','/admin/team','/admin/site'] },
+  { label: 'Administration', paths: ['/admin/users','/admin/audit'] },
+]
+
+/** Keep permission-aware navigation visible and stable across staff routes. */
 export default function AdminLayout() {
   const { can, me } = useAuth()
-  return (
-    <div className="atelier-admin lg:grid lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-12">
-      <aside className="mb-8 lg:sticky lg:top-24 lg:mb-0 lg:self-start">
-        <p className="eyebrow mb-3">Atelier admin · {me?.role}</p>
-        <nav aria-label="Admin">
-          <ul className="no-scrollbar -mx-[18px] flex gap-2 overflow-x-auto px-[18px] lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0">
-            {LINKS.filter((l) => l.permission === null || can(l.permission)).map((l) => (
-              <li key={l.to} className="flex-none">
-                <NavLink
-                  to={l.to}
-                  end={l.end}
-                  className={({ isActive }) =>
-                    `atelier-admin-nav flex items-center gap-2.5 whitespace-nowrap rounded-[8px] border px-3.5 py-2 text-[12px] transition-colors lg:border-0 lg:px-3 lg:py-2 ${
-                      isActive ? 'border-ink bg-ink text-bg lg:bg-bg-alt lg:font-semibold lg:text-ink' : 'border-line text-ink-soft hover:text-ink lg:hover:bg-bg-alt'
-                    }`
-                  }
-                >
-                  <l.icon size={17} strokeWidth={1.5} aria-hidden="true" />{l.label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </aside>
-      <section className="min-w-0 [&_h1]:mb-5 [&_h1]:text-[30px] [&_h1]:leading-tight [&_h2]:mb-3 [&_h2]:mt-8 [&_h2]:text-[19px] [&_h3]:text-[15px] [&_p]:my-2 [&_ul]:space-y-2 [&_li>details]:rounded-md [&_li>details]:border [&_li>details]:border-line [&_li>details]:bg-surface-subtle [&_li>details]:p-3">
-        <Outlet />
-      </section>
-    </div>
-  )
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const navigation = useNavigation()
+  const destination = navigation.location?.pathname
+  const pending = navigation.state === 'loading' && destination !== pathname && destination && (destination === '/admin' || destination.startsWith('/admin/')) ? destination : undefined
+  const shownPath = pending ?? pathname
+  const links = LINKS.filter(l => l.permission === null || can(l.permission))
+  const active = links.find(l => l.to === shownPath || (!l.end && shownPath.startsWith(`${l.to}/`))) ?? links[0]
+  const groups = GROUPS.map(g => ({...g, links: links.filter(l => g.paths.includes(l.to))})).filter(g => g.links.length)
+  return <div className="atelier-admin admin-v6">
+    <aside className="admin-sidebar">
+      <div className="admin-sidebar-brand"><p className="eyebrow">Aradam / Atelier</p><p className="admin-sidebar-title">Staff workspace</p><span className="admin-role">{me?.role?.replaceAll('_',' ') ?? 'Staff'}</span></div>
+      <nav aria-label="Staff tools" className="admin-desktop-nav">{groups.map(group => <div key={group.label} className="admin-nav-group"><p>{group.label}</p><ul>{group.links.map(l => <li key={l.to}><NavLink to={l.to} end={l.end} className="atelier-admin-nav"><l.icon size={17} strokeWidth={1.6} aria-hidden="true"/><span>{l.label}</span></NavLink></li>)}</ul></div>)}</nav>
+      <div className="admin-mobile-nav"><label htmlFor="staff-section">Staff tools</label><select id="staff-section" value={active.to} onChange={e=>navigate(e.target.value)}>{groups.map(g=><optgroup key={g.label} label={g.label}>{g.links.map(l=><option key={l.to} value={l.to}>{l.label}</option>)}</optgroup>)}</select></div>
+    </aside>
+    <section className="admin-workspace min-w-0" aria-label={active.label}><div className="admin-breadcrumb"><span>Staff workspace</span><span aria-hidden="true">/</span><span>{active.label}</span></div>{pending && <RouteLoading pathname={pending} embedded />}<div className={pending ? "hidden" : "contents"}><Outlet /></div></section>
+  </div>
 }

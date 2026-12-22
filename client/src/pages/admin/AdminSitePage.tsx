@@ -41,7 +41,7 @@ function LandingForm({ initial }: { initial: LandingConfig }) {
   }
 
   return (
-    <form onSubmit={onSubmit}>
+    <form data-anim="content" onSubmit={onSubmit}>
       <Field label="Headline">
         <input value={headline} onChange={(e) => setHeadline(e.target.value)} maxLength={120} required />
       </Field>
@@ -65,12 +65,12 @@ function LandingForm({ initial }: { initial: LandingConfig }) {
       {video ? <SkeletonVideo src={video} poster={poster ?? undefined} muted controls width={320} /> : <p>No video set.</p>}
       <FileUpload label="Upload a video (mp4 or webm)" accept="video/mp4,video/webm" upload={(f) => uploadMedia('landing', f)} onUploaded={setVideo} />
       {video ? (
-        <button type="button" onClick={() => setVideo(null)}>
+        <button type="button" onClick={() => {setVideo(null);setSaved(false)}}>
           Remove video
         </button>
       ) : null}
       <FileUpload label="Poster image (shown while the video loads)" accept="image/jpeg,image/png,image/webp,image/avif" upload={(f) => uploadMedia('landing', f)} onUploaded={setPoster} />
-      {poster ? <SkeletonImage src={poster} alt="" width={160} /> : null}
+      {poster ? <div className="admin-media-preview"><SkeletonImage src={poster} alt="Landing poster" width={160}/><button type="button" onClick={()=>{setPoster(null);setSaved(false)}}>Remove poster</button></div> : null}
 
       <button type="submit" disabled={update.isPending}>
         {update.isPending ? <PendingLabel label="Saving…">Save landing page</PendingLabel> : 'Save landing page'}
@@ -87,7 +87,7 @@ export default function AdminSitePage() {
   return (
     <div>
       <h1 data-anim="content">Landing page</h1>
-      {isLoading ? <Loading variant="form" /> : null}
+      {isLoading ? <Loading variant="admin-site" /> : null}
       <ErrorMessage error={error} />
       {data ? <LandingForm initial={data} /> : null}
     </div>

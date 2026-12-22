@@ -56,4 +56,4 @@ for (const mode of ['light', 'dark']) {
   assert.equal(png.readUInt32BE(20), 768)
   assert.equal(png[25], 6) // RGBA
 }
-console.log('Swan marks: theme switching, always-white radial menu, intro contrast backing, PNGs, and three placements passed.')
+console.log('Swan marks: theme switching, always-white radial menu, intro contrast backing, PNGs, and remaining placements passed.')

@@ -28,7 +28,7 @@ router.get(
 // Keep the legacy authenticity /regions endpoint unchanged.
 router.get(['/orders/regions', '/orders/countries'], asyncHandler(async (_req, res) => {
   const { data, meta } = await orderMap.getOrderRegions();
-  res.set('Cache-Control', 'public, max-age=60');
+  res.set('Cache-Control', 'no-store');
   ok(res, data, meta);
 }));
 

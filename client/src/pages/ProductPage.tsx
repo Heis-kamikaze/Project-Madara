@@ -53,7 +53,7 @@ export default function ProductPage() {
   return (
     <article ref={motionRoot} className="atelier-product pt-1 lg:grid lg:grid-cols-2 lg:gap-16 lg:pt-6">
       <div>
-        <Media src={product.imageUrls[imageIndex] ?? product.imageUrls[0]} seed={product.slug} alt={product.title} locked={product.status === 'archived'} className="aspect-[4/5] w-full max-h-[78dvh]" />
+        <Media src={product.imageUrls[imageIndex] ?? product.imageUrls[0]} seed={product.slug} alt={product.title} locked={product.status === 'archived' || collection?.status === 'archived'} className="aspect-[4/5] w-full max-h-[78dvh]" />
         {product.imageUrls.length > 1 ? (
           <ul aria-label="Photos" className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">
             {product.imageUrls.map((url, i) => (
@@ -141,7 +141,7 @@ export default function ProductPage() {
           <aside role="note" className="mt-5 rounded-[2px] border border-line bg-surface-subtle p-4 text-[12px] leading-relaxed text-ink-soft">
             {collection?.status === 'archived' || product.status === 'archived' ? (
               <>
-                <p>This piece belongs to an archived collection and can no longer be ordered.</p>
+                <p>This piece has been archived and can no longer be ordered.</p>
                 <div className="mt-3">
                   <HelpLink about={product.title} />
                 </div>

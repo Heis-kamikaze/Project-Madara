@@ -38,21 +38,16 @@ export default function AdminSupportPage() {
         </AtelierSelect>
       </label>
 
-      {list.isLoading ? <Loading variant="rows" /> : null}
+      {list.isLoading ? <Loading variant="admin-support" /> : null}
       <ErrorMessage error={list.error ?? update.error} />
 
       <div>
         <ul data-anim="content-list" aria-label="Conversations">
           {list.items.map((c) => (
-            <li key={c.id}>
-              <button type="button" aria-haspopup="dialog" aria-current={c.id === active?.id} onClick={() => setSelected(c)}>
-                <strong>{c.userName ?? 'Customer'}</strong> · {c.mode === 'ai' ? 'with assistant' : 'with team'} — {c.lastMessagePreview}
-              </button>{' '}
-              <small>{formatDate(c.lastMessageAt, true)}</small>
-            </li>
+            <li key={c.id} className="admin-support-record"><button className="admin-support-trigger" type="button" aria-haspopup="dialog" aria-current={c.id===active?.id} onClick={()=>setSelected(c)}><span className="admin-record-copy"><strong>{c.userName??'Customer'}</strong><span className="admin-record-meta">{c.mode==='ai'?'With assistant':'With team'} · {formatDate(c.lastMessageAt,true)}</span><span className="admin-support-preview">{c.lastMessagePreview}</span></span><span aria-hidden="true">↗</span></button></li>
           ))}
         </ul>
-        {!list.isLoading && list.items.length === 0 ? <p>No {status} conversations.</p> : null}
+        {!list.isLoading && !list.error && list.items.length === 0 ? <p>No {status} conversations.</p> : null}
         <LoadMore hasNextPage={!!list.hasNextPage} isFetchingNextPage={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
 
         {active ? (

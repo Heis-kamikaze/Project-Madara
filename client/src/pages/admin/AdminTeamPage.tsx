@@ -1,4 +1,5 @@
-import { atelierConfirm } from '../../lib/atelierConfirm'
+import { AdminRecord, DeleteAction } from '../../components/ui/AdminRecord'
+import Media from '../../components/ui/Media'
 import AtelierSelect from '../../components/ui/AtelierSelect'
 import { useState, type FormEvent } from 'react'
 import { uploadMedia } from '../../api/media'
@@ -41,7 +42,7 @@ function TeamForm({ initial, members, onDone }: { initial: TeamMember | null; me
   }
 
   return (
-    <form onSubmit={onSubmit}>
+    <form data-anim="content" onSubmit={onSubmit}>
       <h2 data-anim="content">{initial ? `Edit ${initial.name}` : 'New team member'}</h2>
       <Field label="Name">
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required />
@@ -90,28 +91,21 @@ export default function AdminTeamPage() {
   return (
     <div>
       <h1 data-anim="content">Team</h1>
-      {editing ? (
+      {editing && (editing === 'new' || current) ? (
         <TeamForm key={editing} initial={current} members={members} onDone={() => setEditing(null)} />
       ) : (
-        <button type="button" onClick={() => setEditing('new')}>
+        <button type="button" disabled={remove.isPending} onClick={() => setEditing('new')}>
           Add a team member
         </button>
       )}
-      {team.isLoading ? <Loading variant="rows" /> : null}
+      {team.isLoading ? <Loading variant="admin-media" /> : null}
       <ErrorMessage error={team.error ?? remove.error} />
       <ul data-anim="content-list">
         {members.map((m) => (
-          <li key={m.id}>
-            {m.name} — {m.title}{' '}
-            <button type="button" onClick={() => setEditing(m.id)}>
-              Edit
-            </button>
-            <button type="button" onClick={async () => await atelierConfirm(`Remove ${m.name}?`) && remove.mutate(m.id)}>
-              Remove
-            </button>
-          </li>
+          <AdminRecord key={m.id} title={m.name} meta={m.title} media={<Media src={m.portraitUrl} seed={m.id} className="aspect-square w-full"/>} actions={<><button type="button" disabled={remove.isPending || editing !== null} onClick={()=>setEditing(m.id)}>Edit</button><DeleteAction name={m.name} label="Remove" pending={remove.isPending || editing !== null} onDelete={()=>remove.mutate(m.id)} detail="This removes the team profile and updates its reporting relationships."/></>}/>
         ))}
       </ul>
+      {!team.isLoading && !team.error && members.length === 0 && <p className="admin-empty">No team members yet.</p>}
     </div>
   )
 }

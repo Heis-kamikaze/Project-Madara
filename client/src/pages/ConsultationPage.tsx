@@ -13,7 +13,7 @@ export default function ConsultationPage() {
   usePageTitle('Consultation')
   const cancel = useCancelConsultation()
 
-  if (isLoading) return <Loading variant="form" />
+  if (isLoading) return <Loading variant="consultation" />
   if (error || !c) return <ErrorMessage error={error ?? new Error('Consultation not found')} />
 
   return (

@@ -1,3 +1,4 @@
+import { useTextMotion } from '../../lib/useTextMotion'
 import RouteLoading from './RouteLoading'
 import { Link, Outlet, ScrollRestoration, useLocation, useNavigation } from 'react-router-dom'
 import { useAuth } from '../../auth/useAuth'
@@ -10,9 +11,14 @@ export default function RootLayout() {
   const { bootError } = useAuth()
   const navigation = useNavigation()
   const location = useLocation()
+  const shell = useTextMotion<HTMLDivElement>()
   const pendingPath = navigation.state === 'loading' && navigation.location?.pathname !== location.pathname ? navigation.location?.pathname : undefined
+  const world = (pendingPath ?? location.pathname) === "/world"
+  const isAdmin = (path: string) => path === "/admin" || path.startsWith("/admin/")
+  const adminSectionPending = !!pendingPath && isAdmin(location.pathname) && isAdmin(pendingPath)
+  const rootPending = adminSectionPending ? undefined : pendingPath
   return (
-    <div className="atelier-shell flex min-h-dvh flex-col" data-area={location.pathname === "/admin" || location.pathname.startsWith("/admin/") ? "staff" : "house"}>
+    <div ref={shell} className="atelier-shell flex min-h-dvh flex-col" data-area={location.pathname === "/admin" || location.pathname.startsWith("/admin/") ? "staff" : "house"}>
       <Topbar />
       {bootError ? (
         <p role="alert" className="mx-auto w-full max-w-[1280px] px-[18px] py-2 lg:px-10">
@@ -20,11 +26,11 @@ export default function RootLayout() {
         </p>
       ) : null}
       {/* <main className="mx-auto w-full max-w-[1280px] flex-1 pb-20"> */}
-      <main className="atelier-main mx-auto w-full max-w-[1280px] flex-1 px-[18px] pb-20 lg:px-10">
-        {pendingPath ? <RouteLoading pathname={pendingPath} /> : null}
-        <div className={pendingPath ? 'hidden' : 'contents'}><Outlet /></div>
+      <main className={world ? "atelier-main world-main flex-1 w-full" : "atelier-main mx-auto w-full max-w-[1280px] flex-1 px-[18px] pb-20 lg:px-10"}>
+        {rootPending ? <RouteLoading pathname={rootPending} /> : null}
+        <div className={rootPending ? 'hidden' : 'contents'}><Outlet /></div>
       </main>
-      <footer className="atelier-footer border-t border-line px-[18px] py-8 text-[11px] text-ink-soft lg:px-10 lg:py-10">
+      {!world && <footer className="atelier-footer border-t border-line px-[18px] py-8 text-[11px] text-ink-soft lg:px-10 lg:py-10">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3">
           <div><Link to="/" className="atelier-wordmark">ARADAM</Link><p className="mt-2">© {new Date().getFullYear()} Aradam</p></div>
           <nav aria-label="Footer" className="flex gap-5">
@@ -35,7 +41,7 @@ export default function RootLayout() {
             
           </nav>
         </div>
-      </footer>
+      </footer>}
       <HelpOverlay />
       <ScrollRestoration />
     </div>

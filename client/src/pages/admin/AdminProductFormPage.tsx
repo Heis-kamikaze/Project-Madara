@@ -68,7 +68,7 @@ function ProductForm({ initial }: { initial: Product | null }) {
       </p>
       <h1 data-anim="content">{initial ? `Edit “${initial.title}”` : 'New piece'}</h1>
       <p>Pieces in a collection have a fixed colour and design. Customers cannot change them when ordering.</p>
-      <form onSubmit={onSubmit}>
+      <form data-anim="content" onSubmit={onSubmit}>
         <Field label="Collection" hint="Leave empty for a standalone piece">
           <AtelierSelect disabled={collections.isLoading} value={collectionId} onValueChange={(value) => setCollectionId(value)}>
             <option value="">No collection</option>
@@ -130,7 +130,7 @@ export default function AdminProductFormPage() {
   const existing = useProduct(id)
   usePageTitle(id ? 'Edit piece · Admin' : 'New piece · Admin')
 
-  if (id && existing.isLoading) return <Loading variant="form" />
+  if (id && existing.isLoading) return <div><h1>Edit piece</h1><Loading variant="admin-product-form" /></div>
   if (id && (existing.error || !existing.data)) return <ErrorMessage error={existing.error ?? new Error('Piece not found')} />
   return <ProductForm key={id ?? 'new'} initial={existing.data ?? null} />
 }

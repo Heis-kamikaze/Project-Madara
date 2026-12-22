@@ -8,10 +8,9 @@ import { useHelp } from "../../help/useHelp";
 import { IconBack, IconBag, IconMail, IconSearch, IconUser } from "../icons";
 import IconButton from "../ui/IconButton";
 import SwanMark from "../ui/SwanMark";
-import { NAV_ENTRIES, isNavActive } from "./navItems";
 import { NAV_ENTRIES_L, isNavActiveL } from "./navItemsLarge";
 import type { PageHandle } from "./pageMeta";
-import RadialMenu from "./RadialMenu";
+import HouseMenu from "./HouseMenu";
 import SearchBox from "./SearchBox";
 import SearchOverlay from "./SearchOverlay";
 
@@ -166,7 +165,7 @@ export default function Topbar() {
 
         {/* Existing small and large screen navigation */}
         {/* ── Small screens ───────────────────────────── */}
-        <div className="relative z-10 grid h-14 grid-cols-[44px_minmax(0,1fr)_auto] sm:grid-cols-[1fr_auto_1fr] items-center gap-2 px-[18px] lg:hidden">
+        <div className="relative z-10 grid h-14 grid-cols-[60px_minmax(0,1fr)_auto] sm:grid-cols-[1fr_auto_1fr] items-center gap-2 px-[18px] lg:hidden">
           {/* Left: radial menu (main pages) or back arrow (sub-pages) */}
           <div className="flex items-center justify-start">
             {isSub ? (
@@ -174,7 +173,7 @@ export default function Topbar() {
                 <IconBack />
               </IconButton>
             ) : (
-              <RadialMenu />
+              <HouseMenu />
             )}
           </div>
 
@@ -209,7 +208,7 @@ export default function Topbar() {
             <Link
               to="/cart"
               aria-label={`Bag${count > 0 ? `, ${count} items` : ""}`}
-              className="relative flex size-[34px] shrink-0 items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
+              className="atelier-icon-button relative flex size-[34px] shrink-0 items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
             >
               <IconBag />
               {count > 0 ? (
@@ -281,7 +280,7 @@ export default function Topbar() {
             <Link
               to="/cart"
               aria-label={`Bag${count > 0 ? `, ${count} items` : ""}`}
-              className="relative flex size-[34px] items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
+              className="atelier-icon-button relative flex size-[34px] items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
             >
               <IconBag />
               {count > 0 ? (
@@ -294,7 +293,7 @@ export default function Topbar() {
               <Link
                 to="/account/inbox"
                 aria-label={`Inbox${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
-                className="relative flex size-[34px] items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
+                className="atelier-icon-button relative flex size-[34px] items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
               >
                 <IconMail />
                 {unreadCount > 0 ? (
@@ -305,7 +304,7 @@ export default function Topbar() {
             <Link
               to={signedIn ? "/account" : "/login"}
               aria-label={signedIn ? "Account" : "Sign in"}
-              className="flex size-[34px] items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
+              className="atelier-icon-button flex size-[34px] items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
             >
               <IconUser />
             </Link>

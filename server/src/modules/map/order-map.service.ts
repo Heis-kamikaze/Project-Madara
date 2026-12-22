@@ -6,7 +6,7 @@ import { addressHash, eligible, normalizeCountry, publicRegions, staffPoint, typ
 const orders = db.collection('orders');
 // Never add this data to an ordinary Order document or customer DTO.
 const locations = db.collection('orderMapLocations');
-const TTL_MS = 60_000;
+const TTL_MS = 10_000;
 let cache: { at: number; value: ReturnType<typeof publicRegions> } | undefined;
 let loading: Promise<ReturnType<typeof publicRegions>> | undefined;
 

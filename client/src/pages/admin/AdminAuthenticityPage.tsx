@@ -31,7 +31,7 @@ export default function AdminAuthenticityPage() {
   return (
     <div>
       <h1 data-anim="content">QR codes</h1>
-      <form onSubmit={onSubmit}>
+      <form data-anim="content" onSubmit={onSubmit}>
         <Field label="Piece">
           <AtelierSelect disabled={products.isLoading} value={productId} onValueChange={(value) => setProductId(value)} required>
             <option value="">Choose a piece</option>
@@ -47,7 +47,7 @@ export default function AdminAuthenticityPage() {
         <Field label="How many codes?" hint="Up to 50 at a time">
           <input type="number" min={1} max={50} value={quantity} onChange={(e) => setQuantity(e.target.value)} required />
         </Field>
-        <button type="submit" disabled={generate.isPending}>
+        <button type="submit" disabled={generate.isPending || products.isLoading || !productId}>
           {generate.isPending ? <PendingLabel label="Generating…">Generate codes</PendingLabel> : 'Generate codes'}
         </button>
         <ErrorMessage error={generate.error} />
@@ -57,9 +57,9 @@ export default function AdminAuthenticityPage() {
       <button type="button" onClick={() => window.print()}>
         Print this page
       </button>
-      {codes.isLoading ? <Loading variant="rows" /> : null}
+      {codes.isLoading ? <Loading variant="admin-qr" /> : null}
       <ErrorMessage error={codes.error} />
-      <ul data-anim="content-list">
+      <ul data-anim="content-list" className="admin-qr-grid">
         {codes.data?.map((c) => (
           <li key={c.id} data-status={c.status}>
             <SkeletonImage src={c.qrUrl} alt={`QR code ${c.code}`} width={120} height={120} />
@@ -72,6 +72,7 @@ export default function AdminAuthenticityPage() {
           </li>
         ))}
       </ul>
+      {!codes.isLoading && !codes.error && codes.data?.length===0 && <p className="admin-empty">No codes have been generated yet.</p>}
     </div>
   )
 }

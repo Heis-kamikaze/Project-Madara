@@ -18,20 +18,29 @@ export async function geocodePaidOrders() {
     return { cursor: typeof data?.cursor === 'string' ? data.cursor : undefined, leaseUntil };
   });
   if (!lease) return { skipped:'already running' };
-  let cursor = lease.cursor, attempted = 0, saved = 0, unmatched = 0;
+  let cursor = lease.cursor, attempted = 0, saved = 0, unmatched = 0, failed = 0, consecutiveFailures = 0;
+  const deadline = Date.now() + 35_000;
   try {
-    for (let pageNumber=0;pageNumber<5 && attempted<10;pageNumber++) {
+    for (let pageNumber=0;pageNumber<5 && attempted<10 && Date.now()<deadline;pageNumber++) {
       const page = await getPaidOrderPage(50,cursor);
       const candidates = page.orders.filter(eligible);
       const stored = await getStoredLocations(candidates.map(o=>o.id));
       let capped = false;
       for (const order of page.orders) {
-        if (attempted>=10) { capped = true; break; }
+        if (attempted>=10 || Date.now()>=deadline) { capped = true; break; }
         const country = normalizeCountry(order.shippingAddress?.country), prior = stored.get(order.id);
-        if (eligible(order) && country && order.shippingAddress?.line1 && prior?.addressHash !== addressHash(order.shippingAddress)) {
+        const retryUnmatched = prior?.precision === 'unmatched' && (typeof prior.updatedAt?.toMillis !== 'function' || Date.now() - prior.updatedAt.toMillis() >= 7*24*60*60*1000);
+        if (eligible(order) && country && order.shippingAddress?.line1 && (prior?.addressHash !== addressHash(order.shippingAddress) || retryUnmatched)) {
           attempted++;
-          const point = await geocodeOrder(order,country);
-          if (await saveGeocode(order,point)) { if (point) saved++; else unmatched++; }
+          try {
+            const point = await geocodeOrder(order,country);
+            if (await saveGeocode(order,point)) { if (point) saved++; else unmatched++; }
+            consecutiveFailures = 0;
+          } catch {
+            // A provider failure is not a confirmed unmatched address. Retry on a later sweep.
+            failed++; consecutiveFailures++;
+            if (consecutiveFailures >= 3) { cursor = order.id; capped = true; break; }
+          }
         }
         cursor = order.id;
       }
@@ -39,7 +48,7 @@ export async function geocodePaidOrders() {
       if (!page.nextCursor) { cursor = undefined; break; }
       cursor = page.nextCursor;
     }
-    return { attempted,saved,unmatched };
+    return { attempted,saved,unmatched,failed };
   } finally {
     await db.runTransaction(async tx => {
       const snap = await tx.get(state);

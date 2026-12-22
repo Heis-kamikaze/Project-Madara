@@ -8,7 +8,7 @@ interface Props {
   seed: string
   alt?: string
   className?: string
-  /** Archived item: greyed out with a lock icon centred on top. */
+  /** Archived item: greyed out with a visible, labelled archive badge. */
   locked?: boolean
 }
 
@@ -22,11 +22,9 @@ export default function Media({ src, seed, alt = '', className = '', locked = fa
         {src ? <SkeletonImage src={src} alt={alt} loading="lazy" className="absolute inset-0 size-full object-cover" /> : null}
       </div>
       {locked ? (
-        <span role="img" aria-label="Archived" className="absolute inset-0 flex items-center justify-center bg-scrim/30">
-          <span className="flex size-11 items-center justify-center rounded-full bg-dark-surface/85 text-on-dark">
-            <IconLock className="size-[18px]" />
-          </span>
-        </span>
+        <div className="archive-media-overlay">
+          <span className="archive-media-label"><IconLock className="size-3.5" /> Archived</span>
+        </div>
       ) : null}
     </div>
   )

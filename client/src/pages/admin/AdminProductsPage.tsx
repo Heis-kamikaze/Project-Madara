@@ -1,4 +1,4 @@
-import { atelierConfirm } from '../../lib/atelierConfirm'
+import { DeleteAction } from '../../components/ui/AdminRecord'
 import AtelierSelect from '../../components/ui/AtelierSelect'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -21,7 +21,7 @@ export default function AdminProductsPage() {
     <div>
       <h1 data-anim="content">Pieces</h1>
       <p>
-        <Link to="/admin/pieces/new">New piece</Link>
+        <Link className="btn admin-primary" to="/admin/pieces/new">New piece</Link>
       </p>
       <label>
         <span>Collection</span>
@@ -38,41 +38,42 @@ export default function AdminProductsPage() {
         <ErrorMessage error={collections.error} />
       {isLoading ? <span role="status" className="sr-only">Loading records</span> : null}
       <ErrorMessage error={error ?? remove.error} />
-      <table>
-        <thead>
-          <tr>
-            <th>Piece</th>
-            <th>Collection</th>
-            <th>Price</th>
-            <th>Stock</th>
-            <th>Status</th>
-            <th />
+      <div className="atelier-table-scroll" role="region" aria-label="Pieces table" tabIndex={0}>
+      <table className="admin-responsive-table" role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">Piece</th>
+            <th role="columnheader" scope="col">Collection</th>
+            <th role="columnheader" scope="col">Price</th>
+            <th role="columnheader" scope="col">Stock</th>
+            <th role="columnheader" scope="col">Status</th>
+            <th role="columnheader" scope="col">Actions</th>
           </tr>
         </thead>
-        <tbody data-anim="content-list">
-          {isLoading ? <TableSkeletonRows columns={6} /> : null}
+        <tbody role="rowgroup" data-anim="content-list">
+          {isLoading ? <TableSkeletonRows columns={6} labels={['Piece', 'Collection', 'Price', 'Stock', 'Status', 'Actions']} /> : null}
           {data?.map((p) => (
-            <tr key={p.id}>
-              <td>
+            <tr role="row" key={p.id}>
+              <td role="cell" data-label="Piece"><div className="admin-cell-value">
                 <Link to={`/admin/pieces/${p.id}`}>{p.title}</Link>
-              </td>
-              <td>{p.collection?.title ?? '—'}</td>
-              <td>{formatNaira(p.priceNgn)}</td>
-              <td>{p.stock}</td>
-              <td>
+              </div></td>
+              <td role="cell" data-label="Collection"><div className="admin-cell-value">{p.collection?.title ?? '—'}</div></td>
+              <td role="cell" data-label="Price"><div className="admin-cell-value">{formatNaira(p.priceNgn)}</div></td>
+              <td role="cell" data-label="Stock"><div className="admin-cell-value">{p.stock}</div></td>
+              <td role="cell" data-label="Status"><div className="admin-cell-value">
                 <StatusBadge status={p.status} />
-              </td>
-              <td>
+              </div></td>
+              <td role="cell" data-label="Actions"><div className="admin-cell-value">
                 {p.status === 'draft' ? (
-                  <button type="button" onClick={async () => await atelierConfirm(`Delete "${p.title}"?`) && remove.mutate(p.id)}>
-                    Delete
-                  </button>
+                  <DeleteAction name={p.title} pending={remove.isPending} onDelete={()=>remove.mutate(p.id)} detail="Only drafts can be deleted. This cannot be undone."/>
                 ) : null}
-              </td>
+              </div></td>
             </tr>
           ))}
         </tbody>
       </table>
+      {!isLoading && !error && data?.length === 0 && <p className="admin-empty">No pieces found.</p>}
+      </div>
     </div>
   )
 }

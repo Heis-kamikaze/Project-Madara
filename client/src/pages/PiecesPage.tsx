@@ -105,7 +105,7 @@ export default function PiecesPage() {
       <ul data-anim="stagger" className="mt-4 atelier-gallery-grid grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12">
         {items.map((p) => (
           <li key={p.id}>
-            <ProductCard slug={p.slug} title={p.title} priceNgn={p.priceNgn} imageUrl={p.imageUrls[0]} status={p.status} />
+            <ProductCard slug={p.slug} title={p.title} priceNgn={p.priceNgn} imageUrl={p.imageUrls[0]} status={p.collection?.status === 'archived' ? 'archived' : p.status} />
           </li>
         ))}
       </ul>

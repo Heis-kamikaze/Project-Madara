@@ -48,6 +48,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       void queryClient.cancelQueries({ queryKey: ['piece-map-private'] })
       queryClient.removeQueries({ queryKey: ['piece-map-private'] })
     }
+    if (!res.data.permissions.includes('community:moderate')) {
+      void queryClient.cancelQueries({ queryKey: ['posts', 'moderation'] })
+      queryClient.removeQueries({ queryKey: ['posts', 'moderation'] })
+    }
     setMe(res.data)
   }, [queryClient])
 
@@ -59,6 +63,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         queryClient.removeQueries({ queryKey: ['order-map-private'] })
         void queryClient.cancelQueries({ queryKey: ['piece-map-private'] })
         queryClient.removeQueries({ queryKey: ['piece-map-private'] })
+        void queryClient.cancelQueries({ queryKey: ['posts', 'moderation'] })
+        queryClient.removeQueries({ queryKey: ['posts', 'moderation'] })
         lastUid.current = user?.uid ?? null
       }
       setFirebaseUser(user)

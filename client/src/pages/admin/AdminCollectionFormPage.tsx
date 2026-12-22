@@ -63,7 +63,7 @@ function CollectionForm({ initial }: { initial: Collection | null }) {
         <Link to="/admin/collections"><span className="inline-flex items-center gap-1"><IconLeft /> Collections</span></Link>
       </p>
       <h1 data-anim="content">{initial ? `Edit “${initial.title}”` : 'New collection'}</h1>
-      <form onSubmit={onSubmit}>
+      <form data-anim="content" onSubmit={onSubmit}>
         <Field label="Title">
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required />
         </Field>
@@ -99,7 +99,7 @@ export default function AdminCollectionFormPage() {
   const existing = useCollection(id)
   usePageTitle(id ? 'Edit collection · Admin' : 'New collection · Admin')
 
-  if (id && existing.isLoading) return <Loading variant="form" />
+  if (id && existing.isLoading) return <div><h1>Edit collection</h1><Loading variant="admin-collection-form" /></div>
   if (id && (existing.error || !existing.data)) return <ErrorMessage error={existing.error ?? new Error('Collection not found')} />
   return <CollectionForm key={id ?? 'new'} initial={existing.data?.collection ?? null} />
 }

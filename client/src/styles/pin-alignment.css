@@ -1,0 +1,87 @@
+/* The canvas and markers share one square coordinate system. This scoped
+ * stylesheet overrides both V3's 66×56 and V4's 108×108 marker boxes. */
+.yarn-stage > .yarn-sphere {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: 0;
+  box-sizing: border-box;
+}
+.yarn-stage > .yarn-sphere > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  box-sizing: border-box;
+}
+.yarn-stage[data-zoomed="false"] { overflow: visible; }
+.yarn-sphere > .yarn-pin.yarn-pin--anchored {
+  position: absolute;
+  width: 66px;
+  height: 48px;
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-sizing: border-box;
+  display: block;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  transform-origin: 0 0;
+  translate: none;
+  rotate: none;
+  scale: none;
+  transition: none;
+  animation: none;
+  pointer-events: none;
+}
+.yarn-sphere > .yarn-pin.yarn-pin--anchored::after { content: none; }
+.yarn-sphere > .yarn-pin.yarn-pin--anchored > .purchase-pin-art {
+  display: block;
+  position: relative;
+  width: 66px;
+  height: 48px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  transform: none;
+  animation: none;
+  pointer-events: none;
+  filter: drop-shadow(1px 2px 2px #100d0960);
+}
+.yarn-sphere > .yarn-pin.yarn-pin--anchored:is(:hover,:focus-visible,.is-selected) > .purchase-pin-art {
+  filter: drop-shadow(0 0 3px #fff3c6) drop-shadow(1px 2px 2px #100d0960);
+}
+.yarn-pin.yarn-pin--anchored .purchase-pin-art > svg {
+  display: block;
+  width: 66px;
+  height: 48px;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  transform: none;
+}
+.yarn-pin.yarn-pin--anchored .purchase-pin-art > svg > g > path,
+.yarn-pin.yarn-pin--anchored .purchase-pin-art > svg > g > circle,
+.yarn-pin.yarn-pin--anchored .purchase-pin-art > svg > g > ellipse {
+  pointer-events: visiblePainted;
+  cursor: pointer;
+}
+.yarn-pin.yarn-pin--anchored .purchase-pin-count {
+  position: absolute;
+  top: auto;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  right: auto;
+  translate: -50% 0;
+  transform: none;
+  pointer-events: none;
+}

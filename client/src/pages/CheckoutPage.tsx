@@ -106,6 +106,6 @@ export default function CheckoutPage() {
       </section>
     )
   }
-  if (!me) return <Loading variant="form" />
+  if (!me) return <Loading variant="checkout" />
   return <CheckoutForm initialAddress={me.profile?.address} />
 }

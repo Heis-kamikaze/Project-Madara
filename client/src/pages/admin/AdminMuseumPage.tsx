@@ -1,4 +1,5 @@
-import { atelierConfirm } from '../../lib/atelierConfirm'
+import { AdminRecord, DeleteAction } from '../../components/ui/AdminRecord'
+import Media from '../../components/ui/Media'
 import { useState, type FormEvent } from 'react'
 import { uploadMedia } from '../../api/media'
 import { useCreateMuseumEntry, useDeleteMuseumEntry, useMuseum, useUpdateMuseumEntry, type MuseumInput } from '../../api/museum'
@@ -40,7 +41,7 @@ function MuseumForm({ initial, onDone }: { initial: MuseumEntry | null; onDone: 
   }
 
   return (
-    <form onSubmit={onSubmit}>
+    <form data-anim="content" onSubmit={onSubmit}>
       <h2 data-anim="content">{initial ? 'Edit entry' : 'New entry'}</h2>
       <Field label="Title">
         <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required />
@@ -79,28 +80,21 @@ export default function AdminMuseumPage() {
   return (
     <div>
       <h1 data-anim="content">Museum</h1>
-      {editing ? (
+      {editing && (editing === 'new' || current) ? (
         <MuseumForm key={editing} initial={current} onDone={() => setEditing(null)} />
       ) : (
-        <button type="button" onClick={() => setEditing('new')}>
+        <button type="button" disabled={remove.isPending} onClick={() => setEditing('new')}>
           New entry
         </button>
       )}
-      {isLoading ? <Loading variant="rows" /> : null}
+      {isLoading ? <Loading variant="admin-media" /> : null}
       <ErrorMessage error={error ?? remove.error} />
       <ul data-anim="content-list">
         {data?.map((entry) => (
-          <li key={entry.id}>
-            {entry.title} · {entry.published ? 'published' : 'draft'}{' '}
-            <button type="button" onClick={() => setEditing(entry.id)}>
-              Edit
-            </button>
-            <button type="button" onClick={async () => await atelierConfirm(`Delete "${entry.title}"?`) && remove.mutate(entry.id)}>
-              Delete
-            </button>
-          </li>
+          <AdminRecord key={entry.id} title={entry.title} meta={`${entry.published?'Published':'Draft'} · ${entry.clientConsent?'Consent recorded':'Consent required'}`} media={<Media src={entry.imageUrls[0]} seed={entry.id} className="aspect-square w-full"/>} actions={<><button type="button" disabled={remove.isPending || editing !== null} onClick={()=>setEditing(entry.id)}>Edit</button><DeleteAction name={entry.title} pending={remove.isPending || editing !== null} onDelete={()=>remove.mutate(entry.id)}/></>}/>
         ))}
       </ul>
+      {!isLoading && !error && data?.length === 0 && <p className="admin-empty">No museum entries yet.</p>}
     </div>
   )
 }

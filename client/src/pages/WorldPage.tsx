@@ -1,81 +1,46 @@
+import { SkeletonBlock } from '../components/ui/Loading'
+import type { ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useOrderMapPoints, useOrderMapRegions } from '../api/orderMap'
 import { useAuth } from '../auth/useAuth'
-import PieceRegistry from '../components/map/PieceRegistry'
-import OrderWorldMap from '../components/map/OrderWorldMap'
-import ErrorMessage from '../components/ui/ErrorMessage'
-import Loading, { PendingLabel } from '../components/ui/Loading'
+import YarnGlobe from '../components/map/YarnGlobe'
 import { usePageTitle } from '../hooks/usePageTitle'
-import { countryMarkers, preciseMarkers } from '../lib/orderMap'
-import { usePageMotion } from '../lib/usePageMotion'
+import { countryMarkers, preciseMarkers, type MapMarker } from '../lib/orderMap'
 
-const count = (n: unknown): number | undefined => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 ? n : undefined
-const format = (n: number) => n.toLocaleString('en-NG')
-
-function PublicOrderMap() {
-  const query = useOrderMapRegions()
-  const markers = countryMarkers(query.isError ? [] : query.data?.data ?? [])
-  const total = count(query.data?.meta?.total) ?? markers.reduce((sum, marker) => sum + marker.count, 0)
-  const unknown = count(query.data?.meta?.unknownCountryCount) ?? 0
-  return (
-    <>
-      <p className="max-w-xl text-xs leading-relaxed text-white/75 lg:text-sm">Follow Aradam around the world. Each gold indicator represents the number of orders shipped or destined for a country; customer addresses and coordinates are never shown here.</p>
-      {query.isLoading ? <Loading variant="map" label="Loading order destinations…" /> : null}
-      <ErrorMessage error={query.error} />
-      {query.isError ? <button type="button" className="rounded-full border border-white/20 px-4 py-2 text-xs" onClick={() => void query.refetch()}>Retry order map</button> : null}
-      {!query.isError && query.isSuccess ? <div className="flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-white/10 px-4 py-2">{format(total)} orders</span><span className="rounded-full bg-white/10 px-4 py-2">{format(markers.length)} countries</span></div> : null}
-      {!query.isLoading ? <OrderWorldMap markers={markers} precise={false} /> : null}
-      {query.isSuccess && !markers.length ? <p className="text-xs text-white/70">No country-level order locations are available yet.</p> : null}
-      {query.isSuccess && unknown > 0 ? <p className="text-xs text-white/70">{format(unknown)} orders have no recognized country and are not plotted.</p> : null}
-    </>
-  )
+const format = (n: number) => n.toLocaleString('en')
+const count = (n: unknown) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 ? n : 0
+function WorldExperience({ markers, precise, loading, refreshing, failed, retry, total, missing, children }: {
+  markers: MapMarker[]; precise: boolean; loading: boolean; refreshing: boolean; failed: boolean; retry: () => void; total: number; missing: number; children?: ReactNode
+}) {
+  return <section className="world-page" aria-labelledby="world-title">
+    <div className="world-copy"><p className="world-kicker">The house of Aradam / 01</p><h1 id="world-title" data-anim="content">A world<br/> woven together.</h1><p>From our atelier to yours. Discover the places our pieces call home.</p>
+      <div className="world-metrics" aria-live="polite"><div><strong>{loading ? <SkeletonBlock className="world-metric-skeleton"/> : failed ? '—' : format(total)}</strong><span>{precise ? 'Loaded purchases' : 'Purchases'}</span></div><div><strong>{loading ? <SkeletonBlock className="world-metric-skeleton"/> : failed ? '—' : format(markers.length)}</strong><span>{precise ? 'Verified locations' : 'Countries'}</span></div></div>
+      <p className="world-caption">{precise ? 'Private staff view. Only verified order coordinates appear.' : 'Gold pins indicate paid-order destinations at country level. No private addresses are displayed.'}</p>
+      <div className="world-actions"><button type="button" onClick={retry} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh locations'}</button><Link to={precise ? '/world' : '/collections'}>{precise ? 'Public globe' : 'Discover collections'} ↗</Link></div>
+      {loading && <p role="status">Loading purchase locations…</p>}{failed && <p role="alert">Locations could not be loaded. Refresh to try again.</p>}{!loading&&!failed&&!markers.length&&<p role="status">No purchase locations are available yet.</p>}{!loading&&!failed&&missing>0&&<p>{format(missing)} purchases have no {precise ? 'verified coordinates' : 'recognized country'} and are not plotted.</p>}
+      {children}
+    </div><div className="world-visual"><p className="world-kicker">The Aradam atlas · {precise ? 'Private' : 'Global'}</p><YarnGlobe markers={markers} precise={precise}/><p className="world-caption">Drag to rotate · Up to 3 pins per destination; a number above means the total · Select a pin or choose a destination</p></div>
+  </section>
 }
-
-/** Mounted only for the authenticated account with the existing orders:read permission. */
-function StaffOrderMap({ uid }: { uid: string }) {
-  const query = useOrderMapPoints(uid)
-  // Fail closed on any fetch error, including permission revocation; do not render stale private points.
-  const markers = preciseMarkers(query.isError ? [] : query.data?.pages.flatMap((page) => page.data) ?? [])
-  const plotted = markers.reduce((sum, marker) => sum + marker.count, 0)
-  const pages = query.data?.pages ?? []
-  const scanned = pages.reduce((sum, page) => sum + (count(page.meta?.scannedEligibleCount) ?? 0), 0)
-  const missing = pages.reduce((sum, page) => sum + (count(page.meta?.missingCoordinatesCount) ?? 0), 0)
-  return (
-    <>
-      <p className="max-w-xl text-xs leading-relaxed text-white/75 lg:text-sm">Staff view · confidential shipping coordinates. Pins use verified latitude and longitude, not country estimates. Identical coordinates share a pin.</p>
-      {query.isLoading ? <Loading variant="map" label="Loading staff order locations…" /> : null}
-      <ErrorMessage error={query.error} />
-      {query.isError ? <button type="button" className="rounded-full border border-white/20 px-4 py-2 text-xs" onClick={() => void query.refetch()}>Retry staff map</button> : null}
-      {query.isSuccess ? <div className="flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-white/10 px-4 py-2">{format(plotted)} / {format(scanned)} loaded orders plotted</span><span className="rounded-full bg-white/10 px-4 py-2">{format(markers.length)} distinct locations</span></div> : null}
-      {query.isLoading ? null : query.isError ? <PublicOrderMap /> : <OrderWorldMap markers={markers} precise />}
-      {query.isSuccess && missing > 0 ? <p className="text-xs text-white/70">{format(missing)} loaded orders do not have verified coordinates and are not plotted.</p> : null}
-      {query.isSuccess && !markers.length && !query.hasNextPage ? <p className="text-xs text-white/70">No verified order coordinates are available yet.</p> : null}
-      {query.isSuccess && query.hasNextPage ? <button type="button" disabled={query.isFetchingNextPage} className="rounded-full border border-white/20 px-4 py-2 text-xs disabled:opacity-50" onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? <PendingLabel label="Loading…">Load more orders</PendingLabel> : 'Load more orders'}</button> : null}
-    </>
-  )
+function PublicWorld({ staff, registry }: { staff:boolean; registry:boolean }) {
+  const q=useOrderMapRegions(), markers=countryMarkers(q.isError ? [] : q.data?.data ?? [])
+  return <WorldExperience markers={markers} precise={false} loading={q.isLoading} refreshing={q.isFetching} failed={q.isError} retry={()=>void q.refetch()} total={q.data?.meta?.total === undefined ? markers.reduce((n,m)=>n+m.count,0) : count(q.data.meta.total)} missing={count(q.data?.meta?.unknownCountryCount)}>
+    {staff && <Link className="world-staff-link" to="/world?view=staff">Open private order locations ↗</Link>}{registry && <Link className="world-staff-link" to="/admin/piece-map">Open piece registry ↗</Link>}
+  </WorldExperience>
 }
-
+function StaffWorld({ uid }: { uid:string }) {
+  const q=useOrderMapPoints(uid), pages=q.isError ? [] : q.data?.pages ?? [], markers=preciseMarkers(pages.flatMap(p=>p.data))
+  return <WorldExperience markers={markers} precise loading={q.isLoading} refreshing={q.isFetching} failed={q.isError} retry={()=>void q.refetch()} total={pages.reduce((n,p)=>n+count(p.meta?.scannedEligibleCount),0)} missing={pages.reduce((n,p)=>n+count(p.meta?.missingCoordinatesCount),0)}>
+    {!q.isError&&q.hasNextPage&&<button className="world-staff-link" type="button" disabled={q.isFetching} onClick={()=>void q.fetchNextPage()}>{q.isFetchingNextPage?'Loading…':'Load more purchases'}</button>}
+  </WorldExperience>
+}
 export default function WorldPage() {
   usePageTitle('World of Aradam')
-  const { status, firebaseUser, me, isStaff, can } = useAuth()
-  const uid = firebaseUser?.uid
-  const authorizedStaff = status === 'signedIn' && !!uid && me?.uid === uid && isStaff
-  const precise = authorizedStaff && can('orders:read')
-  const registry = authorizedStaff && can('authenticity:manage')
-  // Animate the heading only: an interactive map should not shift underneath the pointer on scroll.
-  const motionRoot = usePageMotion()
-  return (
-    <section ref={motionRoot} className="pt-2 lg:pt-6">
-      <div className="on-dark space-y-4 rounded-[2px] bg-dark-surface p-4 text-on-dark lg:p-8">
-        <div data-anim="reveal">
-          <p className="text-[10px] uppercase tracking-[0.18em] text-white/60">{precise ? 'Staff · order locations' : 'A global presence'}</p>
-          <h1 className="mt-1 font-serif text-2xl lg:text-4xl">World of Aradam</h1>
-        </div>
-        {precise && uid ? <StaffOrderMap key={uid} uid={uid} /> : <PublicOrderMap />}
-      </div>
-      {registry && uid ? <section className="mt-6 space-y-4 rounded-[2px] border border-line bg-card p-4 lg:mt-8 lg:p-8" aria-labelledby="world-piece-registry">
-        <div><p className="eyebrow">Staff · private registry</p><h2 id="world-piece-registry" className="mt-1 text-xl lg:text-2xl">Piece claims &amp; owner messaging</h2></div>
-        <PieceRegistry key={uid} uid={uid} world />
-      </section> : null}
-    </section>
-  )
+  const {status,firebaseUser,me,isStaff,can}=useAuth(), uid=firebaseUser?.uid
+  const staff=status==='signedIn'&&!!uid&&me?.uid===uid&&isStaff
+  const precise=staff&&can('orders:read'), registry=staff&&can('authenticity:manage')
+  // Private locations are opt-in and are never mounted for unauthorized users.
+  const [params] = useSearchParams()
+  const requested=params.get('view')==='staff'
+  return requested&&precise&&uid ? <StaffWorld key={uid} uid={uid}/> : <PublicWorld staff={precise} registry={registry}/>
 }

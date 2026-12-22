@@ -43,29 +43,30 @@ export default function AdminUsersPage() {
       <ErrorMessage error={users.error ?? setRole.error} />
       {setRole.isSuccess ? <p role="status">Role updated. The person must sign out and back in (or reload) for it to take effect.</p> : null}
 
-      <table>
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Joined</th>
-            <th>Id</th>
-            <th>Role</th>
+      <div className="atelier-table-scroll" role="region" aria-label="People and roles table" tabIndex={0}>
+      <table className="admin-responsive-table" role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">Name</th>
+            <th role="columnheader" scope="col">Email</th>
+            <th role="columnheader" scope="col">Joined</th>
+            <th role="columnheader" scope="col">Id</th>
+            <th role="columnheader" scope="col">Role</th>
           </tr>
         </thead>
-        <tbody data-anim="content-list">
-          {users.isLoading ? <TableSkeletonRows columns={5} /> : null}
+        <tbody role="rowgroup" data-anim="content-list">
+          {users.isLoading ? <TableSkeletonRows columns={5} labels={['Name', 'Email', 'Joined', 'Id', 'Role']} /> : null}
           {users.items.map((u) => {
             const locked = !canManage || u.id === me?.uid || !assignable(u.role)
             return (
-              <tr key={u.id}>
-                <td>{u.displayName ?? '—'}</td>
-                <td>{u.email ?? '—'}</td>
-                <td>{formatDate(u.createdAt)}</td>
-                <td>
+              <tr role="row" key={u.id}>
+                <td role="cell" data-label="Name"><div className="admin-cell-value">{u.displayName ?? '—'}</div></td>
+                <td role="cell" data-label="Email"><div className="admin-cell-value">{u.email ?? '—'}</div></td>
+                <td role="cell" data-label="Joined"><div className="admin-cell-value">{formatDate(u.createdAt)}</div></td>
+                <td role="cell" data-label="Id"><div className="admin-cell-value">
                   <code>{u.id}</code>
-                </td>
-                <td>
+                </div></td>
+                <td role="cell" data-label="Role"><div className="admin-cell-value">
                   <AtelierSelect
                     aria-label={`Role for ${u.displayName ?? u.email ?? u.id}`}
                     value={u.role}
@@ -83,12 +84,14 @@ export default function AdminUsersPage() {
                       </option>
                     ))}
                   </AtelierSelect>
-                </td>
+                </div></td>
               </tr>
             )
           })}
         </tbody>
       </table>
+      {!users.isLoading && !users.error && users.items.length===0 && <p className="admin-empty">No records found.</p>}
+      </div>
       <LoadMore hasNextPage={!!users.hasNextPage} isFetchingNextPage={users.isFetchingNextPage} onClick={() => void users.fetchNextPage()} />
 
       <details>

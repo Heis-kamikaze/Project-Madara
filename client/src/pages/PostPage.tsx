@@ -26,7 +26,7 @@ export default function PostPage() {
 
   const motionRoot = usePageMotion({ revealKey: !post.isLoading && !post.error && post.data ? post.data.id : false })
 
-  if (post.isLoading) return <Loading variant="feed" />
+  if (post.isLoading) return <Loading variant="post" />
   if (post.error || !post.data) return <ErrorMessage error={post.error ?? new Error('Post not found')} />
   const p = post.data
 

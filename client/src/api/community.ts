@@ -4,6 +4,9 @@ import { useApiMutation, useGet, usePaged } from './query'
 
 export const usePosts = (type?: PostType) => usePaged<Post>(['posts', 'list'], '/community/posts', { type, limit: 20 })
 
+export const useModerationPosts = (status: 'published' | 'hidden', uid: string | undefined) =>
+  usePaged<Post>(['posts', 'moderation', uid], '/community/posts/moderation', { status, limit: 20 }, !!uid)
+
 export const usePost = (id: string | undefined) =>
   useGet<Post>(['posts', 'one', id], `/community/posts/${id}`, undefined, { enabled: !!id })
 

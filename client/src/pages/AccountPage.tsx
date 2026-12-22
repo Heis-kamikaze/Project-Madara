@@ -21,12 +21,16 @@ function ProfileForm({ me }: { me: AuthMe }) {
   const [marketing, setMarketing] = useState(me.profile?.marketingOptIn ?? false)
   const [address, setAddress] = useState<AddressDraft>(() => toDraft(me.profile?.address))
   const [saved, setSaved] = useState(false)
+  const [formError, setFormError] = useState('')
 
   async function onSubmit(e: FormEvent) {
     try {
       e.preventDefault()
       setSaved(false)
+      setFormError('')
       const hasAddress = address.line1.trim() && address.city.trim() && address.state.trim() && address.country.trim()
+      const partialAddress = [address.line1,address.line2,address.city,address.state,address.postalCode].some(v=>v.trim())
+      if (partialAddress && !hasAddress) { setFormError('Complete the street, city, state and country before saving.'); return }
       await update.mutateAsync({
         displayName: displayName.trim() || undefined,
         phone: phone.trim() || null,
@@ -57,11 +61,12 @@ function ProfileForm({ me }: { me: AuthMe }) {
       </label>
       <h2 data-anim="content" className="mt-2 font-serif text-[18px]">Delivery address</h2>
       <p className="-mt-3 text-[11.5px] text-ink-faint">Saved here to speed up checkout. Leave it blank to remove it.</p>
-      <AddressForm value={address} onChange={setAddress} required={!!(address.line1.trim() || address.line2.trim() || address.city.trim() || address.state.trim() || address.postalCode.trim())} />
+      <AddressForm value={address} onChange={next=>{setAddress(next);setSaved(false);setFormError('')}} required={!!(address.line1.trim() || address.line2.trim() || address.city.trim() || address.state.trim() || address.postalCode.trim())} />
       <button type="submit" disabled={update.isPending} className="btn self-start">
         {update.isPending ? <PendingLabel label="Saving…">Save changes</PendingLabel> : 'Save changes'}
       </button>
       {saved ? <p role="status">Saved.</p> : null}
+      {formError && <p role="alert">{formError}</p>}
       <ErrorMessage error={update.error} />
     </form>
   )
@@ -72,7 +77,7 @@ const rowClass = 'flex items-center justify-between py-4 text-[14px] hover:text-
 export default function AccountPage() {
   usePageTitle('Account')
   const { me, signOut } = useAuth()
-  if (!me) return <Loading variant="form" />
+  if (!me) return <Loading variant="account" />
 
   return (
     <section className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6">

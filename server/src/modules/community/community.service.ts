@@ -17,7 +17,11 @@ export interface Comment {
 }
 
 export function listPublished(opts: { type?: PostType; limit: number; cursor?: string }) {
-  let q = posts.where('status', '==', 'published');
+  return listByStatus(opts, 'published');
+}
+
+export function listByStatus(opts: { type?: PostType; limit: number; cursor?: string }, status: 'published' | 'hidden') {
+  let q = posts.where('status', '==', status);
   if (opts.type) q = q.where('type', '==', opts.type);
   return paginate<Post>(q.orderBy('publishedAt', 'desc'), posts, opts.limit, opts.cursor);
 }
@@ -86,12 +90,8 @@ export async function setHidden(id: string, hidden: boolean): Promise<Post> {
 export async function deletePost(user: AuthUser, id: string): Promise<void> {
   const post = await getPost(id, user);
   assertCanEdit(user, post);
-  // Comments live in a sub-collection; remove them with the post.
-  const comments = await commentsOf(id).limit(450).get();
-  const batch = db.batch();
-  comments.docs.forEach((d) => batch.delete(d.ref));
-  batch.delete(posts.doc(id));
-  await batch.commit();
+  // Firestore recursively deletes every comment, including posts with more than 450 comments.
+  await db.recursiveDelete(posts.doc(id));
 }
 
 export async function listComments(postId: string, user: AuthUser | undefined, limit: number): Promise<Comment[]> {

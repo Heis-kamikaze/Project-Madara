@@ -236,7 +236,7 @@ export default function LandingPage() {
       <section
         ref={slotRef}
         data-anim="hero"
-        className="atelier-hero relative h-[340px] rounded-[2px] sm:h-[440px] lg:h-[min(64vw,650px)]"
+        className="atelier-hero relative min-h-[420px] h-[min(75dvh,680px)] rounded-[2px]"
       >
         <div
           data-anim="hero-stage"
@@ -255,7 +255,7 @@ export default function LandingPage() {
             />
           ) : (
             <div
-              className="swatch sw-video size-full"
+              className="size-full bg-[radial-gradient(ellipse_at_top_right,#65533d,#211c17_65%)]"
               aria-hidden="true"
               style={videoStyle}
             />
@@ -269,8 +269,9 @@ export default function LandingPage() {
           />
 
           <div
-            className="on-dark absolute inset-x-0 bottom-0 bg-gradient-to-t from-dark-surface/75 via-dark-surface/20 to-transparent p-6 text-on-dark lg:p-12"
+            className="on-dark absolute inset-x-0 bottom-0 bg-gradient-to-t from-dark-surface/90 via-dark-surface/55 to-transparent p-6 pt-24 text-on-dark lg:p-14 lg:pt-32"
             style={fade(!intro, 450)}
+            inert={phase !== "entered"}
           >
             <p className="atelier-hero-kicker">The house of Aradam</p>
             <h1
@@ -287,6 +288,10 @@ export default function LandingPage() {
                 {l.subheadline}
               </p>
             ) : null}
+            <div className="house-hero-actions">
+              <Link to={featured.data?.collection ? `/collections/${featured.data.collection.slug}` : '/collections'}>Explore collections ↗</Link>
+              <Link to="/world">Discover our world ↗</Link>
+            </div>
           </div>
         </div>
       </section>
@@ -301,7 +306,7 @@ export default function LandingPage() {
 
       {/* Everything else rises in once the visitor has entered. */}
       <div
-        inert={intro}
+        inert={phase !== "entered"}
         data-anim="landing-content"
         style={{
           opacity: intro ? 0 : 1,
@@ -334,7 +339,7 @@ export default function LandingPage() {
         <ErrorMessage error={landing.error} />
 
         <div className="divider lg:my-12" />
-        <div className="atelier-section-heading"><p className="eyebrow">The house selection</p><h2>Pieces across Aradam</h2></div>
+        <div className="atelier-section-heading"><p className="eyebrow">The house selection</p><h2>Discover the pieces</h2></div>
         {pieces.isLoading ? <Loading variant="cards" label="Loading pieces" /> : null}
         <ErrorMessage error={pieces.error} />
         <ul
@@ -348,7 +353,7 @@ export default function LandingPage() {
                 title={p.title}
                 priceNgn={p.priceNgn}
                 imageUrl={p.imageUrls[0]}
-                status={p.status}
+                status={p.collection?.status === 'archived' ? 'archived' : p.status}
               />
             </li>
           ))}
@@ -359,8 +364,8 @@ export default function LandingPage() {
           </p>
         ) : null}
         <div className="mt-8 text-center">
-          <Link to="/pieces" className="btn btn-outline btn-sm">
-            See all singles
+          <Link to="/pieces" className="btn btn-outline">
+            View all pieces
           </Link>
         </div>
       </div>

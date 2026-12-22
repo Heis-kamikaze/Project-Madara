@@ -4,7 +4,10 @@ import { asyncHandler } from '../../lib/asyncHandler';
 import { audit } from '../../lib/audit';
 import { created, ok } from '../../lib/response';
 import { authenticate, optionalAuth } from '../../middleware/authenticate';
-import { requirePermission } from '../../middleware/authorize';
+import { requirePermission, can } from '../../middleware/authorize';
+import { adminAuth } from '../../config/firebase';
+import { isRole } from '../../config/permissions';
+import { unauthorized, forbidden } from '../../lib/errors';
 import { strictLimiter } from '../../middleware/rateLimit';
 import { validate } from '../../middleware/validate';
 import * as community from './community.service';
@@ -23,6 +26,24 @@ router.get(
   validate({ query: listQuery }),
   asyncHandler(async (req, res) => {
     const page = await community.listPublished(req.query as unknown as z.infer<typeof listQuery>);
+    ok(res, page.items, { nextCursor: page.nextCursor });
+  }),
+);
+
+// This route precedes /posts/:id and never exposes hidden posts to public clients.
+router.get(
+  '/posts/moderation',
+  (_req, res, next) => { res.set('Cache-Control', 'private, no-store'); res.vary('Authorization'); next(); },
+  authenticate,
+  requirePermission('community:moderate'),
+  validate({ query: listQuery.extend({ status: z.enum(['published', 'hidden']).default('published') }) }),
+  asyncHandler(async (req, res) => {
+    // A stale staff token must not reveal hidden posts after a role change.
+    const current = await (async () => { try { const decoded = await adminAuth.verifyIdToken(req.headers.authorization!.slice(7).trim(), true); return await adminAuth.getUser(decoded.uid); } catch { throw unauthorized('Invalid or revoked token', 'INVALID_TOKEN'); } })();
+    const role = current.customClaims?.role;
+    if (current.disabled || !isRole(role) || !can({ role }, 'community:moderate')) throw forbidden('Your role does not allow this action', 'INSUFFICIENT_PERMISSION');
+    const query = req.query as unknown as z.infer<typeof listQuery> & { status: 'published' | 'hidden' };
+    const page = await community.listByStatus(query, query.status);
     ok(res, page.items, { nextCursor: page.nextCursor });
   }),
 );

@@ -30,7 +30,7 @@ export default function OrderPage() {
     void queryClient.invalidateQueries({ queryKey: ['order-map-private'] })
   }, [verification.dataUpdatedAt, verification.data, queryClient])
 
-  if (isLoading) return <Loading variant="form" />
+  if (isLoading) return <Loading variant="order" />
   if (error || !order) return <ErrorMessage error={error ?? new Error('Order not found')} />
 
   async function pay() {

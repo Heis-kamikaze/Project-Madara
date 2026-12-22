@@ -62,7 +62,7 @@ export default function AdminCustomPiecesPage() {
     <div>
       <h1 data-anim="content">Custom pieces</h1>
 
-      <form onSubmit={onCreate}>
+      <form data-anim="content" onSubmit={onCreate}>
         <h2 data-anim="content">Add a custom piece to a customer's closet</h2>
         <Field label="Customer id" hint="Shown on the consultation and on People & roles">
           <input value={userId} onChange={(e) => setUserId(e.target.value)} required />
@@ -104,7 +104,7 @@ export default function AdminCustomPiecesPage() {
         </aside>
       ) : null}
 
-      <form onSubmit={onStatus}>
+      <form data-anim="content" onSubmit={onStatus}>
         <h2 data-anim="content">Update a custom piece's stage</h2>
         <Field label="Customer id">
           <input value={uid2} onChange={(e) => setUid2(e.target.value)} required />

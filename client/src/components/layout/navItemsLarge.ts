@@ -9,8 +9,8 @@ export interface NavEntry {
 /** One list powers both the radial menu (small screens) and the full navbar (large screens). */
 export const NAV_ENTRIES_L: NavEntry[] = [
   { key: "collections", label: "Collections", to: "/collections" },
-  { key: "singles", label: "Singles", to: "/pieces" },
-  { key: "collab", label: "Collab", to: "/collaborations" },
+  { key: "singles", label: "Pieces", to: "/pieces" },
+  { key: "collab", label: "Collaborations", to: "/collaborations" },
   { key: "world", label: "World", to: "/world" },
   { key: "community", label: "Community", to: "/community" },
 ];

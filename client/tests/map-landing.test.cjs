@@ -76,18 +76,21 @@ fail = true
 assert.equal(nodes(registry({ uid: 'staff', world: true })).filter(x => x.type === 'Link').length, 0)
 assert(!text(registry({ uid: 'staff' })).includes('120'))
 fail = false
+let view = ''
 const World = load('src/pages/WorldPage.tsx', {
-  '../api/orderMap': {}, '../auth/useAuth': { useAuth }, '../components/map/PieceRegistry': { default: 'Registry' }, '../components/map/OrderWorldMap': defaultStub,
-  '../components/ui/ErrorMessage': defaultStub, '../components/ui/Loading': {}, '../hooks/usePageTitle': { usePageTitle() {} }, '../lib/orderMap': {}, '../lib/usePageMotion': { usePageMotion() {} },
+  'react-router-dom': { Link: 'Link', useSearchParams: () => [new URLSearchParams(view)] },
+  '../api/orderMap': {}, '../auth/useAuth': { useAuth }, '../components/map/YarnGlobe': defaultStub, '../components/ui/Loading': { SkeletonBlock: 'SkeletonBlock' },
+  '../hooks/usePageTitle': { usePageTitle() {} }, '../lib/orderMap': {},
 }).default
-assert(nodes(World()).some(x => x.type === 'Registry'))
-identity = { ...identity, isStaff: false }
-assert(!nodes(World()).some(x => x.type === 'Registry'))
-identity = { ...identity, isStaff: true, me: { uid: 'different' } }
-assert(!nodes(World()).some(x => x.type === 'Registry'))
-identity = { ...identity, me: { uid: 'staff' } }; perms = ['inbox:send']
-assert(!nodes(World()).some(x => x.type === 'Registry'))
-console.log('World registry: aggregate count, correct owner, permissions and error gating passed.')
+identity = { ...identity, isStaff: true, me: { uid: 'staff' } }; perms = ['authenticity:manage','orders:read']
+assert.equal(World().type.name, 'PublicWorld')
+assert.equal(World().props.registry,true)
+assert.equal(World().props.staff,true)
+view='view=staff'; assert.equal(World().type.name,'StaffWorld')
+identity = { ...identity, isStaff: false }; assert.equal(World().type.name,'PublicWorld'); assert.equal(World().props.registry,false)
+identity = { ...identity, isStaff: true, me: { uid: 'different' } }; assert.equal(World().type.name,'PublicWorld')
+identity = { ...identity, me: { uid: 'staff' } }; perms = ['inbox:send']; assert.equal(World().type.name,'PublicWorld')
+console.log('World registry and explicit private globe: identity, permission and route gating passed.')
 
 // Exercise the real composer submit handler with the map link state.
 let payload

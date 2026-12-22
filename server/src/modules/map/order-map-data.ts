@@ -19,7 +19,7 @@ export function normalizeCountry(value: unknown): string | undefined {
 
 export type MapOrder = { id: string; orderNumber?: string; status?: unknown; paymentStatus?: unknown; shippingAddress?: Partial<Address> };
 export type Coordinates = { latitude: number; longitude: number };
-export type StoredLocation = { addressHash: string; precision: 'rooftop' | 'verified' | 'unmatched'; latitude?: number; longitude?: number; source: 'mapbox' | 'manual' };
+export type StoredLocation = { addressHash: string; precision: 'rooftop' | 'verified' | 'unmatched'; latitude?: number; longitude?: number; source: 'mapbox' | 'manual'; updatedAt?: { toMillis(): number } };
 
 export function eligible(order: Pick<MapOrder, 'paymentStatus' | 'status'>): boolean {
   return order.paymentStatus === 'paid' && ['paid','processing','shipped','delivered','needs_attention'].includes(String(order.status));
