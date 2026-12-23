@@ -1,9 +1,11 @@
+import { useAuth } from '../../auth/useAuth'
+import { DeleteAction } from '../../components/ui/AdminRecord'
 import '../../styles/admin-actions.css'
 import AtelierDate from '../../components/ui/AtelierDate'
 import { IconLeft } from '../../components/icons'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useCollection, useCreateCollection, usePublishCollection, useUpdateCollection, type CollectionInput, type CollectionUpdate } from '../../api/collections'
+import { useCollection, useCreateCollection, useDeleteCollection, usePublishCollection, useUpdateCollection, type CollectionInput, type CollectionUpdate } from '../../api/collections'
 import { uploadMedia } from '../../api/media'
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import Field from '../../components/ui/Field'
@@ -16,6 +18,9 @@ import type { Collection } from '../../types/api'
 function CollectionForm({ initial }: { initial: Collection | null }) {
   const navigate = useNavigate()
   const create = useCreateCollection()
+  const remove = useDeleteCollection()
+  const { me } = useAuth()
+  const canDelete = me?.role === 'owner' || me?.role === 'admin'
   const update = useUpdateCollection()
   const publish = usePublishCollection()
   const [title, setTitle] = useState(initial?.title ?? '')
@@ -103,19 +108,20 @@ function CollectionForm({ initial }: { initial: Collection | null }) {
           <label><input type="checkbox" checked={restoreLegacy} onChange={e => setRestoreLegacy(e.target.checked)} /> Also restore legacy archived pieces with unknown archive history.</label>
           <small>Only select this if you have reviewed those pieces. Older records may include individually archived items.</small>
         </div>}
-        <button type="submit" disabled={pending || publish.isPending}>
+        <button type="submit" disabled={remove.isPending || pending || publish.isPending}>
           {pending ? <PendingLabel label="Saving…">Save</PendingLabel> : extendsWindow ? 'Save & restore' : 'Save'}
         </button>
         {archived && !extendsWindow ? (
-          <button type="submit" value="restore" disabled={pending || (!!untilIso && new Date(untilIso).getTime() <= Date.now())}>Restore collection</button>
+          <button type="submit" value="restore" disabled={remove.isPending || pending || (!!untilIso && new Date(untilIso).getTime() <= Date.now())}>Restore collection</button>
         ) : null}
         {initial?.status === 'draft' ? (
-          <button type="button" disabled={publish.isPending || pending} onClick={() => void onPublish()}>
+          <button type="button" disabled={remove.isPending || publish.isPending || pending} onClick={() => void onPublish()}>
             {publish.isPending ? <PendingLabel label="Publishing collection">Publish now</PendingLabel> : <>Publish now</>}
           </button>
         ) : null}
       </form>
-      <ErrorMessage error={create.error ?? update.error ?? publish.error} />
+      {initial && canDelete && <div className="mt-5 border-t border-line pt-4"><DeleteAction name={initial.title} pending={remove.isPending || create.isPending || update.isPending || publish.isPending} detail="Permanently removes an empty collection without order history. Move or delete pieces first. If featured, the landing selection is cleared. This cannot be undone." onDelete={() => void remove.mutateAsync(initial.id).then(() => navigate('/admin/collections', { replace: true })).catch(() => undefined)} /></div>}
+      <ErrorMessage error={remove.error ?? create.error ?? update.error ?? publish.error} />
     </div>
   )
 }

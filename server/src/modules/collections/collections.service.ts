@@ -2,6 +2,7 @@ import type { DocumentSnapshot } from 'firebase-admin/firestore';
 import { FieldValue, db } from '../../config/firebase';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors';
 import { compareValues, snapToObject, toTimestamp } from '../../lib/firestore';
+import { assertNoOrderReferences } from '../../lib/catalogDeletion';
 import { uniqueSlug } from '../../lib/slug';
 import type { ArchiveReason, Collection, CollectionStatus, Product } from '../../types/models';
 
@@ -238,10 +239,17 @@ export async function archiveExpired(): Promise<string[]> {
 
 export async function remove(id: string): Promise<void> {
   const ref = collections.doc(id);
-  const snap = await ref.get();
-  if (!snap.exists) throw notFound('Collection not found');
-  if (snap.data()?.status !== 'draft') throw conflict('Only draft collections can be deleted. Archive it instead.', 'INVALID_STATE');
-  const pieces = await products.where('collectionId', '==', id).limit(1).get();
-  if (!pieces.empty) throw conflict('Remove or move this collection\'s pieces first', 'COLLECTION_NOT_EMPTY');
-  await ref.delete();
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw notFound('Collection not found');
+    const pieces = await tx.get(products.where('collectionId', '==', id).limit(1));
+    if (!pieces.empty) throw conflict('Move or delete all pieces in this collection first. No pieces are deleted automatically.', 'COLLECTION_NOT_EMPTY');
+    await assertNoOrderReferences(tx, 'collectionId', id);
+    const landing = db.collection('siteConfig').doc('landing');
+    const config = await tx.get(landing);
+    if (config.data()?.featuredCollectionId === id) {
+      tx.update(landing, { featuredCollectionId: null, updatedAt: FieldValue.serverTimestamp() });
+    }
+    tx.delete(ref);
+  });
 }

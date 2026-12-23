@@ -99,7 +99,7 @@ export default function PiecesPage() {
         </div>
       </details>
 
-      {isLoading ? <Loading variant="cards" /> : null}
+      {isLoading ? <Loading variant="cards" className="mt-4" /> : null}
       <ErrorMessage error={error} />
       {data && items.length === 0 ? <p className="mt-8 text-[13px] text-ink-faint">No pieces match.</p> : null}
       <ul data-anim="stagger" className="mt-4 atelier-gallery-grid grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12">

@@ -20,7 +20,7 @@ export default function OrdersPage() {
     <section className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6">
       <div className="atelier-masthead"><p className="eyebrow">Membership</p><h1>My orders</h1></div>
       {createdOrderId ? <p role="status" className="mb-4 rounded-[2px] border border-line p-3 text-[12px]">Order created. <Link className="underline" to={`/account/orders/${createdOrderId}`}>Open your order</Link> to pay.</p> : null}
-      {orders.isLoading ? <Loading variant="rows" /> : null}
+      {orders.isLoading ? <Loading variant="order-list" /> : null}
       <ErrorMessage error={orders.error} />
       {!orders.isLoading && orders.items.length === 0 ? (
         <p className="font-serif text-[15px] italic text-ink-soft">

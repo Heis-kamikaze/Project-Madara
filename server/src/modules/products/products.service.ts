@@ -2,6 +2,7 @@ import type { DocumentSnapshot } from 'firebase-admin/firestore';
 import { FieldValue, db } from '../../config/firebase';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors';
 import { compareValues, snapToObject, toTimestamp } from '../../lib/firestore';
+import { assertNoOrderReferences } from '../../lib/catalogDeletion';
 import { uniqueSlug } from '../../lib/slug';
 import type { Collection, Product, ProductStatus } from '../../types/models';
 import { availabilityOf, isOrderable } from '../collections/collections.service';
@@ -136,33 +137,32 @@ function normalizeStatus(status: ProductStatus, stock: number): ProductStatus {
   return status;
 }
 
-async function assertCollectionExists(id: string | null | undefined) {
-  if (!id) return;
-  const snap = await collections.doc(id).get();
-  if (!snap.exists) throw badRequest('collectionId does not match any collection', undefined, 'UNKNOWN_COLLECTION');
-}
-
 export async function create(input: ProductInput, actorUid: string): Promise<ProductView> {
-  await assertCollectionExists(input.collectionId);
   const slug = await uniqueSlug(products, input.slug ?? input.title);
-  const ref = await products.add({
-    collectionId: input.collectionId,
-    slug,
-    title: input.title,
-    story: input.story,
-    priceNgn: input.priceNgn,
-    currency: 'NGN',
-    colorName: input.colorName,
-    colorHex: input.colorHex,
-    sizes: input.sizes,
-    imageUrls: input.imageUrls,
-    stock: input.stock,
-    status: normalizeStatus(input.status, input.stock),
-    archivedByCollectionId: null,
-    releaseAt: toTimestamp(input.releaseAt),
-    createdBy: actorUid,
-    createdAt: FieldValue.serverTimestamp(),
-    updatedAt: FieldValue.serverTimestamp(),
+  const ref = products.doc();
+  await db.runTransaction(async tx => {
+    if (input.collectionId && !(await tx.get(collections.doc(input.collectionId))).exists) {
+      throw badRequest('collectionId does not match any collection', undefined, 'UNKNOWN_COLLECTION');
+    }
+    tx.create(ref, {
+      collectionId: input.collectionId,
+      slug,
+      title: input.title,
+      story: input.story,
+      priceNgn: input.priceNgn,
+      currency: 'NGN',
+      colorName: input.colorName,
+      colorHex: input.colorHex,
+      sizes: input.sizes,
+      imageUrls: input.imageUrls,
+      stock: input.stock,
+      status: normalizeStatus(input.status, input.stock),
+      archivedByCollectionId: null,
+      releaseAt: toTimestamp(input.releaseAt),
+      createdBy: actorUid,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
   });
   return get(ref.id, true);
 }
@@ -205,8 +205,12 @@ export async function update(id: string, patch: Partial<ProductInput>): Promise<
 
 export async function remove(id: string): Promise<void> {
   const ref = products.doc(id);
-  const snap = await ref.get();
-  if (!snap.exists) throw notFound('Piece not found');
-  if (snap.data()?.status !== 'draft') throw conflict('Only draft pieces can be deleted. Archive it instead.', 'INVALID_STATE');
-  await ref.delete();
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw notFound('Piece not found');
+    const codes = await tx.get(db.collection('authenticityCodes').where('productId', '==', id).limit(1));
+    if (!codes.empty) throw conflict('This piece has authenticity codes. Archive it instead to keep verification and closet records valid.', 'PRODUCT_HAS_AUTHENTICITY');
+    await assertNoOrderReferences(tx, 'productId', id);
+    tx.delete(ref);
+  });
 }

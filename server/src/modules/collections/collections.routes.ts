@@ -4,7 +4,7 @@ import { asyncHandler } from '../../lib/asyncHandler';
 import { audit } from '../../lib/audit';
 import { created, ok } from '../../lib/response';
 import { authenticate, optionalAuth } from '../../middleware/authenticate';
-import { can, requirePermission } from '../../middleware/authorize';
+import { can, requirePermission, requireRole } from '../../middleware/authorize';
 import { validate } from '../../middleware/validate';
 import * as collections from './collections.service';
 
@@ -111,7 +111,7 @@ router.post(
 router.delete(
   '/:id',
   authenticate,
-  requirePermission('collections:write'),
+  requireRole('owner', 'admin'),
   asyncHandler(async (req, res) => {
     await collections.remove(req.params.id);
     audit(req.user, 'collection.delete', 'collection', req.params.id);

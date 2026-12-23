@@ -1,3 +1,6 @@
+import { useAuth } from '../../auth/useAuth'
+import { DeleteAction } from '../../components/ui/AdminRecord'
+import '../../styles/admin-actions.css'
 import AtelierDate from '../../components/ui/AtelierDate'
 import AtelierSelect from '../../components/ui/AtelierSelect'
 import { IconLeft } from '../../components/icons'
@@ -5,7 +8,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useCollections } from '../../api/collections'
 import { uploadMedia } from '../../api/media'
-import { useCreateProduct, useProduct, useUpdateProduct, type ProductInput } from '../../api/products'
+import { useCreateProduct, useDeleteProduct, useProduct, useUpdateProduct, type ProductInput } from '../../api/products'
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import Field from '../../components/ui/Field'
 import ImageUploader from '../../components/ui/ImageUploader'
@@ -18,6 +21,9 @@ function ProductForm({ initial }: { initial: Product | null }) {
   const navigate = useNavigate()
   const collections = useCollections({ status: 'all' })
   const create = useCreateProduct()
+  const remove = useDeleteProduct()
+  const { me } = useAuth()
+  const canDelete = me?.role === 'owner' || me?.role === 'admin'
   const update = useUpdateProduct()
   const [collectionId, setCollectionId] = useState(initial?.collectionId ?? '')
   const [title, setTitle] = useState(initial?.title ?? '')
@@ -116,11 +122,12 @@ function ProductForm({ initial }: { initial: Product | null }) {
         <Field label="Release date (optional)">
           <AtelierDate value={releaseAt} onValueChange={setReleaseAt} withTime />
         </Field>
-        <button type="submit" disabled={create.isPending || update.isPending}>
+        <button type="submit" disabled={remove.isPending || create.isPending || update.isPending}>
           {create.isPending || update.isPending ? <PendingLabel label="Saving…">Save</PendingLabel> : 'Save'}
         </button>
       </form>
-      <ErrorMessage error={create.error ?? update.error} />
+      {initial && canDelete && <div className="mt-5 border-t border-line pt-4"><DeleteAction name={initial.title} pending={remove.isPending || create.isPending || update.isPending} detail="Permanently removes a piece without order or authenticity references. Otherwise archive it. This cannot be undone." onDelete={() => void remove.mutateAsync(initial.id).then(() => navigate('/admin/pieces', { replace: true })).catch(() => undefined)} /></div>}
+      <ErrorMessage error={remove.error ?? create.error ?? update.error} />
     </div>
   )
 }

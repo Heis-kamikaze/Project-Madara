@@ -53,7 +53,7 @@ export default function ImageUploader({ value, onChange, upload, max = 8, label 
         </ul>
       ) : null}
       <AtelierFileInput accept="image/jpeg,image/png,image/webp,image/avif" multiple disabled={busy || value.length >= max} onChange={onFiles} />
-      {busy ? <Loading variant="rail" count={1} label="Uploading images" /> : null}
+      {busy ? <Loading variant="upload-preview" count={1} label="Uploading images" /> : null}
       {error ? <p role="alert">{error}</p> : null}
     </fieldset>
   )

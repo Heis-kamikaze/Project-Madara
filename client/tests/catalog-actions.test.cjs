@@ -3,13 +3,14 @@ const fs = require('node:fs')
 const ts = require(process.env.TYPESCRIPT_PATH || 'typescript')
 const jsx = (type, props) => ({ type, props: props || {} })
 const Fragment = ({children}) => children
-let pending = false, accepted = true, calls = []
+let pending = false, accepted = true, calls = [], role = 'owner'
 const mutation = (name) => ({ isPending: pending, mutate: value => calls.push([name, value]) })
 const statuses = ['draft','active','sold_out','archived']
 const records = statuses.map(status => ({id: status, title: status, status, stock: 2}))
 const Link = ({to, ...props}) => jsx('a', {...props, href:to})
 const stubs = {
   'react/jsx-runtime': {jsx, jsxs:jsx, Fragment},
+  '../../auth/useAuth': {useAuth:()=>({me:{role}})},
   'react': {useState:v=>[v,()=>{}]},
   'react-router-dom': {Link},
   '../../components/ui/AdminRecord': {DeleteAction: ({onDelete,pending})=>jsx('button',{children:'Delete',disabled:pending,onClick:onDelete})},
@@ -37,8 +38,8 @@ const labels = rows => rows.map(row=>row.map(x=>x.props.children))
 const collections=load('src/pages/admin/AdminCollectionsPage.tsx')
 const pieces=load('src/pages/admin/AdminProductsPage.tsx')
 async function main(){
-  assert.deepEqual(labels(actions(collections)),[['Edit','Publish','Delete'],['Edit','Archive'],['Edit','Restore']])
-  assert.deepEqual(labels(actions(pieces)),[['Edit','Publish','Delete'],['Edit','Archive'],['Edit','Archive'],['Edit','Restore']])
+  assert.deepEqual(labels(actions(collections)),[['Edit','Publish','Delete'],['Edit','Archive','Delete'],['Edit','Restore','Delete']])
+  assert.deepEqual(labels(actions(pieces)),[['Edit','Publish','Delete'],['Edit','Archive','Delete'],['Edit','Archive','Delete'],['Edit','Restore','Delete']])
   for(const [page,kind,list] of [[collections,'collections',records.filter(r=>r.status!=='sold_out')],[pieces,'pieces',records]]) actions(page).forEach((row,i)=>assert.equal(row[0].props.href,`/admin/${kind}/${list[i].id}`))
   await actions(pieces)[0][1].props.onClick();assert.deepEqual(calls.pop(),['update',{id:'draft',patch:{status:'active'}}])
   await actions(pieces)[2][1].props.onClick();assert.deepEqual(calls.pop(),['update',{id:'sold_out',patch:{status:'archived'}}])
@@ -46,6 +47,9 @@ async function main(){
   await actions(pieces)[3][1].props.onClick();assert.deepEqual(calls.pop(),['update',{id:'archived',patch:{status:'active'}}])
   records[3].availableUntil='2000-01-01T00:00:00Z';assert.equal(actions(collections)[2][1].props.href,'/admin/collections/archived#availability');delete records[3].availableUntil
   accepted=false;await actions(pieces)[1][1].props.onClick();assert.equal(calls.length,0)
+  for(const denied of ['manager','editor','support','customer']) {role=denied; for(const page of [collections,pieces]) assert(labels(actions(page)).every(row=>!row.includes('Delete')))}
+  role='admin'; for(const page of [collections,pieces]) assert(labels(actions(page)).every(row=>row.includes('Delete')))
+  await actions(pieces)[1].at(-1).props.onClick();assert.deepEqual(calls.pop(),['delete','active'])
   pending=true;for(const page of [collections,pieces]) for(const row of actions(page)) for(const button of row.slice(1))assert.equal(button.props.disabled,true)
   console.log('Catalog actions: all status rows, edit destinations, publish/archive mutations, cancellation and pending states passed.')
 }

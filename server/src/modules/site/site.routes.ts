@@ -25,7 +25,7 @@ const landingBody = z
     heroPosterUrl: z.string().url().nullable().optional(),
     headline: z.string().trim().min(1).max(120).optional(),
     subheadline: z.string().trim().max(240).nullable().optional(),
-    featuredCollectionId: z.string().nullable().optional(),
+    featuredCollectionId: z.string().min(1).nullable().optional(),
   })
   .strict();
 

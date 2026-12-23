@@ -19,3 +19,10 @@ export function easedGlobeView(from: GlobeView, to: GlobeView, progress: number)
   const delta = ((to.longitude - from.longitude + 540) % 360 + 360) % 360 - 180
   return { latitude: from.latitude + (to.latitude - from.latitude) * ease, longitude: ((from.longitude + delta * ease + 540) % 360 + 360) % 360 - 180 }
 }
+
+/** Bounded release travel: velocity is degrees/ms, and the final animation eases to rest. */
+export function globeRelease(view: GlobeView, vx: number, vy: number, idleMs: number): GlobeView {
+  if (idleMs > 100 || Math.hypot(vx, vy) < .015) return view
+  const clamp = (v: number) => Math.max(-65, Math.min(65, v * 150))
+  return rotateGlobe(view, clamp(vx), clamp(vy))
+}

@@ -14,7 +14,7 @@ export default function ConsultationsPage() {
     <section className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6">
       <div className="atelier-masthead"><p className="eyebrow">Private salon</p><h1>Private salon bookings</h1></div>
       <Link to="/account/consultations/new" className="btn btn-sm">Book a consultation</Link>
-      {list.isLoading ? <Loading variant="rows" /> : null}
+      {list.isLoading ? <Loading variant="consultation-list" /> : null}
       <ErrorMessage error={list.error} />
       {!list.isLoading && list.items.length === 0 ? <p className="mt-6 font-serif text-[15px] italic text-ink-soft">No bookings yet.</p> : null}
       <ul data-anim="content-list" className="mt-4 divide-y divide-line">

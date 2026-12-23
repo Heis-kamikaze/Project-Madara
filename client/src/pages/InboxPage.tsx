@@ -40,7 +40,7 @@ export default function InboxPage() {
           </button>
         ) : null}
       </div>
-      {inbox.isLoading ? <Loading variant="rows" /> : null}
+      {inbox.isLoading ? <Loading variant="inbox" /> : null}
       <ErrorMessage error={inbox.error ?? markRead.error ?? markAll.error ?? remove.error} />
       {!inbox.isLoading && messages.length === 0 ? <p className="mt-8 font-serif text-[15px] italic text-ink-soft">No messages yet.</p> : null}
 

@@ -129,3 +129,25 @@ dialog[open]::backdrop { animation:house-backdrop-in var(--house-medium) var(--h
 .yarn-selection > * { min-width:0; overflow-wrap:anywhere; }
 /* The header and page title keep their established shape on tiny screens. */
 @media(max-width:360px) { .aradam-topbar > div:not(.topbar-blur) { padding-inline:10px; } .house-menu-trigger { gap:3px; } }
+
+/* Header-only icon treatment; overlay and dialog controls keep their own styling. */
+.topbar-mobile { display:grid; height:56px; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:6px; padding-inline:18px; }
+.aradam-topbar .topbar-actions { gap:3px; }
+.aradam-topbar .atelier-icon-button, .aradam-topbar .topbar-icon {
+  display:inline-flex; align-items:center; justify-content:center; width:36px; height:40px;
+  flex:none; border:0; border-radius:4px; background:transparent; color:var(--color-ink);
+  position:relative; padding:0;
+}
+.aradam-topbar .atelier-icon-button:hover, .aradam-topbar .topbar-icon:hover { background:transparent; color:var(--color-gold); }
+.aradam-topbar .atelier-icon-button:focus-visible, .aradam-topbar .house-menu-trigger:focus-visible { outline:2px solid var(--color-gold); outline-offset:2px; }
+.aradam-topbar .house-menu-trigger { border:0; background:transparent; box-shadow:none; padding-inline:0; }
+.topbar-unread-dot { position:absolute; top:7px; right:5px; width:7px; height:7px; border-radius:50%; background:var(--color-gold); }
+.topbar-bag-count { position:absolute; right:0; top:3px; min-width:15px; height:15px; padding-inline:2px; border-radius:10px; background:var(--color-ink); color:var(--color-bg); font-size:9px; font-weight:600; display:grid; place-items:center; }
+@media (min-width:64rem) { .topbar-mobile { display:none; } .aradam-topbar .topbar-actions { gap:5px; } }
+@media (max-width:480px) { .topbar-mobile { padding-inline:10px; gap:4px; } .aradam-topbar .topbar-actions { gap:0; } .aradam-topbar .house-menu-trigger span { display:none; } .topbar-help { padding-inline:3px; } }
+@media (pointer:coarse) { .aradam-topbar .atelier-icon-button, .aradam-topbar .topbar-icon { min-width:40px; min-height:44px; } }
+
+/* Match the content's typography and geometry, not generic rectangles. */
+.catalog-title-skeleton { height:clamp(17px,2vw,24px); margin-top:14px; }
+.house-hero-skeleton { min-height:420px; height:min(75dvh,680px); border-radius:2px; }
+.aradam-topbar .house-menu-trigger { min-width:40px; justify-content:center; }

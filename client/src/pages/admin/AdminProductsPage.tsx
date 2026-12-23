@@ -1,3 +1,4 @@
+import { useAuth } from '../../auth/useAuth'
 import '../../styles/admin-actions.css'
 import { atelierConfirm } from '../../lib/atelierConfirm'
 import { DeleteAction } from '../../components/ui/AdminRecord'
@@ -19,6 +20,8 @@ export default function AdminProductsPage() {
   const { data, isLoading, error } = useProducts({ status: 'all', collectionId: collectionId || undefined, sort: 'date', order: 'desc', limit: 200 })
   const remove = useDeleteProduct()
   const update = useUpdateProduct()
+  const { me } = useAuth()
+  const canDelete = me?.role === 'owner' || me?.role === 'admin'
   const pending = remove.isPending || update.isPending
 
   return (
@@ -86,9 +89,7 @@ export default function AdminProductsPage() {
                     if (await atelierConfirm(`Restore “${p.title}”? ${detail}`, { confirmLabel: 'Restore' })) update.mutate({ id: p.id, patch: { status: 'active' } })
                   }}>Restore</button>
                 ) : null}
-                {p.status === 'draft' ? (
-                  <DeleteAction name={p.title} pending={pending} onDelete={()=>remove.mutate(p.id)} detail="Only drafts can be deleted. This cannot be undone."/>
-                ) : null}
+                {canDelete && <DeleteAction name={p.title} pending={pending} onDelete={()=>remove.mutate(p.id)} detail="Permanently removes this piece if no orders or authenticity codes reference it. Otherwise archive it. This cannot be undone."/>}
               </div></td>
             </tr>
           ))}

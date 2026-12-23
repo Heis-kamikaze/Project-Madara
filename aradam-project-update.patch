@@ -1,0 +1,1379 @@
+diff --git a/client/src/api/collections.ts b/client/src/api/collections.ts
+index 95c9c91..db066b1 100644
+--- a/client/src/api/collections.ts
++++ b/client/src/api/collections.ts
+@@ -44,4 +44,4 @@ export const useArchiveCollection = () =>
+   useApiMutation((id: string) => api.post<Collection>(`/collections/${id}/archive`), refresh)
+ 
+ export const useDeleteCollection = () =>
+-  useApiMutation((id: string) => api.del<{ deleted: boolean }>(`/collections/${id}`), refresh)
++  useApiMutation((id: string) => api.del<{ deleted: boolean }>(`/collections/${id}`), [...refresh, ['site']])
+diff --git a/client/src/components/layout/RouteLoading.tsx b/client/src/components/layout/RouteLoading.tsx
+index c739338..5efab5f 100644
+--- a/client/src/components/layout/RouteLoading.tsx
++++ b/client/src/components/layout/RouteLoading.tsx
+@@ -3,16 +3,22 @@ import { routeSkeleton } from '../../lib/routeSkeleton'
+ import { hasSeenIntroToday } from '../../lib/dailyIntro'
+ 
+ export default function RouteLoading({ pathname, embedded = false }: { pathname: string; embedded?: boolean }) {
++  pathname = pathname.replace(/\/+$/, '') || '/'
+   const variant = pathname === '/' && !hasSeenIntroToday() ? 'intro' : routeSkeleton(pathname)
+-  const catalogue = ['cards', 'portraits', 'exhibits', 'feed'].includes(variant)
++  const catalogue = ['cards', 'collection-cards', 'portraits', 'exhibits', 'feed'].includes(variant)
++  const memberList = ['inbox', 'order-list', 'consultation-list'].includes(variant)
+   const staff = pathname === "/admin" || pathname.startsWith("/admin/")
+   const labels = pathname === '/admin/pieces' ? ['Piece','Collection','Price','Stock','Status','Actions'] : pathname === '/admin/users' ? ['Name','Email','Joined','Id','Role'] : pathname === '/admin/audit' ? ['When','Who','Action','On'] : ['Title','Status','Window','Actions']
+   const columns = labels.length
+-  const content = <div className="route-loading-frame" data-route-loading={variant}>
+-    {catalogue && <div className="atelier-masthead space-y-3" aria-hidden="true"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-10 w-48 max-w-full"/>{variant === 'cards' && <SkeletonBlock className="h-10 w-full"/>}</div>}
++  const content = <div className={`route-loading-frame${catalogue ? ' atelier-catalog pt-2 lg:pt-6' : memberList ? ' pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6' : ''}`} data-route-loading={variant}>
++    {(catalogue || memberList) && <div className="atelier-masthead space-y-3" aria-hidden="true"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-10 w-48 max-w-full"/></div>}
++    {(variant === 'cards' || variant === 'collection-cards') && <><div className="atelier-catalog-toolbar flex flex-wrap items-center justify-between gap-3" aria-hidden="true"><div className="flex gap-2">{variant === 'collection-cards' ? <><SkeletonBlock className="h-9 w-20"/><SkeletonBlock className="h-9 w-20"/></> : <SkeletonBlock className="h-3 w-28"/>}</div><SkeletonBlock className="h-9 w-32"/></div><SkeletonBlock className="mt-3 h-4 w-28"/></>}
++    {variant === 'feed' && <div className="flex gap-2 overflow-hidden" aria-hidden="true">{Array.from({length:4},(_,i)=><SkeletonBlock key={i} className="h-9 w-20 flex-none"/>)}</div>}
++    {variant === 'inbox' && <div className="flex justify-between gap-3"><SkeletonBlock className="h-3 w-32"/><SkeletonBlock className="h-9 w-24"/></div>}
++    {variant === 'consultation-list' && <SkeletonBlock className="h-9 w-40"/>}
+     {staff && ['/admin/collections','/admin/pieces'].includes(pathname) && <SkeletonBlock className="mb-4 h-11 w-40"/>}
+     {staff && ['/admin/orders','/admin/consultations','/admin/support','/admin/pieces','/admin/users'].includes(pathname) && <div className="mb-4 space-y-2" aria-hidden="true"><SkeletonBlock className="h-3 w-20"/><SkeletonBlock className="h-11 w-full max-w-[320px]"/></div>}
+-    <Loading variant={variant} columns={columns} labels={labels} count={variant==='stats'?8:undefined} label="Loading page" />
++    <Loading variant={variant} columns={columns} labels={labels} count={variant==='stats'?8:variant==='auth-form'?(pathname==='/register'?3:pathname==='/forgot-password'?1:2):undefined} className={variant==='cards'?'mt-4':variant==='collection-cards'?'mt-5':''} label="Loading page" />
+   </div>
+   if (staff && embedded) return <div className="admin-section-loading"><SkeletonBlock className="my-5 h-10 w-48 max-w-full"/>{content}</div>
+   return staff ? <div className="atelier-admin admin-v6"><aside className="admin-sidebar" aria-hidden="true"><div className="admin-sidebar-brand space-y-3"><SkeletonBlock className="h-3 w-28"/><SkeletonBlock className="h-6 w-40"/><SkeletonBlock className="h-6 w-16"/></div><div className="admin-desktop-nav space-y-3">{Array.from({length:12},(_,i)=><SkeletonBlock key={i} className="h-9 w-full"/>)}</div><div className="admin-mobile-nav"><SkeletonBlock className="h-3 w-20"/><SkeletonBlock className="h-11 w-full"/></div></aside><section className="admin-workspace"><SkeletonBlock className="h-3 w-40"/><SkeletonBlock className="my-5 h-10 w-48 max-w-full"/>{content}</section></div> : content
+diff --git a/client/src/components/layout/Topbar.tsx b/client/src/components/layout/Topbar.tsx
+index 75e17e1..7e377c7 100644
+--- a/client/src/components/layout/Topbar.tsx
++++ b/client/src/components/layout/Topbar.tsx
+@@ -165,7 +165,7 @@ export default function Topbar() {
+ 
+         {/* Existing small and large screen navigation */}
+         {/* ── Small screens ───────────────────────────── */}
+-        <div className="relative z-10 grid h-14 grid-cols-[60px_minmax(0,1fr)_auto] sm:grid-cols-[1fr_auto_1fr] items-center gap-2 px-[18px] lg:hidden">
++        <div className="relative z-10 topbar-mobile lg:hidden">
+           {/* Left: radial menu (main pages) or back arrow (sub-pages) */}
+           <div className="flex items-center justify-start">
+             {isSub ? (
+@@ -190,11 +190,11 @@ export default function Topbar() {
+           </p>
+ 
+           {/* Right: help, search, bag */}
+-          <div className="flex shrink-0 items-center justify-end gap-0.5">
++          <div className="topbar-actions flex shrink-0 items-center justify-end">
+             <button
+               type="button"
+               onClick={() => openHelp()}
+-              className="px-1 text-[12px] text-ink-soft transition-colors hover:text-gold"
++              className="topbar-help text-[12px] text-ink-soft transition-colors hover:text-gold"
+             >
+               Help
+             </button>
+@@ -205,15 +205,27 @@ export default function Topbar() {
+               </IconButton>
+             )}
+ 
++            {signedIn ? (
++              <Link
++                to="/account/inbox"
++                aria-label={`Inbox${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
++                className="atelier-icon-button topbar-icon relative"
++              >
++                <IconMail />
++                {unreadCount > 0 ? (
++                  <span className="topbar-unread-dot" />
++                ) : null}
++              </Link>
++            ) : null}
+             <Link
+               to="/cart"
+               aria-label={`Bag${count > 0 ? `, ${count} items` : ""}`}
+-              className="atelier-icon-button relative flex size-[34px] shrink-0 items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
++              className="atelier-icon-button topbar-icon relative"
+             >
+               <IconBag />
+               {count > 0 ? (
+-                <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-ink text-[9px] font-semibold text-bg">
+-                  {count}
++                <span className="topbar-bag-count">
++                  {count > 99 ? "99+" : count}
+                 </span>
+               ) : null}
+             </Link>
+@@ -221,7 +233,7 @@ export default function Topbar() {
+         </div>
+ 
+         {/* ── Large screens ───────────────────────────── */}
+-        <div className="relative z-10 mx-auto hidden h-[76px] max-w-[1280px] items-center gap-4 px-10 lg:flex">
++        <div className="relative z-10 mx-auto hidden h-[76px] max-w-[1280px] items-center gap-3 px-5 xl:px-10 lg:flex">
+           <Link
+             to="/"
+             aria-label="Aradam home"
+@@ -266,9 +278,9 @@ export default function Topbar() {
+             ) : null}
+           </nav>
+ 
+-          <SearchBox floating className="w-44 flex-none xl:w-60" />
++          <SearchBox floating className="w-36 flex-none xl:w-52 2xl:w-60" />
+ 
+-          <div className="flex flex-none items-center gap-2">
++          <div className="topbar-actions flex flex-none items-center">
+             <button
+               type="button"
+               onClick={() => openHelp()}
+@@ -280,12 +292,12 @@ export default function Topbar() {
+             <Link
+               to="/cart"
+               aria-label={`Bag${count > 0 ? `, ${count} items` : ""}`}
+-              className="atelier-icon-button relative flex size-[34px] items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
++              className="atelier-icon-button topbar-icon relative"
+             >
+               <IconBag />
+               {count > 0 ? (
+-                <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-ink text-[9px] font-semibold text-bg">
+-                  {count}
++                <span className="topbar-bag-count">
++                  {count > 99 ? "99+" : count}
+                 </span>
+               ) : null}
+             </Link>
+@@ -293,18 +305,18 @@ export default function Topbar() {
+               <Link
+                 to="/account/inbox"
+                 aria-label={`Inbox${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
+-                className="atelier-icon-button relative flex size-[34px] items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
++                className="atelier-icon-button topbar-icon relative"
+               >
+                 <IconMail />
+                 {unreadCount > 0 ? (
+-                  <span className="absolute right-0.5 top-0.5 size-2 rounded-full bg-gold" />
++                  <span className="topbar-unread-dot" />
+                 ) : null}
+               </Link>
+             ) : null}
+             <Link
+               to={signedIn ? "/account" : "/login"}
+               aria-label={signedIn ? "Account" : "Sign in"}
+-              className="atelier-icon-button flex size-[34px] items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
++              className="atelier-icon-button topbar-icon"
+             >
+               <IconUser />
+             </Link>
+diff --git a/client/src/components/map/PieceRegistry.tsx b/client/src/components/map/PieceRegistry.tsx
+index 5ede237..c487d9d 100644
+--- a/client/src/components/map/PieceRegistry.tsx
++++ b/client/src/components/map/PieceRegistry.tsx
+@@ -49,7 +49,7 @@ export default function PieceRegistry({ uid, world = false }: { uid: string; wor
+       <div className="flex flex-wrap gap-2" aria-label="Registry status">{(['unclaimed', 'claimed'] as const).map((value) => <button key={value} type="button" aria-pressed={status === value} className={`btn btn-sm ${status === value ? '' : 'btn-outline'}`} onClick={() => setStatus(value)}>{value === 'claimed' ? 'Confirmed pieces' : 'Unclaimed pieces'}</button>)}</div>
+       {status === 'unclaimed' && can('orders:read') ? <details open={!!params.get('orderId')} className="rounded-lg border border-line bg-card p-4"><summary className="cursor-pointer text-sm font-medium">Assign a printed QR directly to an order</summary><Assignment key={params.get('orderId') ?? ''} initialOrder={params.get('orderId') ?? ''} /></details> : null}
+       {status === 'unclaimed' ? <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={knownOnly} onChange={(event) => setKnownOnly(event.target.checked)} /> Show known owners in loaded results only</label> : null}
+-      {codes.isLoading ? <Loading variant="rows" label="Loading piece registry" /> : null}
++      {codes.isLoading ? <Loading variant="registry-records" label="Loading piece registry" /> : null}
+       {!codes.isLoading ? <p className="text-xs text-ink-soft">{entries.length} records loaded. {status === 'unclaimed' ? `${entries.filter((entry) => !!entry.ownerUid).length} with known owners in loaded results. ` : ''} {status === 'unclaimed' ? 'Assign unowned codes to their actual order before contacting a purchaser. Reminders are sent only after staff review.' : 'Confirmed codes are listed independently of anonymous map counts.'}</p> : null}
+       <ul data-anim="content-list" className="space-y-3">{displayed.map((piece) => <li key={piece.id} className="rounded-lg border border-line bg-card p-4">
+         <p className="eyebrow">{piece.status === 'claimed' ? 'Confirmed' : piece.ownerUid ? 'Owner known' : 'Unassigned QR'}</p><h3 className="mt-1 text-sm font-medium">{piece.title}</h3><p className="mt-1 break-all font-mono text-[11px] text-ink-soft">{piece.id}</p>
+diff --git a/client/src/components/map/YarnGlobe.tsx b/client/src/components/map/YarnGlobe.tsx
+index f7fbb06..2dbdea7 100644
+--- a/client/src/components/map/YarnGlobe.tsx
++++ b/client/src/components/map/YarnGlobe.tsx
+@@ -1,27 +1,28 @@
+ import PurchasePin from './PurchasePin'
+ import '../../styles/pin-alignment.css'
+ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+-import { easedGlobeView, globePoint, initialGlobeView, rotateGlobe, type GlobeView } from '../../lib/globe'
++import { easedGlobeView, globePoint, globeRelease, initialGlobeView, rotateGlobe, type GlobeView } from '../../lib/globe'
+ import { countryName, type MapMarker } from '../../lib/orderMap'
+ 
+ const SIZE = 720
+ const RADIUS_RATIO = .465
+-const R = SIZE * RADIUS_RATIO
+ const RAD = Math.PI / 180
+ // A real spherical surface, sampled with inverse orthographic projection. No WebGL or external tiles required.
+-function paint(canvas: HTMLCanvasElement, texture: ImageData, view: GlobeView) {
++function paint(canvas: HTMLCanvasElement, texture: ImageData, view: GlobeView, size: number) {
++  if (canvas.width !== size) { canvas.width = size; canvas.height = size }
++  const radius = size * RADIUS_RATIO
+   const ctx = canvas.getContext('2d'); if (!ctx) return
+-  const frame = ctx.createImageData(SIZE, SIZE), dest = frame.data, source = texture.data
++  const frame = ctx.createImageData(size, size), dest = frame.data, source = texture.data
+   const tilt = view.latitude * RAD, lon = view.longitude * RAD, c = Math.cos(tilt), s = Math.sin(tilt)
+-  for (let py = 0; py < SIZE; py++) for (let px = 0; px < SIZE; px++) {
+-    const x = (px + .5 - SIZE / 2) / R, y = (SIZE / 2 - py - .5) / R, q = x*x + y*y
++  for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
++    const x = (px + .5 - size / 2) / radius, y = (size / 2 - py - .5) / radius, q = x*x + y*y
+     if (q >= 1) continue
+     const z = Math.sqrt(1-q), sy = Math.max(-1, Math.min(1, y*c + z*s)), sz = z*c-y*s
+     const u = ((Math.atan2(x,sz)+lon+Math.PI)/(2*Math.PI)%1+1)%1, v = .5-Math.asin(sy)/Math.PI
+     const si = (Math.min(texture.height-1,Math.floor(v*texture.height))*texture.width+Math.floor(u*texture.width))*4
+-    const di = (py*SIZE+px)*4, light = .65+.47*Math.max(0, -.35*x+.38*y+.85*z)
++    const di = (py*size+px)*4, light = .65+.47*Math.max(0, -.35*x+.38*y+.85*z)
+     dest[di] = source[si]*light; dest[di+1] = source[si+1]*light; dest[di+2] = source[si+2]*light
+-    dest[di+3] = Math.min(255,(1-Math.sqrt(q))*R*255)
++    dest[di+3] = Math.min(255,(1-Math.sqrt(q))*radius*255)
+   }
+   ctx.putImageData(frame,0,0)
+ }
+@@ -30,7 +31,10 @@ export default function YarnGlobe({ markers, precise }: { markers: readonly MapM
+   const canvas = useRef<HTMLCanvasElement>(null), [texture, setTexture] = useState<ImageData | null>(null)
+   const [view, setView] = useState(initialGlobeView), [selectedKey, setSelectedKey] = useState(''), [zoom, setZoom] = useState(1)
+   const [unavailable, setUnavailable] = useState(false)
+-  const drag = useRef<{ id: number; x: number; y: number } | null>(null)
++  const drag = useRef<{ id: number; x: number; y: number; time: number; vx: number; vy: number } | null>(null)
++  const stage = useRef<HTMLDivElement>(null)
++  const [moving, setMoving] = useState(false)
++  const dragFrame = useRef<number | null>(null)
+   const currentView = useRef(initialGlobeView), targetView = useRef(initialGlobeView), turnFrame = useRef<number | null>(null)
+   const selected = markers.find(m => m.key === selectedKey)
+   useEffect(() => {
+@@ -50,23 +54,25 @@ export default function YarnGlobe({ markers, precise }: { markers: readonly MapM
+   }, [])
+   // Canvas and marker positions commit in the same frame.
+   useLayoutEffect(() => {
+-    if (texture && canvas.current) paint(canvas.current, texture, view)
+-  }, [texture,view])
+-  useEffect(() => () => { if (turnFrame.current !== null) cancelAnimationFrame(turnFrame.current) }, [])
++    if (texture && canvas.current) paint(canvas.current, texture, view, moving ? 480 : SIZE)
++  }, [texture,view,moving])
++  useEffect(() => () => { if (turnFrame.current !== null) cancelAnimationFrame(turnFrame.current); if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current) }, [])
+   const commitView = (next: GlobeView) => { currentView.current = next; setView(next) }
+   const cancelTurn = () => {
+     if (turnFrame.current !== null) cancelAnimationFrame(turnFrame.current)
+     turnFrame.current = null; targetView.current = currentView.current
+   }
+-  const easeTo = (next: GlobeView) => {
++  const easeTo = (next: GlobeView, duration = 360) => {
+     cancelTurn(); targetView.current = next
+     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+-    if (motion.matches || !texture) { commitView(next); return }
++    if (motion.matches || !texture) { commitView(next); setMoving(false); return }
++    setMoving(true)
+     const from = currentView.current, started = performance.now()
+     const step = (now: number) => {
+-      const progress = motion.matches ? 1 : Math.min(1, (now - started) / 360)
++      const progress = motion.matches ? 1 : Math.min(1, (now - started) / duration)
+       commitView(easedGlobeView(from, next, progress))
+       turnFrame.current = progress < 1 ? requestAnimationFrame(step) : null
++      if (progress === 1) setMoving(false)
+     }
+     turnFrame.current = requestAnimationFrame(step)
+   }
+@@ -77,19 +83,47 @@ export default function YarnGlobe({ markers, precise }: { markers: readonly MapM
+   }
+   const turn = (dx: number,dy: number) => easeTo(rotateGlobe(targetView.current,dx,dy))
+   const start = (e: PointerEvent<HTMLDivElement>) => {
+-    if (e.button !== 0 || (e.target instanceof Element && e.target.closest('button'))) return
+-    cancelTurn()
+-    drag.current = { id:e.pointerId,x:e.clientX,y:e.clientY }; e.currentTarget.setPointerCapture(e.pointerId)
++    if (e.button !== 0 || !e.isPrimary || drag.current || (e.target instanceof Element && e.target.closest('button'))) return
++    cancelTurn(); setMoving(true)
++    drag.current = { id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now(),vx:0,vy:0 }; e.currentTarget.setPointerCapture(e.pointerId)
+   }
+   const move = (e: PointerEvent<HTMLDivElement>) => {
+     const d = drag.current; if (!d || d.id !== e.pointerId) return
+     const factor = 180 / Math.max(200,e.currentTarget.clientWidth) / zoom
+-    const next = rotateGlobe(currentView.current,(d.x-e.clientX)*factor,(e.clientY-d.y)*factor)
+-    targetView.current = next; commitView(next); drag.current = {id:e.pointerId,x:e.clientX,y:e.clientY}
++    const dx = (d.x-e.clientX)*factor, dy = (e.clientY-d.y)*factor
++    const now = performance.now(), dt = Math.max(8, now-d.time)
++    targetView.current = rotateGlobe(targetView.current,dx,dy)
++    const weight = 1-Math.exp(-dt/35)
++    drag.current = {id:e.pointerId,x:e.clientX,y:e.clientY,time:now,vx:d.vx*(1-weight)+dx/dt*weight,vy:d.vy*(1-weight)+dy/dt*weight}
++    if (dragFrame.current === null) dragFrame.current = requestAnimationFrame(() => {
++      dragFrame.current = null; commitView(targetView.current)
++    })
+   }
+-  const stop = (e: PointerEvent<HTMLDivElement>) => { if (drag.current?.id === e.pointerId) drag.current = null }
++  const stop = (e: PointerEvent<HTMLDivElement>) => {
++    const d = drag.current; if (!d || d.id !== e.pointerId) return
++    drag.current = null
++    if (dragFrame.current !== null) { cancelAnimationFrame(dragFrame.current); dragFrame.current = null }
++    const from = targetView.current; commitView(from)
++    const next = globeRelease(from, d.vx, d.vy, performance.now()-d.time)
++    if (e.type === 'pointerup' && next !== from && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) easeTo(next, 450)
++    else setMoving(false)
++  }
++  // Horizontal trackpad scrolling and Shift+wheel rotate; ordinary vertical scrolling remains page scrolling.
++  const wheelTurn = useRef(turn)
++  useLayoutEffect(() => { wheelTurn.current = turn })
++  useEffect(() => {
++    const node = stage.current; if (!node) return
++    const wheel = (e: WheelEvent) => {
++      if (e.ctrlKey || drag.current || (!e.shiftKey && Math.abs(e.deltaX) <= Math.abs(e.deltaY))) return
++      e.preventDefault()
++      const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? node.clientWidth : 1
++      wheelTurn.current(Math.max(-45, Math.min(45, (e.deltaX || e.deltaY)*scale*.16)),0)
++    }
++    node.addEventListener('wheel', wheel, {passive:false})
++    return () => node.removeEventListener('wheel', wheel)
++  }, [])
+   return <div className="yarn-experience">
+-    <div className="yarn-stage" data-zoomed={zoom>1} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
++    <div ref={stage} className="yarn-stage" data-zoomed={zoom>1} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
+       <div className="yarn-sphere" style={{ transform:`scale(${zoom})` }}>
+         <canvas ref={canvas} width={SIZE} height={SIZE} aria-label="Rotatable three-dimensional earth made of yarn" role="img" />
+         {!texture && <div className={`yarn-placeholder${unavailable ? '' : ' aradam-skeleton'}`} role="status">{unavailable ? 'Globe unavailable. Explore destinations using the list.' : <span className="sr-only">Preparing the globe…</span>}</div>}
+diff --git a/client/src/components/ui/ImageUploader.tsx b/client/src/components/ui/ImageUploader.tsx
+index 03ae96a..c19419f 100644
+--- a/client/src/components/ui/ImageUploader.tsx
++++ b/client/src/components/ui/ImageUploader.tsx
+@@ -53,7 +53,7 @@ export default function ImageUploader({ value, onChange, upload, max = 8, label
+         </ul>
+       ) : null}
+       <AtelierFileInput accept="image/jpeg,image/png,image/webp,image/avif" multiple disabled={busy || value.length >= max} onChange={onFiles} />
+-      {busy ? <Loading variant="rail" count={1} label="Uploading images" /> : null}
++      {busy ? <Loading variant="upload-preview" count={1} label="Uploading images" /> : null}
+       {error ? <p role="alert">{error}</p> : null}
+     </fieldset>
+   )
+diff --git a/client/src/components/ui/Loading.tsx b/client/src/components/ui/Loading.tsx
+index 12d2140..46ec6b6 100644
+--- a/client/src/components/ui/Loading.tsx
++++ b/client/src/components/ui/Loading.tsx
+@@ -3,6 +3,18 @@ import type { ReactNode } from "react";
+ export type SkeletonVariant =
+   | "rows"
+   | "cards"
++  | "collection-cards"
++  | "inbox"
++  | "order-list"
++  | "consultation-list"
++  | "auth-form"
++  | "consultation-form"
++  | "support-page"
++  | "article"
++  | "collaborations"
++  | "admin-piece-map"
++  | "registry-records"
++  | "upload-preview"
+   | "portraits"
+   | "exhibits"
+   | "feed"
+@@ -97,6 +109,7 @@ export default function Loading({
+ }) {
+   let body: ReactNode;
+   switch (variant) {
++    case "collection-cards":
+     case "cards":
+     case "portraits":
+     case "exhibits":
+@@ -118,7 +131,7 @@ export default function Loading({
+               className={
+                 rail
+                   ? "w-[42vw] max-w-[190px] flex-none space-y-3 lg:w-[230px] lg:max-w-none"
+-                  : "min-w-0 space-y-3"
++                  : "min-w-0 atelier-gallery-card"
+               }
+             >
+               <SkeletonBlock
+@@ -128,7 +141,7 @@ export default function Loading({
+                     : "aspect-[4/5] w-full"
+                 }
+               />
+-              <Lines />
++              {variant === "exhibits" ? <div className="mt-4 space-y-2"><SkeletonBlock className="h-7 w-3/4"/><Lines/><SkeletonBlock className="h-3 w-24"/></div> : variant === "portraits" ? <div className="mt-1.5 space-y-1"><SkeletonBlock className="h-6 w-4/5"/><SkeletonBlock className="h-3 w-1/2"/><div className="hidden lg:block"><Lines/></div></div> : <div className="space-y-1"><SkeletonBlock className="catalog-title-skeleton w-4/5"/><SkeletonBlock className={variant === "collection-cards" ? "h-3 w-2/3" : "h-4 w-1/3"}/></div>}
+             </div>
+           ))}
+         </div>
+@@ -137,16 +150,47 @@ export default function Loading({
+     }
+     case "feed":
+       body = (
+-        <div className="space-y-5 lg:max-w-2xl">
++        <div className="mt-5 divide-y divide-line lg:max-w-2xl">
+           {repeat(count ?? 2).map((i) => (
+-            <div key={i} className="space-y-3">
++            <div key={i} className="space-y-2 py-4 first:pt-0">
+               <SkeletonBlock className="h-[140px] w-full lg:h-[240px]" />
+-              <Lines />
++              <SkeletonBlock className="h-6 w-3/4"/><SkeletonBlock className="h-3 w-2/5"/><Lines />
+             </div>
+           ))}
+         </div>
+       );
+       break;
++    case "inbox":
++      body = <div className="mt-2 divide-y divide-line">{repeat(count ?? 4).map(i => <div key={i} className="flex items-start gap-3 py-4"><SkeletonBlock className="mt-4 size-1.5 flex-none rounded-full"/><SkeletonBlock className="size-[34px] flex-none rounded-full"/><div className="min-w-0 flex-1 space-y-2"><SkeletonBlock className="h-4 w-3/4"/><SkeletonBlock className="h-3 w-full"/><SkeletonBlock className="h-3 w-2/3"/><div className="flex gap-3"><SkeletonBlock className="h-3 w-16"/><SkeletonBlock className="h-3 w-12"/></div></div><SkeletonBlock className="h-3 w-10 flex-none"/></div>)}</div>;
++      break;
++    case "order-list":
++    case "consultation-list":
++      body = <div className={`divide-y divide-line ${variant === 'consultation-list' ? 'mt-4' : ''}`}>{repeat(count ?? 4).map(i => <div key={i} className="flex items-center justify-between gap-3 py-3.5"><div className="min-w-0 flex-1 space-y-1"><SkeletonBlock className="h-4 w-32 max-w-full"/><SkeletonBlock className="h-3 w-24 max-w-full"/></div><div className="flex-none space-y-1">{variant === 'order-list' && <SkeletonBlock className="ml-auto h-4 w-16"/>}<SkeletonBlock className="ml-auto h-5 w-20"/></div></div>)}</div>;
++      break;
++    case "auth-form":
++      body = <section className="mx-auto max-w-sm pt-4 lg:pt-12 space-y-4"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-8 w-3/4"/><Lines/>{repeat(count ?? 2).map(i => <div key={i} className="space-y-2"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-11 w-full"/></div>)}<SkeletonBlock className="h-11 w-full"/>{count !== 1 && <SkeletonBlock className="h-11 w-full"/>}<SkeletonBlock className="mx-auto h-3 w-40 max-w-full"/></section>;
++      break;
++    case "consultation-form":
++      body = <section className="mx-auto max-w-xl pt-2 lg:pt-6 space-y-4"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-8 w-3/4"/><Lines/>{repeat(2).map(i=><div key={i} className="space-y-2"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-11 w-full"/></div>)}<div className="flex flex-wrap gap-2">{repeat(6).map(i=><SkeletonBlock key={i} className="h-9 w-16"/>)}</div><SkeletonBlock className="h-28 w-full"/><SkeletonBlock className="h-16 w-full"/><SkeletonBlock className="h-11 w-full"/></section>;
++      break;
++    case "support-page":
++      body = <section className="mx-auto max-w-md pt-4 lg:pt-12"><div className="atelier-masthead space-y-3"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-10 w-32"/></div><div className="on-dark rounded-[18px] bg-dark-surface p-4 space-y-3"><SkeletonBlock className="h-5 w-28"/><Lines/><SkeletonBlock className="h-24 w-full"/><SkeletonBlock className="h-11 w-full"/><Loading variant="rows" count={2}/></div></section>;
++      break;
++    case "article":
++      body = <article className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-8 space-y-4"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-9 w-3/4"/>{repeat(3).map(i=><Lines key={i}/>)}<SkeletonBlock className="mt-8 h-7 w-1/2"/><Lines/><Lines/></article>;
++      break;
++    case "collaborations":
++      body = <section className="atelier-catalog pt-2 lg:pt-6"><div className="atelier-masthead space-y-3"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-10 w-56 max-w-full"/></div><SkeletonBlock className="h-3 w-16"/><div className="mt-2 max-w-md"><Lines/></div><SkeletonBlock className="mt-10 h-5 w-3/4 max-w-md"/></section>;
++      break;
++    case "registry-records":
++      body = <div className="space-y-3">{repeat(count ?? 3).map(i=><div key={i} className="rounded-lg border border-line bg-card p-4 space-y-2"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-4 w-3/4"/><SkeletonBlock className="h-3 w-40 max-w-full"/><SkeletonBlock className="h-3 w-2/3"/><SkeletonBlock className="h-9 w-32"/></div>)}</div>;
++      break;
++    case "upload-preview":
++      body = <div className="flex flex-wrap gap-3">{repeat(count ?? 1).map(i=><div key={i} className="w-24 space-y-1"><SkeletonBlock className="aspect-square w-24 rounded-md"/><SkeletonBlock className="h-3 w-12"/></div>)}</div>;
++      break;
++    case "admin-piece-map":
++      body = <div className="space-y-5"><Lines/><SkeletonBlock className="h-9 w-40"/><Loading variant="stats" count={3}/><div className="on-dark rounded-xl bg-dark-surface p-4"><SkeletonBlock className="h-6 w-2/3"/><Loading variant="map"/></div><div className="flex flex-wrap gap-2"><SkeletonBlock className="h-9 w-24"/><SkeletonBlock className="h-9 w-24"/></div><Loading variant="registry-records"/></div>;
++      break;
+     case "collection-pieces":
+       body = <div className="collection-piece-grid">{repeat(count ?? 4).map(i => <div key={i} className="min-w-0 space-y-3"><SkeletonBlock className="aspect-[4/5] w-full"/><Lines/></div>)}</div>;
+       break;
+@@ -161,16 +205,16 @@ export default function Loading({
+     case "detail":
+       body = (
+         <div
+-          className="grid gap-6 lg:grid-cols-2 lg:gap-16"
++          className="atelier-product pt-1 lg:grid lg:grid-cols-2 lg:gap-16 lg:pt-6"
+         >
+-          <div><SkeletonBlock className="aspect-[4/5] w-full max-h-[78dvh]" /><div className="mt-3 flex gap-2">{repeat(3).map(i=><SkeletonBlock key={i} className="size-16"/>)}</div></div>
+-          <div className="space-y-5 lg:self-center">
++          <div><SkeletonBlock className="aspect-[4/5] w-full" /><div className="mt-3 flex gap-2">{repeat(3).map(i=><SkeletonBlock key={i} className="size-16"/>)}</div></div>
++          <div className="atelier-product-details mt-6 space-y-5 lg:mt-0 lg:self-center">
+             <SkeletonBlock className="h-3 w-1/4" />
+-            <SkeletonBlock className="h-7 w-4/5" />
+-            <SkeletonBlock className="h-5 w-1/3" />
++            <SkeletonBlock className="h-9 w-4/5 lg:h-14" />
++            <div className="flex justify-between gap-4"><SkeletonBlock className="h-6 w-1/3"/><SkeletonBlock className="h-6 w-24"/></div>
+             <Lines />
+             <Lines />
+-            <SkeletonBlock className="h-10 w-3/4 rounded-[2px]" />
++            <SkeletonBlock className="h-11 w-full rounded-[2px] lg:w-44" />
+           </div>
+         </div>
+       );
+@@ -186,13 +230,13 @@ export default function Loading({
+       break;
+     case "order":
+     case "bag":
+-      body = <div className="mx-auto max-w-2xl space-y-5"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-8 w-1/2"/>{repeat(3).map(i=><div key={i} className="flex items-center gap-3 border-b border-line py-3"><SkeletonBlock className="h-20 w-16 flex-none"/><Lines/><SkeletonBlock className="h-4 w-16 flex-none"/></div>)}<div className="flex justify-between"><SkeletonBlock className="h-4 w-20"/><SkeletonBlock className="h-4 w-24"/></div>{variant==='order' ? <><SkeletonBlock className="mt-8 h-6 w-36"/><Lines/><Lines/></> : <SkeletonBlock className="h-11 w-full"/>}</div>;
++      body = <div className="mx-auto max-w-2xl space-y-5"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-8 w-1/2"/>{repeat(3).map(i=><div key={i} className="flex items-center gap-3 border-b border-line py-3"><SkeletonBlock className={variant==='order'?"h-[60px] w-12 flex-none":"h-[70px] w-14 flex-none lg:h-24 lg:w-20"}/><Lines/><SkeletonBlock className="h-4 w-16 flex-none"/></div>)}<div className="flex justify-between"><SkeletonBlock className="h-4 w-20"/><SkeletonBlock className="h-4 w-24"/></div>{variant==='order' ? <><SkeletonBlock className="mt-8 h-6 w-36"/><Lines/><Lines/></> : <SkeletonBlock className="h-11 w-full"/>}</div>;
+       break;
+     case "consultation":
+       body = <div className="mx-auto max-w-xl space-y-4"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-8 w-2/3"/><SkeletonBlock className="h-5 w-24"/>{repeat(4).map(i=><Lines key={i}/>)}<SkeletonBlock className="h-10 w-32"/></div>;
+       break;
+     case "checkout":
+-      body = <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-14"><SkeletonBlock className="h-9 w-1/2 lg:col-span-2"/><div className="space-y-4"><SkeletonBlock className="h-6 w-40"/>{repeat(6).map(i=><div key={i} className="space-y-2"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-11 w-full"/></div>)}<SkeletonBlock className="h-11 w-full"/></div><div className="space-y-4 border border-line p-4 self-start"><SkeletonBlock className="h-3 w-24"/>{repeat(3).map(i=><Lines key={i}/>)}<SkeletonBlock className="h-4 w-full"/></div></div>;
++      body = <div className="grid gap-6 pt-2 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-14 lg:gap-y-0 lg:pt-6"><SkeletonBlock className="h-9 w-1/2 lg:col-span-2 lg:mb-6"/><div className="space-y-4"><SkeletonBlock className="h-6 w-40"/>{repeat(6).map(i=><div key={i} className="space-y-2"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-11 w-full"/></div>)}<SkeletonBlock className="h-11 w-full"/></div><div className="space-y-4 border border-line p-4 self-start"><SkeletonBlock className="h-3 w-24"/>{repeat(3).map(i=><Lines key={i}/>)}<SkeletonBlock className="h-4 w-full"/></div></div>;
+       break;
+     case "closet":
+       body = <section className="closet-v6"><header className="closet-masthead"><div className="space-y-3"><SkeletonBlock className="h-3 w-28"/><SkeletonBlock className="closet-title-placeholder"/><SkeletonBlock className="h-4 w-full max-w-[340px]"/></div><div className="closet-metrics">{repeat(3).map(i=><div key={i} className="space-y-2"><SkeletonBlock className="h-3 w-12"/><SkeletonBlock className="h-8 w-10"/></div>)}</div></header><div className="closet-toolbar"><div className="closet-filters">{repeat(3).map(i=><SkeletonBlock key={i} className="h-10 w-24 max-w-full"/>)}</div><SkeletonBlock className="h-3 w-14"/></div><div className="closet-grid">{repeat(count??3).map(i=><div key={i} className="closet-card"><SkeletonBlock className="aspect-[4/5] w-full"/><div className="closet-card-copy space-y-3"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-7 w-4/5"/><div className="flex justify-between gap-2"><SkeletonBlock className="h-6 w-16"/><SkeletonBlock className="h-4 w-20"/></div><SkeletonBlock className="h-3 w-24"/></div></div>)}</div><aside className="closet-auth"><div className="space-y-3"><SkeletonBlock className="h-3 w-28"/><SkeletonBlock className="h-10 w-48"/><Lines/></div><div className="space-y-3"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-12 w-full"/><SkeletonBlock className="h-11 w-full"/></div></aside></section>;
+@@ -311,7 +355,7 @@ export default function Loading({
+       break;
+     case "hero":
+       body = (
+-        <SkeletonBlock className="h-[260px] w-full sm:h-[360px] lg:h-[560px]" />
++        <><div className="house-hero-skeleton relative w-full overflow-hidden on-dark bg-dark-surface"><SkeletonBlock className="absolute inset-0 size-full"/><div className="absolute inset-x-0 bottom-0 space-y-3 p-6 lg:p-14"><SkeletonBlock className="h-3 w-40"/><SkeletonBlock className="h-12 w-2/3 lg:h-20"/><SkeletonBlock className="h-4 w-3/4 max-w-[520px]"/><div className="flex flex-wrap gap-3"><SkeletonBlock className="h-11 w-40"/><SkeletonBlock className="h-11 w-40"/></div></div></div><div className="mt-5 flex flex-wrap justify-between gap-4 lg:mt-7"><div className="space-y-2"><SkeletonBlock className="h-3 w-32"/><SkeletonBlock className="h-4 w-48"/></div><SkeletonBlock className="h-9 w-40"/></div><div className="divider lg:my-12"/><div className="atelier-section-heading space-y-2"><SkeletonBlock className="h-3 w-32"/><SkeletonBlock className="h-8 w-56 max-w-full"/></div><Loading variant="cards"/></>
+       );
+       break;
+     case "notice":
+@@ -346,7 +390,7 @@ export default function Loading({
+     <div
+       role="status"
+       data-skeleton={variant}
+-      className={`${variant === "inline" ? "py-1" : ["world", "intro", "collection", "closet", "closet-detail"].includes(variant) ? "" : "py-4"} ${className}`}
++      className={`${variant === "inline" ? "py-1" : ["world", "intro", "collection", "closet", "closet-detail", "cards", "collection-cards", "portraits", "exhibits", "feed", "detail", "inbox", "order-list", "consultation-list", "auth-form", "consultation-form", "support-page", "article", "collaborations", "hero"].includes(variant) ? "" : "py-4"} ${className}`}
+     >
+       <span className="sr-only">{label}</span>
+       <div aria-hidden="true">{body}</div>
+diff --git a/client/src/lib/globe.ts b/client/src/lib/globe.ts
+index d23ac5d..582aa08 100644
+--- a/client/src/lib/globe.ts
++++ b/client/src/lib/globe.ts
+@@ -19,3 +19,10 @@ export function easedGlobeView(from: GlobeView, to: GlobeView, progress: number)
+   const delta = ((to.longitude - from.longitude + 540) % 360 + 360) % 360 - 180
+   return { latitude: from.latitude + (to.latitude - from.latitude) * ease, longitude: ((from.longitude + delta * ease + 540) % 360 + 360) % 360 - 180 }
+ }
++
++/** Bounded release travel: velocity is degrees/ms, and the final animation eases to rest. */
++export function globeRelease(view: GlobeView, vx: number, vy: number, idleMs: number): GlobeView {
++  if (idleMs > 100 || Math.hypot(vx, vy) < .015) return view
++  const clamp = (v: number) => Math.max(-65, Math.min(65, v * 150))
++  return rotateGlobe(view, clamp(vx), clamp(vy))
++}
+diff --git a/client/src/lib/routeSkeleton.ts b/client/src/lib/routeSkeleton.ts
+index 6f66ffa..4587c64 100644
+--- a/client/src/lib/routeSkeleton.ts
++++ b/client/src/lib/routeSkeleton.ts
+@@ -7,7 +7,7 @@ export function routeSkeleton(path: string): SkeletonVariant {
+   if (/^\/admin\/collections\/[^/]+/.test(path)) return 'admin-collection-form'
+   if (path === '/admin' || path === '/admin/') return 'stats'
+   if (path === '/world') return 'world'
+-  if (path === '/admin/piece-map') return 'map'
++  if (path === '/admin/piece-map') return 'admin-piece-map'
+   if (path === '/admin/messages') return 'admin-message'
+   if (path === '/admin/custom-pieces') return 'admin-custom'
+   if (path === '/admin/site') return 'admin-site'
+@@ -22,7 +22,8 @@ export function routeSkeleton(path: string): SkeletonVariant {
+   if (/^\/collections\/[^/]+/.test(path)) return 'collection'
+   if (/^\/closet\/[^/]+/.test(path)) return 'closet-detail'
+   if (/^\/pieces\/[^/]+/.test(path)) return 'detail'
+-  if (path === '/pieces' || path === '/collections') return 'cards'
++  if (path === '/pieces') return 'cards'
++  if (path === '/collections') return 'collection-cards'
+   if (path === '/team') return 'portraits'
+   if (path === '/museum') return 'exhibits'
+   if (/^\/community\/[^/]+/.test(path)) return 'post'
+@@ -33,7 +34,14 @@ export function routeSkeleton(path: string): SkeletonVariant {
+   if (path === '/account') return 'account'
+   if (/^\/account\/orders\/[^/]+/.test(path)) return 'order'
+   if (/^\/account\/consultations\/(?!new$)[^/]+/.test(path)) return 'consultation'
+-  if (path === '/support') return 'chat'
++  if (path === '/account/inbox') return 'inbox'
++  if (path === '/account/orders') return 'order-list'
++  if (path === '/account/consultations') return 'consultation-list'
++  if (path === '/account/consultations/new') return 'consultation-form'
++  if (['/login', '/register', '/forgot-password'].includes(path)) return 'auth-form'
++  if (path === '/support') return 'support-page'
++  if (path === '/about') return 'article'
++  if (path === '/collaborations') return 'collaborations'
+   if (path.startsWith('/verify') || path.includes('complete')) return 'notice'
+   if (/^\/(login|register|forgot-password|checkout|account)(?:\/|$)/.test(path) && !/\/(orders|consultations|inbox)$/.test(path)) return 'form'
+   return 'rows'
+diff --git a/client/src/pages/CollectionsPage.tsx b/client/src/pages/CollectionsPage.tsx
+index 2ebd39b..c331709 100644
+--- a/client/src/pages/CollectionsPage.tsx
++++ b/client/src/pages/CollectionsPage.tsx
+@@ -79,7 +79,7 @@ export default function CollectionsPage() {
+ 
+       {archived ? <p className="mt-4 max-w-md text-[12px] leading-relaxed text-ink-soft">Collections whose window has closed or that sold out. They can be viewed but not ordered.</p> : null}
+ 
+-      {isLoading ? <Loading variant="cards" /> : null}
++      {isLoading ? <Loading variant="collection-cards" className="mt-5" /> : null}
+       <ErrorMessage error={error} />
+       {data && data.length === 0 ? <p className="mt-8 text-[13px] text-ink-faint">{archived ? 'The archive is empty.' : 'No collections are open right now.'}</p> : null}
+       <ul data-anim="stagger" className="mt-5 atelier-gallery-grid grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12">
+diff --git a/client/src/pages/ConsultationsPage.tsx b/client/src/pages/ConsultationsPage.tsx
+index cca3ec8..875594d 100644
+--- a/client/src/pages/ConsultationsPage.tsx
++++ b/client/src/pages/ConsultationsPage.tsx
+@@ -14,7 +14,7 @@ export default function ConsultationsPage() {
+     <section className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6">
+       <div className="atelier-masthead"><p className="eyebrow">Private salon</p><h1>Private salon bookings</h1></div>
+       <Link to="/account/consultations/new" className="btn btn-sm">Book a consultation</Link>
+-      {list.isLoading ? <Loading variant="rows" /> : null}
++      {list.isLoading ? <Loading variant="consultation-list" /> : null}
+       <ErrorMessage error={list.error} />
+       {!list.isLoading && list.items.length === 0 ? <p className="mt-6 font-serif text-[15px] italic text-ink-soft">No bookings yet.</p> : null}
+       <ul data-anim="content-list" className="mt-4 divide-y divide-line">
+diff --git a/client/src/pages/InboxPage.tsx b/client/src/pages/InboxPage.tsx
+index c803d32..65ede57 100644
+--- a/client/src/pages/InboxPage.tsx
++++ b/client/src/pages/InboxPage.tsx
+@@ -40,7 +40,7 @@ export default function InboxPage() {
+           </button>
+         ) : null}
+       </div>
+-      {inbox.isLoading ? <Loading variant="rows" /> : null}
++      {inbox.isLoading ? <Loading variant="inbox" /> : null}
+       <ErrorMessage error={inbox.error ?? markRead.error ?? markAll.error ?? remove.error} />
+       {!inbox.isLoading && messages.length === 0 ? <p className="mt-8 font-serif text-[15px] italic text-ink-soft">No messages yet.</p> : null}
+ 
+diff --git a/client/src/pages/OrdersPage.tsx b/client/src/pages/OrdersPage.tsx
+index 6e7cffe..c89e6b5 100644
+--- a/client/src/pages/OrdersPage.tsx
++++ b/client/src/pages/OrdersPage.tsx
+@@ -20,7 +20,7 @@ export default function OrdersPage() {
+     <section className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6">
+       <div className="atelier-masthead"><p className="eyebrow">Membership</p><h1>My orders</h1></div>
+       {createdOrderId ? <p role="status" className="mb-4 rounded-[2px] border border-line p-3 text-[12px]">Order created. <Link className="underline" to={`/account/orders/${createdOrderId}`}>Open your order</Link> to pay.</p> : null}
+-      {orders.isLoading ? <Loading variant="rows" /> : null}
++      {orders.isLoading ? <Loading variant="order-list" /> : null}
+       <ErrorMessage error={orders.error} />
+       {!orders.isLoading && orders.items.length === 0 ? (
+         <p className="font-serif text-[15px] italic text-ink-soft">
+diff --git a/client/src/pages/PiecesPage.tsx b/client/src/pages/PiecesPage.tsx
+index 56ee4c7..a9f7e59 100644
+--- a/client/src/pages/PiecesPage.tsx
++++ b/client/src/pages/PiecesPage.tsx
+@@ -99,7 +99,7 @@ export default function PiecesPage() {
+         </div>
+       </details>
+ 
+-      {isLoading ? <Loading variant="cards" /> : null}
++      {isLoading ? <Loading variant="cards" className="mt-4" /> : null}
+       <ErrorMessage error={error} />
+       {data && items.length === 0 ? <p className="mt-8 text-[13px] text-ink-faint">No pieces match.</p> : null}
+       <ul data-anim="stagger" className="mt-4 atelier-gallery-grid grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12">
+diff --git a/client/src/pages/admin/AdminCollectionFormPage.tsx b/client/src/pages/admin/AdminCollectionFormPage.tsx
+index dffe4dd..ecc6383 100644
+--- a/client/src/pages/admin/AdminCollectionFormPage.tsx
++++ b/client/src/pages/admin/AdminCollectionFormPage.tsx
+@@ -1,9 +1,11 @@
++import { useAuth } from '../../auth/useAuth'
++import { DeleteAction } from '../../components/ui/AdminRecord'
+ import '../../styles/admin-actions.css'
+ import AtelierDate from '../../components/ui/AtelierDate'
+ import { IconLeft } from '../../components/icons'
+ import { useState, type FormEvent } from 'react'
+ import { Link, useNavigate, useParams } from 'react-router-dom'
+-import { useCollection, useCreateCollection, usePublishCollection, useUpdateCollection, type CollectionInput, type CollectionUpdate } from '../../api/collections'
++import { useCollection, useCreateCollection, useDeleteCollection, usePublishCollection, useUpdateCollection, type CollectionInput, type CollectionUpdate } from '../../api/collections'
+ import { uploadMedia } from '../../api/media'
+ import ErrorMessage from '../../components/ui/ErrorMessage'
+ import Field from '../../components/ui/Field'
+@@ -16,6 +18,9 @@ import type { Collection } from '../../types/api'
+ function CollectionForm({ initial }: { initial: Collection | null }) {
+   const navigate = useNavigate()
+   const create = useCreateCollection()
++  const remove = useDeleteCollection()
++  const { me } = useAuth()
++  const canDelete = me?.role === 'owner' || me?.role === 'admin'
+   const update = useUpdateCollection()
+   const publish = usePublishCollection()
+   const [title, setTitle] = useState(initial?.title ?? '')
+@@ -103,19 +108,20 @@ function CollectionForm({ initial }: { initial: Collection | null }) {
+           <label><input type="checkbox" checked={restoreLegacy} onChange={e => setRestoreLegacy(e.target.checked)} /> Also restore legacy archived pieces with unknown archive history.</label>
+           <small>Only select this if you have reviewed those pieces. Older records may include individually archived items.</small>
+         </div>}
+-        <button type="submit" disabled={pending || publish.isPending}>
++        <button type="submit" disabled={remove.isPending || pending || publish.isPending}>
+           {pending ? <PendingLabel label="Saving…">Save</PendingLabel> : extendsWindow ? 'Save & restore' : 'Save'}
+         </button>
+         {archived && !extendsWindow ? (
+-          <button type="submit" value="restore" disabled={pending || (!!untilIso && new Date(untilIso).getTime() <= Date.now())}>Restore collection</button>
++          <button type="submit" value="restore" disabled={remove.isPending || pending || (!!untilIso && new Date(untilIso).getTime() <= Date.now())}>Restore collection</button>
+         ) : null}
+         {initial?.status === 'draft' ? (
+-          <button type="button" disabled={publish.isPending || pending} onClick={() => void onPublish()}>
++          <button type="button" disabled={remove.isPending || publish.isPending || pending} onClick={() => void onPublish()}>
+             {publish.isPending ? <PendingLabel label="Publishing collection">Publish now</PendingLabel> : <>Publish now</>}
+           </button>
+         ) : null}
+       </form>
+-      <ErrorMessage error={create.error ?? update.error ?? publish.error} />
++      {initial && canDelete && <div className="mt-5 border-t border-line pt-4"><DeleteAction name={initial.title} pending={remove.isPending || create.isPending || update.isPending || publish.isPending} detail="Permanently removes an empty collection without order history. Move or delete pieces first. If featured, the landing selection is cleared. This cannot be undone." onDelete={() => void remove.mutateAsync(initial.id).then(() => navigate('/admin/collections', { replace: true })).catch(() => undefined)} /></div>}
++      <ErrorMessage error={remove.error ?? create.error ?? update.error ?? publish.error} />
+     </div>
+   )
+ }
+diff --git a/client/src/pages/admin/AdminCollectionsPage.tsx b/client/src/pages/admin/AdminCollectionsPage.tsx
+index 2a41007..47303b4 100644
+--- a/client/src/pages/admin/AdminCollectionsPage.tsx
++++ b/client/src/pages/admin/AdminCollectionsPage.tsx
+@@ -1,3 +1,4 @@
++import { useAuth } from '../../auth/useAuth'
+ import '../../styles/admin-actions.css'
+ import { DeleteAction } from '../../components/ui/AdminRecord'
+ import { atelierConfirm } from '../../lib/atelierConfirm'
+@@ -16,6 +17,8 @@ export default function AdminCollectionsPage() {
+   const archive = useArchiveCollection()
+   const remove = useDeleteCollection()
+   const restore = useUpdateCollection()
++  const { me } = useAuth()
++  const canDelete = me?.role === 'owner' || me?.role === 'admin'
+   const pending = publish.isPending || archive.isPending || remove.isPending || restore.isPending
+ 
+   return (
+@@ -57,7 +60,6 @@ export default function AdminCollectionsPage() {
+                     <button type="button" className="admin-row-action" disabled={pending} onClick={() => publish.mutate(c.id)}>
+                       Publish
+                     </button>
+-                    <DeleteAction name={c.title} pending={pending} onDelete={()=>remove.mutate(c.id)} detail="Only empty draft collections can be deleted. This cannot be undone."/>
+                   </>
+                 ) : null}
+                 {c.status === 'active' ? (
+@@ -74,6 +76,7 @@ export default function AdminCollectionsPage() {
+                     }}>Restore</button>
+                   )
+                 ) : null}
++                {canDelete && <DeleteAction name={c.title} pending={pending} onDelete={()=>remove.mutate(c.id)} detail="Permanently removes an empty collection without order history. Move or delete its pieces first. If featured, the landing selection is cleared. This cannot be undone."/>}
+               </div></td>
+             </tr>
+           ))}
+diff --git a/client/src/pages/admin/AdminProductFormPage.tsx b/client/src/pages/admin/AdminProductFormPage.tsx
+index 68f3dc5..a07452f 100644
+--- a/client/src/pages/admin/AdminProductFormPage.tsx
++++ b/client/src/pages/admin/AdminProductFormPage.tsx
+@@ -1,3 +1,6 @@
++import { useAuth } from '../../auth/useAuth'
++import { DeleteAction } from '../../components/ui/AdminRecord'
++import '../../styles/admin-actions.css'
+ import AtelierDate from '../../components/ui/AtelierDate'
+ import AtelierSelect from '../../components/ui/AtelierSelect'
+ import { IconLeft } from '../../components/icons'
+@@ -5,7 +8,7 @@ import { useState, type FormEvent } from 'react'
+ import { Link, useNavigate, useParams } from 'react-router-dom'
+ import { useCollections } from '../../api/collections'
+ import { uploadMedia } from '../../api/media'
+-import { useCreateProduct, useProduct, useUpdateProduct, type ProductInput } from '../../api/products'
++import { useCreateProduct, useDeleteProduct, useProduct, useUpdateProduct, type ProductInput } from '../../api/products'
+ import ErrorMessage from '../../components/ui/ErrorMessage'
+ import Field from '../../components/ui/Field'
+ import ImageUploader from '../../components/ui/ImageUploader'
+@@ -18,6 +21,9 @@ function ProductForm({ initial }: { initial: Product | null }) {
+   const navigate = useNavigate()
+   const collections = useCollections({ status: 'all' })
+   const create = useCreateProduct()
++  const remove = useDeleteProduct()
++  const { me } = useAuth()
++  const canDelete = me?.role === 'owner' || me?.role === 'admin'
+   const update = useUpdateProduct()
+   const [collectionId, setCollectionId] = useState(initial?.collectionId ?? '')
+   const [title, setTitle] = useState(initial?.title ?? '')
+@@ -116,11 +122,12 @@ function ProductForm({ initial }: { initial: Product | null }) {
+         <Field label="Release date (optional)">
+           <AtelierDate value={releaseAt} onValueChange={setReleaseAt} withTime />
+         </Field>
+-        <button type="submit" disabled={create.isPending || update.isPending}>
++        <button type="submit" disabled={remove.isPending || create.isPending || update.isPending}>
+           {create.isPending || update.isPending ? <PendingLabel label="Saving…">Save</PendingLabel> : 'Save'}
+         </button>
+       </form>
+-      <ErrorMessage error={create.error ?? update.error} />
++      {initial && canDelete && <div className="mt-5 border-t border-line pt-4"><DeleteAction name={initial.title} pending={remove.isPending || create.isPending || update.isPending} detail="Permanently removes a piece without order or authenticity references. Otherwise archive it. This cannot be undone." onDelete={() => void remove.mutateAsync(initial.id).then(() => navigate('/admin/pieces', { replace: true })).catch(() => undefined)} /></div>}
++      <ErrorMessage error={remove.error ?? create.error ?? update.error} />
+     </div>
+   )
+ }
+diff --git a/client/src/pages/admin/AdminProductsPage.tsx b/client/src/pages/admin/AdminProductsPage.tsx
+index 7786ec3..4f60719 100644
+--- a/client/src/pages/admin/AdminProductsPage.tsx
++++ b/client/src/pages/admin/AdminProductsPage.tsx
+@@ -1,3 +1,4 @@
++import { useAuth } from '../../auth/useAuth'
+ import '../../styles/admin-actions.css'
+ import { atelierConfirm } from '../../lib/atelierConfirm'
+ import { DeleteAction } from '../../components/ui/AdminRecord'
+@@ -19,6 +20,8 @@ export default function AdminProductsPage() {
+   const { data, isLoading, error } = useProducts({ status: 'all', collectionId: collectionId || undefined, sort: 'date', order: 'desc', limit: 200 })
+   const remove = useDeleteProduct()
+   const update = useUpdateProduct()
++  const { me } = useAuth()
++  const canDelete = me?.role === 'owner' || me?.role === 'admin'
+   const pending = remove.isPending || update.isPending
+ 
+   return (
+@@ -86,9 +89,7 @@ export default function AdminProductsPage() {
+                     if (await atelierConfirm(`Restore “${p.title}”? ${detail}`, { confirmLabel: 'Restore' })) update.mutate({ id: p.id, patch: { status: 'active' } })
+                   }}>Restore</button>
+                 ) : null}
+-                {p.status === 'draft' ? (
+-                  <DeleteAction name={p.title} pending={pending} onDelete={()=>remove.mutate(p.id)} detail="Only drafts can be deleted. This cannot be undone."/>
+-                ) : null}
++                {canDelete && <DeleteAction name={p.title} pending={pending} onDelete={()=>remove.mutate(p.id)} detail="Permanently removes this piece if no orders or authenticity codes reference it. Otherwise archive it. This cannot be undone."/>}
+               </div></td>
+             </tr>
+           ))}
+diff --git a/client/src/styles/refinements.css b/client/src/styles/refinements.css
+index f6434dd..bbb25ac 100644
+--- a/client/src/styles/refinements.css
++++ b/client/src/styles/refinements.css
+@@ -129,3 +129,25 @@ dialog[open]::backdrop { animation:house-backdrop-in var(--house-medium) var(--h
+ .yarn-selection > * { min-width:0; overflow-wrap:anywhere; }
+ /* The header and page title keep their established shape on tiny screens. */
+ @media(max-width:360px) { .aradam-topbar > div:not(.topbar-blur) { padding-inline:10px; } .house-menu-trigger { gap:3px; } }
++
++/* Header-only icon treatment; overlay and dialog controls keep their own styling. */
++.topbar-mobile { display:grid; height:56px; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:6px; padding-inline:18px; }
++.aradam-topbar .topbar-actions { gap:3px; }
++.aradam-topbar .atelier-icon-button, .aradam-topbar .topbar-icon {
++  display:inline-flex; align-items:center; justify-content:center; width:36px; height:40px;
++  flex:none; border:0; border-radius:4px; background:transparent; color:var(--color-ink);
++  position:relative; padding:0;
++}
++.aradam-topbar .atelier-icon-button:hover, .aradam-topbar .topbar-icon:hover { background:transparent; color:var(--color-gold); }
++.aradam-topbar .atelier-icon-button:focus-visible, .aradam-topbar .house-menu-trigger:focus-visible { outline:2px solid var(--color-gold); outline-offset:2px; }
++.aradam-topbar .house-menu-trigger { border:0; background:transparent; box-shadow:none; padding-inline:0; }
++.topbar-unread-dot { position:absolute; top:7px; right:5px; width:7px; height:7px; border-radius:50%; background:var(--color-gold); }
++.topbar-bag-count { position:absolute; right:0; top:3px; min-width:15px; height:15px; padding-inline:2px; border-radius:10px; background:var(--color-ink); color:var(--color-bg); font-size:9px; font-weight:600; display:grid; place-items:center; }
++@media (min-width:64rem) { .topbar-mobile { display:none; } .aradam-topbar .topbar-actions { gap:5px; } }
++@media (max-width:480px) { .topbar-mobile { padding-inline:10px; gap:4px; } .aradam-topbar .topbar-actions { gap:0; } .aradam-topbar .house-menu-trigger span { display:none; } .topbar-help { padding-inline:3px; } }
++@media (pointer:coarse) { .aradam-topbar .atelier-icon-button, .aradam-topbar .topbar-icon { min-width:40px; min-height:44px; } }
++
++/* Match the content's typography and geometry, not generic rectangles. */
++.catalog-title-skeleton { height:clamp(17px,2vw,24px); margin-top:14px; }
++.house-hero-skeleton { min-height:420px; height:min(75dvh,680px); border-radius:2px; }
++.aradam-topbar .house-menu-trigger { min-width:40px; justify-content:center; }
+diff --git a/client/tests/catalog-actions.test.cjs b/client/tests/catalog-actions.test.cjs
+index acef12c..2efce21 100644
+--- a/client/tests/catalog-actions.test.cjs
++++ b/client/tests/catalog-actions.test.cjs
+@@ -3,13 +3,14 @@ const fs = require('node:fs')
+ const ts = require(process.env.TYPESCRIPT_PATH || 'typescript')
+ const jsx = (type, props) => ({ type, props: props || {} })
+ const Fragment = ({children}) => children
+-let pending = false, accepted = true, calls = []
++let pending = false, accepted = true, calls = [], role = 'owner'
+ const mutation = (name) => ({ isPending: pending, mutate: value => calls.push([name, value]) })
+ const statuses = ['draft','active','sold_out','archived']
+ const records = statuses.map(status => ({id: status, title: status, status, stock: 2}))
+ const Link = ({to, ...props}) => jsx('a', {...props, href:to})
+ const stubs = {
+   'react/jsx-runtime': {jsx, jsxs:jsx, Fragment},
++  '../../auth/useAuth': {useAuth:()=>({me:{role}})},
+   'react': {useState:v=>[v,()=>{}]},
+   'react-router-dom': {Link},
+   '../../components/ui/AdminRecord': {DeleteAction: ({onDelete,pending})=>jsx('button',{children:'Delete',disabled:pending,onClick:onDelete})},
+@@ -37,8 +38,8 @@ const labels = rows => rows.map(row=>row.map(x=>x.props.children))
+ const collections=load('src/pages/admin/AdminCollectionsPage.tsx')
+ const pieces=load('src/pages/admin/AdminProductsPage.tsx')
+ async function main(){
+-  assert.deepEqual(labels(actions(collections)),[['Edit','Publish','Delete'],['Edit','Archive'],['Edit','Restore']])
+-  assert.deepEqual(labels(actions(pieces)),[['Edit','Publish','Delete'],['Edit','Archive'],['Edit','Archive'],['Edit','Restore']])
++  assert.deepEqual(labels(actions(collections)),[['Edit','Publish','Delete'],['Edit','Archive','Delete'],['Edit','Restore','Delete']])
++  assert.deepEqual(labels(actions(pieces)),[['Edit','Publish','Delete'],['Edit','Archive','Delete'],['Edit','Archive','Delete'],['Edit','Restore','Delete']])
+   for(const [page,kind,list] of [[collections,'collections',records.filter(r=>r.status!=='sold_out')],[pieces,'pieces',records]]) actions(page).forEach((row,i)=>assert.equal(row[0].props.href,`/admin/${kind}/${list[i].id}`))
+   await actions(pieces)[0][1].props.onClick();assert.deepEqual(calls.pop(),['update',{id:'draft',patch:{status:'active'}}])
+   await actions(pieces)[2][1].props.onClick();assert.deepEqual(calls.pop(),['update',{id:'sold_out',patch:{status:'archived'}}])
+@@ -46,6 +47,9 @@ async function main(){
+   await actions(pieces)[3][1].props.onClick();assert.deepEqual(calls.pop(),['update',{id:'archived',patch:{status:'active'}}])
+   records[3].availableUntil='2000-01-01T00:00:00Z';assert.equal(actions(collections)[2][1].props.href,'/admin/collections/archived#availability');delete records[3].availableUntil
+   accepted=false;await actions(pieces)[1][1].props.onClick();assert.equal(calls.length,0)
++  for(const denied of ['manager','editor','support','customer']) {role=denied; for(const page of [collections,pieces]) assert(labels(actions(page)).every(row=>!row.includes('Delete')))}
++  role='admin'; for(const page of [collections,pieces]) assert(labels(actions(page)).every(row=>row.includes('Delete')))
++  await actions(pieces)[1].at(-1).props.onClick();assert.deepEqual(calls.pop(),['delete','active'])
+   pending=true;for(const page of [collections,pieces]) for(const row of actions(page)) for(const button of row.slice(1))assert.equal(button.props.disabled,true)
+   console.log('Catalog actions: all status rows, edit destinations, publish/archive mutations, cancellation and pending states passed.')
+ }
+diff --git a/client/tests/skeleton-motion.test.cjs b/client/tests/skeleton-motion.test.cjs
+index 7af46c6..d24c159 100644
+--- a/client/tests/skeleton-motion.test.cjs
++++ b/client/tests/skeleton-motion.test.cjs
+@@ -30,7 +30,7 @@ function visibleText(value, hidden = false) {
+   return visibleText(value.props.children, hidden || !!value.props['aria-hidden'] || /(?:^|\s)(sr-only|invisible)(?:\s|$)/.test(value.props.className || ''))
+ }
+ const { default: Loading, PendingLabel, TableSkeletonRows } = load('src/components/ui/Loading.tsx')
+-const variants = ['rows', 'cards', 'portraits', 'exhibits', 'feed', 'detail', 'collection', 'form', 'chat', 'search', 'map', 'stats', 'rail', 'hero', 'notice', 'inline', 'collection-pieces', 'world', 'post', 'order', 'consultation', 'bag', 'checkout', 'closet', 'account', 'intro', 'admin-table', 'closet-detail', 'admin-media', 'admin-records', 'admin-support', 'admin-consultations', 'admin-qr', 'admin-site', 'admin-community', 'admin-authenticity', 'admin-media-page', 'admin-custom', 'admin-message', 'admin-product-form', 'admin-collection-form']
++const variants = ['rows', 'cards', 'collection-cards', 'inbox', 'order-list', 'consultation-list', 'auth-form', 'consultation-form', 'support-page', 'article', 'collaborations', 'admin-piece-map', 'registry-records', 'upload-preview', 'portraits', 'exhibits', 'feed', 'detail', 'collection', 'form', 'chat', 'search', 'map', 'stats', 'rail', 'hero', 'notice', 'inline', 'collection-pieces', 'world', 'post', 'order', 'consultation', 'bag', 'checkout', 'closet', 'account', 'intro', 'admin-table', 'closet-detail', 'admin-media', 'admin-records', 'admin-support', 'admin-consultations', 'admin-qr', 'admin-site', 'admin-community', 'admin-authenticity', 'admin-media-page', 'admin-custom', 'admin-message', 'admin-product-form', 'admin-collection-form']
+ for (const variant of variants) {
+   const view = Loading({ variant, label: 'Loading test data' })
+   assert.equal(view.props.role, 'status')
+@@ -49,7 +49,7 @@ assert.equal(table.filter(n => n.type === 'td').length, 15)
+ console.log(`Skeleton contracts passed (${variants.length} variants + pending label + table rows).`)
+ 
+ const { routeSkeleton } = load('src/lib/routeSkeleton.ts')
+-const expected = { '/': 'hero', '/pieces': 'cards', '/pieces/example': 'detail', '/collections/example': 'collection', '/collections/': 'cards', '/team': 'portraits', '/museum': 'exhibits', '/account': 'account', '/account/orders': 'rows', '/account/orders/123': 'order', '/closet': 'closet', '/support': 'chat', '/world': 'world', '/admin': 'stats', '/admin/piece-map': 'map', '/admin/messages': 'admin-message', '/admin/pieces/new': 'admin-product-form', '/admin/pieces': 'admin-table', '/admin/collections': 'admin-table', '/admin/users': 'admin-table', '/admin/audit': 'admin-table', '/checkout/complete': 'notice', '/checkout': 'checkout', '/cart': 'bag', '/community/123': 'post', '/account/consultations/123': 'consultation', '/account/consultations/new': 'form', '/verify/ABC': 'notice' }
++const expected = { '/': 'hero', '/pieces': 'cards', '/pieces/example': 'detail', '/collections/example': 'collection', '/collections/': 'collection-cards', '/team': 'portraits', '/museum': 'exhibits', '/account': 'account', '/account/orders': 'order-list', '/account/orders/123': 'order', '/closet': 'closet', '/support': 'support-page', '/world': 'world', '/admin': 'stats', '/admin/piece-map': 'admin-piece-map', '/admin/messages': 'admin-message', '/admin/pieces/new': 'admin-product-form', '/admin/pieces': 'admin-table', '/admin/collections': 'admin-table', '/admin/users': 'admin-table', '/admin/audit': 'admin-table', '/checkout/complete': 'notice', '/checkout': 'checkout', '/cart': 'bag', '/community/123': 'post', '/account/consultations/123': 'consultation', '/account/consultations/new': 'consultation-form', '/account/consultations': 'consultation-list', '/account/inbox':'inbox', '/login':'auth-form', '/register':'auth-form', '/about':'article', '/collaborations':'collaborations', '/verify/ABC': 'notice' }
+ for (const [route, variant] of Object.entries(expected)) assert.equal(routeSkeleton(route), variant, route)
+ console.log(`Route skeleton mapping passed (${Object.keys(expected).length} paths).`)
+ 
+diff --git a/client/tests/yarn-globe.test.cjs b/client/tests/yarn-globe.test.cjs
+index 4748dfe..3d8f674 100644
+--- a/client/tests/yarn-globe.test.cjs
++++ b/client/tests/yarn-globe.test.cjs
+@@ -1,7 +1,7 @@
+ const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript')
+ const src=fs.readFileSync('src/lib/globe.ts','utf8'),m={exports:{}}
+ new Function('exports','module',ts.transpileModule(src,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText)(m.exports,m)
+-const {globePoint,rotateGlobe}=m.exports
++const {globePoint,rotateGlobe,globeRelease,easedGlobeView}=m.exports
+ const near=(a,b)=>assert(Math.abs(a-b)<1e-9,`${a} != ${b}`)
+ let p=globePoint(12,10,{latitude:12,longitude:10});near(p.x,0);near(p.y,0);near(p.depth,1)
+ p=globePoint(0,180,{latitude:0,longitude:0});near(p.depth,-1)
+@@ -9,6 +9,11 @@ p=globePoint(0,90,{latitude:0,longitude:0});near(p.x,1);near(p.depth,0)
+ p=globePoint(90,0,{latitude:0,longitude:0});near(p.y,1)
+ assert.deepEqual(rotateGlobe({latitude:80,longitude:170},30,20),{latitude:85,longitude:-160})
+ assert.deepEqual(rotateGlobe({latitude:-80,longitude:-170},-30,-20),{latitude:-85,longitude:160})
++const start={latitude:0,longitude:170};
++assert.deepEqual(globeRelease(start,0,0,0),start);assert.deepEqual(globeRelease(start,1,1,101),start);
++assert.deepEqual(globeRelease(start,10,10,0),{latitude:65,longitude:-125});
++const finish=globeRelease(start,.3,.2,0);assert.deepEqual(easedGlobeView(start,finish,1),finish);
++assert(Math.abs(easedGlobeView(start,finish,.5).latitude-finish.latitude)<Math.abs(easedGlobeView(start,finish,.1).latitude-finish.latitude));
+ assert(fs.statSync('public/yarn-earth.jpg').size>10000)
+ const world=fs.readFileSync('src/pages/WorldPage.tsx','utf8');assert(world.includes('q.isError ? []'));assert(world.includes('requested&&precise&&uid'))
+ const address=fs.readFileSync('src/components/ui/AddressForm.tsx','utf8');assert(address.includes('setSuggestion(result)'));assert(address.includes('Use this address'));assert(address.includes('controller.signal.aborted'))
+diff --git a/server/src/lib/catalogDeletion.ts b/server/src/lib/catalogDeletion.ts
+new file mode 100644
+index 0000000..29bce3b
+--- /dev/null
++++ b/server/src/lib/catalogDeletion.ts
+@@ -0,0 +1,14 @@
++import type { Transaction } from 'firebase-admin/firestore';
++import { db } from '../config/firebase';
++import { conflict } from './errors';
++
++/** Legacy orders store IDs inside item objects, not independently indexed arrays. */
++export async function assertNoOrderReferences(tx: Transaction, field: 'productId' | 'collectionId', id: string) {
++  const orders = await tx.get(db.collection('orders').select('items'));
++  if (orders.docs.some(doc => {
++    const items = doc.data().items;
++    return Array.isArray(items) && items.some(item => item?.[field] === id);
++  })) {
++    throw conflict('This record is referenced by an order. Archive it instead to preserve purchase and payment history.', 'CATALOG_ORDER_REFERENCE');
++  }
++}
+diff --git a/server/src/modules/authenticity/authenticity.service.ts b/server/src/modules/authenticity/authenticity.service.ts
+index 6f07b38..6b55707 100644
+--- a/server/src/modules/authenticity/authenticity.service.ts
++++ b/server/src/modules/authenticity/authenticity.service.ts
+@@ -31,20 +31,23 @@ export async function createCode(input: NewCode): Promise<AuthenticityCode> {
+     const code = authenticityCode();
+     const ref = codes.doc(code);
+     try {
+-      await ref.create({
+-        code,
+-        productId: input.productId ?? null,
+-        closetItemId: input.closetItemId ?? null,
+-        ownerUid: input.ownerUid ?? null,
+-        title: input.title,
+-        imageUrl: input.imageUrl,
+-        story: input.story,
+-        qrUrl: null,
+-        qrPath: null,
+-        status: 'unclaimed',
+-        claimedBy: null,
+-        claimedAt: null,
+-        createdAt: FieldValue.serverTimestamp(),
++      await db.runTransaction(async tx => {
++        if (input.productId && !(await tx.get(products.doc(input.productId))).exists) throw notFound('Piece not found');
++        tx.create(ref, {
++          code,
++          productId: input.productId ?? null,
++          closetItemId: input.closetItemId ?? null,
++          ownerUid: input.ownerUid ?? null,
++          title: input.title,
++          imageUrl: input.imageUrl,
++          story: input.story,
++          qrUrl: null,
++          qrPath: null,
++          status: 'unclaimed',
++          claimedBy: null,
++          claimedAt: null,
++          createdAt: FieldValue.serverTimestamp(),
++        });
+       });
+     } catch (err) {
+       if ((err as { code?: number }).code === 6) continue; // ALREADY_EXISTS → generate another code
+diff --git a/server/src/modules/collections/collections.routes.ts b/server/src/modules/collections/collections.routes.ts
+index 5311f45..3929bd0 100644
+--- a/server/src/modules/collections/collections.routes.ts
++++ b/server/src/modules/collections/collections.routes.ts
+@@ -4,7 +4,7 @@ import { asyncHandler } from '../../lib/asyncHandler';
+ import { audit } from '../../lib/audit';
+ import { created, ok } from '../../lib/response';
+ import { authenticate, optionalAuth } from '../../middleware/authenticate';
+-import { can, requirePermission } from '../../middleware/authorize';
++import { can, requirePermission, requireRole } from '../../middleware/authorize';
+ import { validate } from '../../middleware/validate';
+ import * as collections from './collections.service';
+ 
+@@ -111,7 +111,7 @@ router.post(
+ router.delete(
+   '/:id',
+   authenticate,
+-  requirePermission('collections:write'),
++  requireRole('owner', 'admin'),
+   asyncHandler(async (req, res) => {
+     await collections.remove(req.params.id);
+     audit(req.user, 'collection.delete', 'collection', req.params.id);
+diff --git a/server/src/modules/collections/collections.service.ts b/server/src/modules/collections/collections.service.ts
+index ed8e46c..3f42e03 100644
+--- a/server/src/modules/collections/collections.service.ts
++++ b/server/src/modules/collections/collections.service.ts
+@@ -2,6 +2,7 @@ import type { DocumentSnapshot } from 'firebase-admin/firestore';
+ import { FieldValue, db } from '../../config/firebase';
+ import { badRequest, conflict, forbidden, notFound } from '../../lib/errors';
+ import { compareValues, snapToObject, toTimestamp } from '../../lib/firestore';
++import { assertNoOrderReferences } from '../../lib/catalogDeletion';
+ import { uniqueSlug } from '../../lib/slug';
+ import type { ArchiveReason, Collection, CollectionStatus, Product } from '../../types/models';
+ 
+@@ -238,10 +239,17 @@ export async function archiveExpired(): Promise<string[]> {
+ 
+ export async function remove(id: string): Promise<void> {
+   const ref = collections.doc(id);
+-  const snap = await ref.get();
+-  if (!snap.exists) throw notFound('Collection not found');
+-  if (snap.data()?.status !== 'draft') throw conflict('Only draft collections can be deleted. Archive it instead.', 'INVALID_STATE');
+-  const pieces = await products.where('collectionId', '==', id).limit(1).get();
+-  if (!pieces.empty) throw conflict('Remove or move this collection\'s pieces first', 'COLLECTION_NOT_EMPTY');
+-  await ref.delete();
++  await db.runTransaction(async tx => {
++    const snap = await tx.get(ref);
++    if (!snap.exists) throw notFound('Collection not found');
++    const pieces = await tx.get(products.where('collectionId', '==', id).limit(1));
++    if (!pieces.empty) throw conflict('Move or delete all pieces in this collection first. No pieces are deleted automatically.', 'COLLECTION_NOT_EMPTY');
++    await assertNoOrderReferences(tx, 'collectionId', id);
++    const landing = db.collection('siteConfig').doc('landing');
++    const config = await tx.get(landing);
++    if (config.data()?.featuredCollectionId === id) {
++      tx.update(landing, { featuredCollectionId: null, updatedAt: FieldValue.serverTimestamp() });
++    }
++    tx.delete(ref);
++  });
+ }
+diff --git a/server/src/modules/orders/orders.service.ts b/server/src/modules/orders/orders.service.ts
+index bad2c47..b33676b 100644
+--- a/server/src/modules/orders/orders.service.ts
++++ b/server/src/modules/orders/orders.service.ts
+@@ -37,106 +37,101 @@ export async function createOrder(user: AuthUser, input: CreateOrderInput): Prom
+   const { requestId, ...body } = input;
+   const ref = requestId ? orders.doc(createHash('sha256').update(`${user.uid}:${requestId}`).digest('hex')) : orders.doc();
+   const fingerprint = createHash('sha256').update(JSON.stringify(body)).digest('hex');
+-  const existing = await ref.get();
+-  if (existing.exists) {
+-    if (existing.data()?.requestFingerprint !== fingerprint) throw conflict('Order request was already used for different details', 'IDEMPOTENCY_CONFLICT');
+-    return snapToObject<Order>(existing);
+-  }
+-  const qty = quantities(input.items);
+-  const productIds = [...qty.keys()];
++  await db.runTransaction(async (tx) => {
++    const existing = await tx.get(ref);
++    if (existing.exists) {
++      if (existing.data()?.requestFingerprint !== fingerprint) throw conflict('Order request was already used for different details', 'IDEMPOTENCY_CONFLICT');
++      return;
++    }
++    const qty = quantities(input.items);
++    const productIds = [...qty.keys()];
+ 
+-  const productSnaps = await db.getAll(...productIds.map((id) => products.doc(id)));
+-  const productById = new Map<string, Product>();
+-  productSnaps.forEach((s) => {
+-    if (s.exists) productById.set(s.id, snapToObject<Product>(s));
+-  });
+-  const missing = productIds.filter((id) => !productById.has(id));
+-  if (missing.length) throw notFound(`Piece not found: ${missing.join(', ')}`, 'PRODUCT_NOT_FOUND');
+-
+-  const collectionIds = [...new Set([...productById.values()].map((p) => p.collectionId).filter((x): x is string => !!x))];
+-  const collectionById = new Map<string, Collection>();
+-  if (collectionIds.length) {
+-    const snaps = await db.getAll(...collectionIds.map((id) => collections.doc(id)));
+-    snaps.forEach((s) => {
+-      if (s.exists) collectionById.set(s.id, snapToObject<Collection>(s));
++    const productSnaps = await tx.getAll(...productIds.map((id) => products.doc(id)));
++    const productById = new Map<string, Product>();
++    productSnaps.forEach((s) => {
++      if (s.exists) productById.set(s.id, snapToObject<Product>(s));
+     });
+-  }
+-
+-  for (const [productId, wanted] of qty) {
+-    const p = productById.get(productId)!;
+-    if (p.status === 'draft') throw notFound(`Piece not found: ${productId}`, 'PRODUCT_NOT_FOUND');
++    const missing = productIds.filter((id) => !productById.has(id));
++    if (missing.length) throw notFound(`Piece not found: ${missing.join(', ')}`, 'PRODUCT_NOT_FOUND');
++
++    const collectionIds = [...new Set([...productById.values()].map((p) => p.collectionId).filter((x): x is string => !!x))];
++    const collectionById = new Map<string, Collection>();
++    if (collectionIds.length) {
++      const snaps = await tx.getAll(...collectionIds.map((id) => collections.doc(id)));
++      snaps.forEach((s) => {
++        if (s.exists) collectionById.set(s.id, snapToObject<Collection>(s));
++      });
++    }
+ 
+-    if (p.collectionId) {
+-      const c = collectionById.get(p.collectionId);
+-      if (!c || c.status === 'draft') throw notFound(`Piece not found: ${productId}`, 'PRODUCT_NOT_FOUND');
+-      if (!collectionsService.isOrderable(c)) {
+-        if (c.status === 'active' && collectionsService.availabilityOf(c) === 'upcoming') {
+-          throw conflict(`"${c.title}" is not open for orders yet.`, 'COLLECTION_NOT_LIVE', { collectionId: c.id });
++    for (const [productId, wanted] of qty) {
++      const p = productById.get(productId)!;
++      if (p.status === 'draft') throw notFound(`Piece not found: ${productId}`, 'PRODUCT_NOT_FOUND');
++
++      if (p.collectionId) {
++        const c = collectionById.get(p.collectionId);
++        if (!c || c.status === 'draft') throw notFound(`Piece not found: ${productId}`, 'PRODUCT_NOT_FOUND');
++        if (!collectionsService.isOrderable(c)) {
++          if (c.status === 'active' && collectionsService.availabilityOf(c) === 'upcoming') {
++            throw conflict(`"${c.title}" is not open for orders yet.`, 'COLLECTION_NOT_LIVE', { collectionId: c.id });
++          }
++          throw conflict(
++            `"${c.title}" has been archived and can no longer be ordered. Use the help button if you need assistance.`,
++            'COLLECTION_ARCHIVED',
++            { collectionId: c.id, showHelp: true },
++          );
+         }
+-        throw conflict(
+-          `"${c.title}" has been archived and can no longer be ordered. Use the help button if you need assistance.`,
+-          'COLLECTION_ARCHIVED',
+-          { collectionId: c.id, showHelp: true },
+-        );
+       }
+-    }
+ 
+-    if (p.status === 'sold_out' || p.stock <= 0) throw conflict(`"${p.title}" is sold out.`, 'SOLD_OUT', { productId });
+-    if (p.status !== 'active') throw conflict(`"${p.title}" is not available.`, 'PRODUCT_UNAVAILABLE', { productId });
+-    if (wanted > p.stock) {
+-      throw conflict(`Only ${p.stock} of "${p.title}" left.`, 'INSUFFICIENT_STOCK', { productId, available: p.stock });
++      if (p.status === 'sold_out' || p.stock <= 0) throw conflict(`"${p.title}" is sold out.`, 'SOLD_OUT', { productId });
++      if (p.status !== 'active') throw conflict(`"${p.title}" is not available.`, 'PRODUCT_UNAVAILABLE', { productId });
++      if (wanted > p.stock) {
++        throw conflict(`Only ${p.stock} of "${p.title}" left.`, 'INSUFFICIENT_STOCK', { productId, available: p.stock });
++      }
+     }
+-  }
+ 
+-  const items: OrderItem[] = input.items.map((line) => {
+-    const p = productById.get(line.productId)!;
+-    if (p.sizes.length > 0) {
+-      if (!line.size || !p.sizes.includes(line.size)) {
+-        throw conflict(`Choose a size for "${p.title}": ${p.sizes.join(', ')}`, 'SIZE_REQUIRED', { productId: p.id, sizes: p.sizes });
++    const items: OrderItem[] = input.items.map((line) => {
++      const p = productById.get(line.productId)!;
++      if (p.sizes.length > 0) {
++        if (!line.size || !p.sizes.includes(line.size)) {
++          throw conflict(`Choose a size for "${p.title}": ${p.sizes.join(', ')}`, 'SIZE_REQUIRED', { productId: p.id, sizes: p.sizes });
++        }
++      } else if (line.size) {
++        throw conflict(`"${p.title}" does not come in sizes`, 'SIZE_NOT_APPLICABLE', { productId: p.id });
+       }
+-    } else if (line.size) {
+-      throw conflict(`"${p.title}" does not come in sizes`, 'SIZE_NOT_APPLICABLE', { productId: p.id });
+-    }
+-    return {
+-      productId: p.id,
+-      collectionId: p.collectionId,
+-      title: p.title,
+-      imageUrl: p.imageUrls[0] ?? null,
+-      size: line.size ?? null,
+-      quantity: line.quantity,
+-      unitPriceNgn: p.priceNgn,
+-    };
+-  });
++      return {
++        productId: p.id,
++        collectionId: p.collectionId,
++        title: p.title,
++        imageUrl: p.imageUrls[0] ?? null,
++        size: line.size ?? null,
++        quantity: line.quantity,
++        unitPriceNgn: p.priceNgn,
++      };
++    });
+ 
+-  const subtotalNgn = items.reduce((sum, i) => sum + i.unitPriceNgn * i.quantity, 0);
+-  const shippingFeeNgn = env.SHIPPING_FLAT_FEE_NGN;
+-
+-  const newOrder = {
+-    requestFingerprint: fingerprint,
+-    orderNumber: orderNumber(),
+-    userId: user.uid,
+-    userEmail: user.email,
+-    items,
+-    subtotalNgn,
+-    shippingFeeNgn,
+-    totalNgn: subtotalNgn + shippingFeeNgn,
+-    currency: 'NGN',
+-    shippingAddress: input.shippingAddress,
+-    notes: input.notes ?? null,
+-    status: 'pending_payment',
+-    paymentStatus: 'unpaid',
+-    paymentReference: null,
+-    stockDeducted: false,
+-    paidAt: null,
+-    createdAt: FieldValue.serverTimestamp(),
+-    updatedAt: FieldValue.serverTimestamp(),
+-  };
+-  await db.runTransaction(async (tx) => {
+-    const existing = await tx.get(ref);
+-    if (existing.exists) {
+-      if (existing.data()?.requestFingerprint !== fingerprint) throw conflict('Order request was already used for different details', 'IDEMPOTENCY_CONFLICT');
+-      return;
+-    }
++    const subtotalNgn = items.reduce((sum, i) => sum + i.unitPriceNgn * i.quantity, 0);
++    const shippingFeeNgn = env.SHIPPING_FLAT_FEE_NGN;
++
++    const newOrder = {
++      requestFingerprint: fingerprint,
++      orderNumber: orderNumber(),
++      userId: user.uid,
++      userEmail: user.email,
++      items,
++      subtotalNgn,
++      shippingFeeNgn,
++      totalNgn: subtotalNgn + shippingFeeNgn,
++      currency: 'NGN',
++      shippingAddress: input.shippingAddress,
++      notes: input.notes ?? null,
++      status: 'pending_payment',
++      paymentStatus: 'unpaid',
++      paymentReference: null,
++      stockDeducted: false,
++      paidAt: null,
++      createdAt: FieldValue.serverTimestamp(),
++      updatedAt: FieldValue.serverTimestamp(),
++    };
+     tx.set(ref, newOrder);
+   });
+   return snapToObject<Order>(await ref.get());
+diff --git a/server/src/modules/products/products.routes.ts b/server/src/modules/products/products.routes.ts
+index 8addcff..50640ae 100644
+--- a/server/src/modules/products/products.routes.ts
++++ b/server/src/modules/products/products.routes.ts
+@@ -4,7 +4,7 @@ import { asyncHandler } from '../../lib/asyncHandler';
+ import { audit } from '../../lib/audit';
+ import { created, ok } from '../../lib/response';
+ import { authenticate, optionalAuth } from '../../middleware/authenticate';
+-import { can, requirePermission } from '../../middleware/authorize';
++import { can, requirePermission, requireRole } from '../../middleware/authorize';
+ import { validate } from '../../middleware/validate';
+ import * as products from './products.service';
+ 
+@@ -99,7 +99,7 @@ router.patch(
+ router.delete(
+   '/:id',
+   authenticate,
+-  requirePermission('products:write'),
++  requireRole('owner', 'admin'),
+   asyncHandler(async (req, res) => {
+     await products.remove(req.params.id);
+     audit(req.user, 'product.delete', 'product', req.params.id);
+diff --git a/server/src/modules/products/products.service.ts b/server/src/modules/products/products.service.ts
+index b50203b..74516a0 100644
+--- a/server/src/modules/products/products.service.ts
++++ b/server/src/modules/products/products.service.ts
+@@ -2,6 +2,7 @@ import type { DocumentSnapshot } from 'firebase-admin/firestore';
+ import { FieldValue, db } from '../../config/firebase';
+ import { badRequest, conflict, forbidden, notFound } from '../../lib/errors';
+ import { compareValues, snapToObject, toTimestamp } from '../../lib/firestore';
++import { assertNoOrderReferences } from '../../lib/catalogDeletion';
+ import { uniqueSlug } from '../../lib/slug';
+ import type { Collection, Product, ProductStatus } from '../../types/models';
+ import { availabilityOf, isOrderable } from '../collections/collections.service';
+@@ -136,33 +137,32 @@ function normalizeStatus(status: ProductStatus, stock: number): ProductStatus {
+   return status;
+ }
+ 
+-async function assertCollectionExists(id: string | null | undefined) {
+-  if (!id) return;
+-  const snap = await collections.doc(id).get();
+-  if (!snap.exists) throw badRequest('collectionId does not match any collection', undefined, 'UNKNOWN_COLLECTION');
+-}
+-
+ export async function create(input: ProductInput, actorUid: string): Promise<ProductView> {
+-  await assertCollectionExists(input.collectionId);
+   const slug = await uniqueSlug(products, input.slug ?? input.title);
+-  const ref = await products.add({
+-    collectionId: input.collectionId,
+-    slug,
+-    title: input.title,
+-    story: input.story,
+-    priceNgn: input.priceNgn,
+-    currency: 'NGN',
+-    colorName: input.colorName,
+-    colorHex: input.colorHex,
+-    sizes: input.sizes,
+-    imageUrls: input.imageUrls,
+-    stock: input.stock,
+-    status: normalizeStatus(input.status, input.stock),
+-    archivedByCollectionId: null,
+-    releaseAt: toTimestamp(input.releaseAt),
+-    createdBy: actorUid,
+-    createdAt: FieldValue.serverTimestamp(),
+-    updatedAt: FieldValue.serverTimestamp(),
++  const ref = products.doc();
++  await db.runTransaction(async tx => {
++    if (input.collectionId && !(await tx.get(collections.doc(input.collectionId))).exists) {
++      throw badRequest('collectionId does not match any collection', undefined, 'UNKNOWN_COLLECTION');
++    }
++    tx.create(ref, {
++      collectionId: input.collectionId,
++      slug,
++      title: input.title,
++      story: input.story,
++      priceNgn: input.priceNgn,
++      currency: 'NGN',
++      colorName: input.colorName,
++      colorHex: input.colorHex,
++      sizes: input.sizes,
++      imageUrls: input.imageUrls,
++      stock: input.stock,
++      status: normalizeStatus(input.status, input.stock),
++      archivedByCollectionId: null,
++      releaseAt: toTimestamp(input.releaseAt),
++      createdBy: actorUid,
++      createdAt: FieldValue.serverTimestamp(),
++      updatedAt: FieldValue.serverTimestamp(),
++    });
+   });
+   return get(ref.id, true);
+ }
+@@ -205,8 +205,12 @@ export async function update(id: string, patch: Partial<ProductInput>): Promise<
+ 
+ export async function remove(id: string): Promise<void> {
+   const ref = products.doc(id);
+-  const snap = await ref.get();
+-  if (!snap.exists) throw notFound('Piece not found');
+-  if (snap.data()?.status !== 'draft') throw conflict('Only draft pieces can be deleted. Archive it instead.', 'INVALID_STATE');
+-  await ref.delete();
++  await db.runTransaction(async tx => {
++    const snap = await tx.get(ref);
++    if (!snap.exists) throw notFound('Piece not found');
++    const codes = await tx.get(db.collection('authenticityCodes').where('productId', '==', id).limit(1));
++    if (!codes.empty) throw conflict('This piece has authenticity codes. Archive it instead to keep verification and closet records valid.', 'PRODUCT_HAS_AUTHENTICITY');
++    await assertNoOrderReferences(tx, 'productId', id);
++    tx.delete(ref);
++  });
+ }
+diff --git a/server/src/modules/site/site.routes.ts b/server/src/modules/site/site.routes.ts
+index 746680e..050f8bf 100644
+--- a/server/src/modules/site/site.routes.ts
++++ b/server/src/modules/site/site.routes.ts
+@@ -25,7 +25,7 @@ const landingBody = z
+     heroPosterUrl: z.string().url().nullable().optional(),
+     headline: z.string().trim().min(1).max(120).optional(),
+     subheadline: z.string().trim().max(240).nullable().optional(),
+-    featuredCollectionId: z.string().nullable().optional(),
++    featuredCollectionId: z.string().min(1).nullable().optional(),
+   })
+   .strict();
+ 
+diff --git a/server/src/modules/site/site.service.ts b/server/src/modules/site/site.service.ts
+index 7986b61..0bed4a0 100644
+--- a/server/src/modules/site/site.service.ts
++++ b/server/src/modules/site/site.service.ts
+@@ -1,4 +1,5 @@
+ import { FieldValue, db } from '../../config/firebase';
++import { badRequest } from '../../lib/errors';
+ import { snapToObject } from '../../lib/firestore';
+ 
+ const doc = db.collection('siteConfig').doc('landing');
+@@ -37,6 +38,12 @@ export async function getLanding(): Promise<LandingConfig & { navigation: typeof
+ }
+ 
+ export async function updateLanding(patch: Partial<LandingConfig>): Promise<LandingConfig & { navigation: typeof NAVIGATION }> {
+-  await doc.set({ ...patch, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
++  await db.runTransaction(async tx => {
++    if (patch.featuredCollectionId !== undefined && patch.featuredCollectionId !== null) {
++      const collection = await tx.get(db.collection('collections').doc(patch.featuredCollectionId));
++      if (!collection.exists) throw badRequest('Featured collection no longer exists', undefined, 'UNKNOWN_COLLECTION');
++    }
++    tx.set(doc, { ...patch, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
++  });
+   return getLanding();
+ }
+diff --git a/server/tests/catalog-restoration.test.cjs b/server/tests/catalog-restoration.test.cjs
+index 7dcd4d8..a52c237 100644
+--- a/server/tests/catalog-restoration.test.cjs
++++ b/server/tests/catalog-restoration.test.cjs
+@@ -7,13 +7,13 @@ const { execFileSync } = require('node:child_process')
+ let ts; try { ts = require('typescript') } catch { ts = require(path.join(execFileSync('npm',['root','-g'],{encoding:'utf8'}).trim(),'typescript')) }
+ const oldLoad = Module._load, oldTs = require.extensions['.ts']
+ require.extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,file)
+-const rows = {collections:new Map(), products:new Map()}
++const rows = {collections:new Map(), products:new Map(), orders:new Map(), authenticityCodes:new Map(), siteConfig:new Map()}
+ const old = '2000-01-01T00:00:00.000Z', future='2099-01-01T00:00:00.000Z', later='2099-02-01T00:00:00.000Z'
+ const snapshot = (group,id) => {const value=rows[group].get(id);return {id,ref:new Ref(group,id),exists:value!==undefined,data:()=>structuredClone(value)}}
+ class Ref {constructor(group,id){this.group=group;this.id=id} async get(){return snapshot(this.group,this.id)}}
+-class Query {constructor(group,filters=[]){this.group=group;this.filters=filters}doc(id){return new Ref(this.group,id)}where(f,op,v){return new Query(this.group,[...this.filters,[f,op,v]])}limit(){return this}async get(){const docs=[...rows[this.group]].filter(([id,row])=>this.filters.every(([f,op,v])=>op==='=='?row[f]===v:v.includes(row[f]))).map(([id])=>snapshot(this.group,id));return {docs,empty:!docs.length}}}
++class Query {constructor(group,filters=[]){this.group=group;this.filters=filters}doc(id){return new Ref(this.group,id)}where(f,op,v){return new Query(this.group,[...this.filters,[f,op,v]])}limit(){return this}select(){return this}async get(){const docs=[...rows[this.group]].filter(([id,row])=>this.filters.every(([f,op,v])=>op==='=='?row[f]===v:v.includes(row[f]))).map(([id])=>snapshot(this.group,id));return {docs,empty:!docs.length}}}
+ let beforeNextTx
+-const db={collection:g=>new Query(g),getAll:(...refs)=>Promise.all(refs.map(r=>r.get())),async runTransaction(fn){if(beforeNextTx){const hook=beforeNextTx;beforeNextTx=null;hook()}const writes=[];let writeStarted=false;const result=await fn({get:r=>{assert(!writeStarted,'all reads must precede writes');return r.get()},update:(r,p)=>{writeStarted=true;writes.push([r,p])}});for(const [r,p] of writes)rows[r.group].set(r.id,{...rows[r.group].get(r.id),...p});return result}}
++const db={collection:g=>new Query(g),getAll:(...refs)=>Promise.all(refs.map(r=>r.get())),async runTransaction(fn){if(beforeNextTx){const hook=beforeNextTx;beforeNextTx=null;hook()}const writes=[];let writeStarted=false;const result=await fn({get:r=>{assert(!writeStarted,'all reads must precede writes');return r.get()},update:(r,p)=>{writeStarted=true;writes.push([r,p])},delete:r=>{writeStarted=true;writes.push([r,null])}});for(const [r,p] of writes)if(p===null)rows[r.group].delete(r.id);else rows[r.group].set(r.id,{...rows[r.group].get(r.id),...p});return result}}
+ Module._load=function(request){if(request.endsWith('/config/firebase'))return {db,FieldValue:{serverTimestamp:()=>new Date().toISOString()}};if(request.endsWith('/lib/firestore'))return {snapToObject:s=>({id:s.id,...s.data()}),toTimestamp:v=>v??null,compareValues:(a,b)=>a===b?0:a<b?-1:1};if(request.endsWith('/lib/slug'))return {uniqueSlug:async(_,s)=>s};return oldLoad.apply(this,arguments)}
+ const c=require('../src/modules/collections/collections.service.ts'), p=require('../src/modules/products/products.service.ts')
+ const col=(id,patch={})=>rows.collections.set(id,{title:id,slug:id,coverImageUrl:'https://example.invalid/cover.jpg',status:'active',availableFrom:null,availableUntil:old,...patch})
+@@ -37,6 +37,17 @@ async function main(){
+  col('no-cover',{status:'archived',coverImageUrl:null});await assert.rejects(c.update('no-cover',{availableUntil:future}),e=>e.code==='COVER_REQUIRED');assert.equal(state('collections','no-cover').availableUntil,old)
+  col('upcoming',{status:'archived',availableFrom:'2098-12-31T00:00:00.000Z'});await assert.rejects(c.update('upcoming',{availableUntil:'2098-01-01T00:00:00.000Z'}),e=>e.status===400);const upcoming=await c.update('upcoming',{availableUntil:future});assert.equal(upcoming.availability,'upcoming');assert.equal(upcoming.orderable,false)
+  col('sold-out',{availableUntil:future});piece('s','sold-out','sold_out',0);assert.equal(await c.archiveIfSoldOut('sold-out'),true);assert.equal(state('collections','sold-out').archiveReason,'sold_out');assert.equal(await c.archiveIfSoldOut('sold-out'),false)
++ // Deletion works in each status only when references are absent.
++ for (const status of ['draft','active','sold_out','archived']) {piece('delete-'+status,null,status,1);await p.remove('delete-'+status);assert(!rows.products.has('delete-'+status))}
++ for (const status of ['draft','active','archived']) {col('delete-'+status,{status});await c.remove('delete-'+status);assert(!rows.collections.has('delete-'+status))}
++ col('nonempty');piece('linked','nonempty','archived',0);await assert.rejects(c.remove('nonempty'),e=>e.code==='COLLECTION_NOT_EMPTY');assert(rows.products.has('linked'));assert(rows.collections.has('nonempty'))
++ rows.orders.set('legacy-order',{status:'pending_payment',items:[{productId:'linked',collectionId:'nonempty'}]});await assert.rejects(p.remove('linked'),e=>e.code==='CATALOG_ORDER_REFERENCE');await p.update('linked',{collectionId:null});await assert.rejects(c.remove('nonempty'),e=>e.code==='CATALOG_ORDER_REFERENCE');rows.orders.clear();
++ for(const status of ['claimed','unclaimed']){rows.authenticityCodes.set('qr',{productId:'linked',status});await assert.rejects(p.remove('linked'),e=>e.code==='PRODUCT_HAS_AUTHENTICITY')};rows.authenticityCodes.clear();await p.remove('linked');
++ rows.siteConfig.set('landing',{featuredCollectionId:'nonempty',headline:'Keep'});await c.remove('nonempty');assert.equal(rows.siteConfig.get('landing').featuredCollectionId,null);assert.equal(rows.siteConfig.get('landing').headline,'Keep');await assert.rejects(c.remove('nonempty'),e=>e.status===404);await assert.rejects(p.remove('linked'),e=>e.status===404);
++ // Real authorization middleware: only owner and admin pass.
++ const {requireRole}=require('../src/middleware/authorize.ts');for(const role of ['owner','admin','manager','editor','support','customer']){let error;requireRole('owner','admin')({user:{role}},null,e=>error=e);assert.equal(!!error,!['owner','admin'].includes(role))}
++ for(const entity of ['products','collections']) {const route=fs.readFileSync(path.join(__dirname,'../src/modules',entity,entity+'.routes.ts'),'utf8');assert(/router\.delete\(\s*'\/:id',\s*authenticate,\s*requireRole\('owner', 'admin'\)/.test(route))}
++ console.log('Catalog deletion: all statuses, linked records, legacy order references, authenticity, featured cleanup, missing IDs and role checks passed.');
+  console.log('Catalog restoration: automatic archive, date extension, explicit restore, legacy opt-in, provenance, stock, parent guards, draft guard, stale job and availability checks passed.')
+ }
+ main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{Module._load=oldLoad;require.extensions['.ts']=oldTs})

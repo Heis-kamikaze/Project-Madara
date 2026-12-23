@@ -44,4 +44,4 @@ export const useArchiveCollection = () =>
   useApiMutation((id: string) => api.post<Collection>(`/collections/${id}/archive`), refresh)
 
 export const useDeleteCollection = () =>
-  useApiMutation((id: string) => api.del<{ deleted: boolean }>(`/collections/${id}`), refresh)
+  useApiMutation((id: string) => api.del<{ deleted: boolean }>(`/collections/${id}`), [...refresh, ['site']])

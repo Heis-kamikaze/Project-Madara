@@ -1,3 +1,4 @@
+import { useAuth } from '../../auth/useAuth'
 import '../../styles/admin-actions.css'
 import { DeleteAction } from '../../components/ui/AdminRecord'
 import { atelierConfirm } from '../../lib/atelierConfirm'
@@ -16,6 +17,8 @@ export default function AdminCollectionsPage() {
   const archive = useArchiveCollection()
   const remove = useDeleteCollection()
   const restore = useUpdateCollection()
+  const { me } = useAuth()
+  const canDelete = me?.role === 'owner' || me?.role === 'admin'
   const pending = publish.isPending || archive.isPending || remove.isPending || restore.isPending
 
   return (
@@ -57,7 +60,6 @@ export default function AdminCollectionsPage() {
                     <button type="button" className="admin-row-action" disabled={pending} onClick={() => publish.mutate(c.id)}>
                       Publish
                     </button>
-                    <DeleteAction name={c.title} pending={pending} onDelete={()=>remove.mutate(c.id)} detail="Only empty draft collections can be deleted. This cannot be undone."/>
                   </>
                 ) : null}
                 {c.status === 'active' ? (
@@ -74,6 +76,7 @@ export default function AdminCollectionsPage() {
                     }}>Restore</button>
                   )
                 ) : null}
+                {canDelete && <DeleteAction name={c.title} pending={pending} onDelete={()=>remove.mutate(c.id)} detail="Permanently removes an empty collection without order history. Move or delete its pieces first. If featured, the landing selection is cleared. This cannot be undone."/>}
               </div></td>
             </tr>
           ))}

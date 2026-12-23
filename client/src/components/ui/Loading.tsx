@@ -3,6 +3,18 @@ import type { ReactNode } from "react";
 export type SkeletonVariant =
   | "rows"
   | "cards"
+  | "collection-cards"
+  | "inbox"
+  | "order-list"
+  | "consultation-list"
+  | "auth-form"
+  | "consultation-form"
+  | "support-page"
+  | "article"
+  | "collaborations"
+  | "admin-piece-map"
+  | "registry-records"
+  | "upload-preview"
   | "portraits"
   | "exhibits"
   | "feed"
@@ -97,6 +109,7 @@ export default function Loading({
 }) {
   let body: ReactNode;
   switch (variant) {
+    case "collection-cards":
     case "cards":
     case "portraits":
     case "exhibits":
@@ -118,7 +131,7 @@ export default function Loading({
               className={
                 rail
                   ? "w-[42vw] max-w-[190px] flex-none space-y-3 lg:w-[230px] lg:max-w-none"
-                  : "min-w-0 space-y-3"
+                  : "min-w-0 atelier-gallery-card"
               }
             >
               <SkeletonBlock
@@ -128,7 +141,7 @@ export default function Loading({
                     : "aspect-[4/5] w-full"
                 }
               />
-              <Lines />
+              {variant === "exhibits" ? <div className="mt-4 space-y-2"><SkeletonBlock className="h-7 w-3/4"/><Lines/><SkeletonBlock className="h-3 w-24"/></div> : variant === "portraits" ? <div className="mt-1.5 space-y-1"><SkeletonBlock className="h-6 w-4/5"/><SkeletonBlock className="h-3 w-1/2"/><div className="hidden lg:block"><Lines/></div></div> : <div className="space-y-1"><SkeletonBlock className="catalog-title-skeleton w-4/5"/><SkeletonBlock className={variant === "collection-cards" ? "h-3 w-2/3" : "h-4 w-1/3"}/></div>}
             </div>
           ))}
         </div>
@@ -137,15 +150,46 @@ export default function Loading({
     }
     case "feed":
       body = (
-        <div className="space-y-5 lg:max-w-2xl">
+        <div className="mt-5 divide-y divide-line lg:max-w-2xl">
           {repeat(count ?? 2).map((i) => (
-            <div key={i} className="space-y-3">
+            <div key={i} className="space-y-2 py-4 first:pt-0">
               <SkeletonBlock className="h-[140px] w-full lg:h-[240px]" />
-              <Lines />
+              <SkeletonBlock className="h-6 w-3/4"/><SkeletonBlock className="h-3 w-2/5"/><Lines />
             </div>
           ))}
         </div>
       );
+      break;
+    case "inbox":
+      body = <div className="mt-2 divide-y divide-line">{repeat(count ?? 4).map(i => <div key={i} className="flex items-start gap-3 py-4"><SkeletonBlock className="mt-4 size-1.5 flex-none rounded-full"/><SkeletonBlock className="size-[34px] flex-none rounded-full"/><div className="min-w-0 flex-1 space-y-2"><SkeletonBlock className="h-4 w-3/4"/><SkeletonBlock className="h-3 w-full"/><SkeletonBlock className="h-3 w-2/3"/><div className="flex gap-3"><SkeletonBlock className="h-3 w-16"/><SkeletonBlock className="h-3 w-12"/></div></div><SkeletonBlock className="h-3 w-10 flex-none"/></div>)}</div>;
+      break;
+    case "order-list":
+    case "consultation-list":
+      body = <div className={`divide-y divide-line ${variant === 'consultation-list' ? 'mt-4' : ''}`}>{repeat(count ?? 4).map(i => <div key={i} className="flex items-center justify-between gap-3 py-3.5"><div className="min-w-0 flex-1 space-y-1"><SkeletonBlock className="h-4 w-32 max-w-full"/><SkeletonBlock className="h-3 w-24 max-w-full"/></div><div className="flex-none space-y-1">{variant === 'order-list' && <SkeletonBlock className="ml-auto h-4 w-16"/>}<SkeletonBlock className="ml-auto h-5 w-20"/></div></div>)}</div>;
+      break;
+    case "auth-form":
+      body = <section className="mx-auto max-w-sm pt-4 lg:pt-12 space-y-4"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-8 w-3/4"/><Lines/>{repeat(count ?? 2).map(i => <div key={i} className="space-y-2"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-11 w-full"/></div>)}<SkeletonBlock className="h-11 w-full"/>{count !== 1 && <SkeletonBlock className="h-11 w-full"/>}<SkeletonBlock className="mx-auto h-3 w-40 max-w-full"/></section>;
+      break;
+    case "consultation-form":
+      body = <section className="mx-auto max-w-xl pt-2 lg:pt-6 space-y-4"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-8 w-3/4"/><Lines/>{repeat(2).map(i=><div key={i} className="space-y-2"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-11 w-full"/></div>)}<div className="flex flex-wrap gap-2">{repeat(6).map(i=><SkeletonBlock key={i} className="h-9 w-16"/>)}</div><SkeletonBlock className="h-28 w-full"/><SkeletonBlock className="h-16 w-full"/><SkeletonBlock className="h-11 w-full"/></section>;
+      break;
+    case "support-page":
+      body = <section className="mx-auto max-w-md pt-4 lg:pt-12"><div className="atelier-masthead space-y-3"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-10 w-32"/></div><div className="on-dark rounded-[18px] bg-dark-surface p-4 space-y-3"><SkeletonBlock className="h-5 w-28"/><Lines/><SkeletonBlock className="h-24 w-full"/><SkeletonBlock className="h-11 w-full"/><Loading variant="rows" count={2}/></div></section>;
+      break;
+    case "article":
+      body = <article className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-8 space-y-4"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-9 w-3/4"/>{repeat(3).map(i=><Lines key={i}/>)}<SkeletonBlock className="mt-8 h-7 w-1/2"/><Lines/><Lines/></article>;
+      break;
+    case "collaborations":
+      body = <section className="atelier-catalog pt-2 lg:pt-6"><div className="atelier-masthead space-y-3"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-10 w-56 max-w-full"/></div><SkeletonBlock className="h-3 w-16"/><div className="mt-2 max-w-md"><Lines/></div><SkeletonBlock className="mt-10 h-5 w-3/4 max-w-md"/></section>;
+      break;
+    case "registry-records":
+      body = <div className="space-y-3">{repeat(count ?? 3).map(i=><div key={i} className="rounded-lg border border-line bg-card p-4 space-y-2"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-4 w-3/4"/><SkeletonBlock className="h-3 w-40 max-w-full"/><SkeletonBlock className="h-3 w-2/3"/><SkeletonBlock className="h-9 w-32"/></div>)}</div>;
+      break;
+    case "upload-preview":
+      body = <div className="flex flex-wrap gap-3">{repeat(count ?? 1).map(i=><div key={i} className="w-24 space-y-1"><SkeletonBlock className="aspect-square w-24 rounded-md"/><SkeletonBlock className="h-3 w-12"/></div>)}</div>;
+      break;
+    case "admin-piece-map":
+      body = <div className="space-y-5"><Lines/><SkeletonBlock className="h-9 w-40"/><Loading variant="stats" count={3}/><div className="on-dark rounded-xl bg-dark-surface p-4"><SkeletonBlock className="h-6 w-2/3"/><Loading variant="map"/></div><div className="flex flex-wrap gap-2"><SkeletonBlock className="h-9 w-24"/><SkeletonBlock className="h-9 w-24"/></div><Loading variant="registry-records"/></div>;
       break;
     case "collection-pieces":
       body = <div className="collection-piece-grid">{repeat(count ?? 4).map(i => <div key={i} className="min-w-0 space-y-3"><SkeletonBlock className="aspect-[4/5] w-full"/><Lines/></div>)}</div>;
@@ -161,16 +205,16 @@ export default function Loading({
     case "detail":
       body = (
         <div
-          className="grid gap-6 lg:grid-cols-2 lg:gap-16"
+          className="atelier-product pt-1 lg:grid lg:grid-cols-2 lg:gap-16 lg:pt-6"
         >
-          <div><SkeletonBlock className="aspect-[4/5] w-full max-h-[78dvh]" /><div className="mt-3 flex gap-2">{repeat(3).map(i=><SkeletonBlock key={i} className="size-16"/>)}</div></div>
-          <div className="space-y-5 lg:self-center">
+          <div><SkeletonBlock className="aspect-[4/5] w-full" /><div className="mt-3 flex gap-2">{repeat(3).map(i=><SkeletonBlock key={i} className="size-16"/>)}</div></div>
+          <div className="atelier-product-details mt-6 space-y-5 lg:mt-0 lg:self-center">
             <SkeletonBlock className="h-3 w-1/4" />
-            <SkeletonBlock className="h-7 w-4/5" />
-            <SkeletonBlock className="h-5 w-1/3" />
+            <SkeletonBlock className="h-9 w-4/5 lg:h-14" />
+            <div className="flex justify-between gap-4"><SkeletonBlock className="h-6 w-1/3"/><SkeletonBlock className="h-6 w-24"/></div>
             <Lines />
             <Lines />
-            <SkeletonBlock className="h-10 w-3/4 rounded-[2px]" />
+            <SkeletonBlock className="h-11 w-full rounded-[2px] lg:w-44" />
           </div>
         </div>
       );
@@ -186,13 +230,13 @@ export default function Loading({
       break;
     case "order":
     case "bag":
-      body = <div className="mx-auto max-w-2xl space-y-5"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-8 w-1/2"/>{repeat(3).map(i=><div key={i} className="flex items-center gap-3 border-b border-line py-3"><SkeletonBlock className="h-20 w-16 flex-none"/><Lines/><SkeletonBlock className="h-4 w-16 flex-none"/></div>)}<div className="flex justify-between"><SkeletonBlock className="h-4 w-20"/><SkeletonBlock className="h-4 w-24"/></div>{variant==='order' ? <><SkeletonBlock className="mt-8 h-6 w-36"/><Lines/><Lines/></> : <SkeletonBlock className="h-11 w-full"/>}</div>;
+      body = <div className="mx-auto max-w-2xl space-y-5"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-8 w-1/2"/>{repeat(3).map(i=><div key={i} className="flex items-center gap-3 border-b border-line py-3"><SkeletonBlock className={variant==='order'?"h-[60px] w-12 flex-none":"h-[70px] w-14 flex-none lg:h-24 lg:w-20"}/><Lines/><SkeletonBlock className="h-4 w-16 flex-none"/></div>)}<div className="flex justify-between"><SkeletonBlock className="h-4 w-20"/><SkeletonBlock className="h-4 w-24"/></div>{variant==='order' ? <><SkeletonBlock className="mt-8 h-6 w-36"/><Lines/><Lines/></> : <SkeletonBlock className="h-11 w-full"/>}</div>;
       break;
     case "consultation":
       body = <div className="mx-auto max-w-xl space-y-4"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-8 w-2/3"/><SkeletonBlock className="h-5 w-24"/>{repeat(4).map(i=><Lines key={i}/>)}<SkeletonBlock className="h-10 w-32"/></div>;
       break;
     case "checkout":
-      body = <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-14"><SkeletonBlock className="h-9 w-1/2 lg:col-span-2"/><div className="space-y-4"><SkeletonBlock className="h-6 w-40"/>{repeat(6).map(i=><div key={i} className="space-y-2"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-11 w-full"/></div>)}<SkeletonBlock className="h-11 w-full"/></div><div className="space-y-4 border border-line p-4 self-start"><SkeletonBlock className="h-3 w-24"/>{repeat(3).map(i=><Lines key={i}/>)}<SkeletonBlock className="h-4 w-full"/></div></div>;
+      body = <div className="grid gap-6 pt-2 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-14 lg:gap-y-0 lg:pt-6"><SkeletonBlock className="h-9 w-1/2 lg:col-span-2 lg:mb-6"/><div className="space-y-4"><SkeletonBlock className="h-6 w-40"/>{repeat(6).map(i=><div key={i} className="space-y-2"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-11 w-full"/></div>)}<SkeletonBlock className="h-11 w-full"/></div><div className="space-y-4 border border-line p-4 self-start"><SkeletonBlock className="h-3 w-24"/>{repeat(3).map(i=><Lines key={i}/>)}<SkeletonBlock className="h-4 w-full"/></div></div>;
       break;
     case "closet":
       body = <section className="closet-v6"><header className="closet-masthead"><div className="space-y-3"><SkeletonBlock className="h-3 w-28"/><SkeletonBlock className="closet-title-placeholder"/><SkeletonBlock className="h-4 w-full max-w-[340px]"/></div><div className="closet-metrics">{repeat(3).map(i=><div key={i} className="space-y-2"><SkeletonBlock className="h-3 w-12"/><SkeletonBlock className="h-8 w-10"/></div>)}</div></header><div className="closet-toolbar"><div className="closet-filters">{repeat(3).map(i=><SkeletonBlock key={i} className="h-10 w-24 max-w-full"/>)}</div><SkeletonBlock className="h-3 w-14"/></div><div className="closet-grid">{repeat(count??3).map(i=><div key={i} className="closet-card"><SkeletonBlock className="aspect-[4/5] w-full"/><div className="closet-card-copy space-y-3"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-7 w-4/5"/><div className="flex justify-between gap-2"><SkeletonBlock className="h-6 w-16"/><SkeletonBlock className="h-4 w-20"/></div><SkeletonBlock className="h-3 w-24"/></div></div>)}</div><aside className="closet-auth"><div className="space-y-3"><SkeletonBlock className="h-3 w-28"/><SkeletonBlock className="h-10 w-48"/><Lines/></div><div className="space-y-3"><SkeletonBlock className="h-3 w-24"/><SkeletonBlock className="h-12 w-full"/><SkeletonBlock className="h-11 w-full"/></div></aside></section>;
@@ -311,7 +355,7 @@ export default function Loading({
       break;
     case "hero":
       body = (
-        <SkeletonBlock className="h-[260px] w-full sm:h-[360px] lg:h-[560px]" />
+        <><div className="house-hero-skeleton relative w-full overflow-hidden on-dark bg-dark-surface"><SkeletonBlock className="absolute inset-0 size-full"/><div className="absolute inset-x-0 bottom-0 space-y-3 p-6 lg:p-14"><SkeletonBlock className="h-3 w-40"/><SkeletonBlock className="h-12 w-2/3 lg:h-20"/><SkeletonBlock className="h-4 w-3/4 max-w-[520px]"/><div className="flex flex-wrap gap-3"><SkeletonBlock className="h-11 w-40"/><SkeletonBlock className="h-11 w-40"/></div></div></div><div className="mt-5 flex flex-wrap justify-between gap-4 lg:mt-7"><div className="space-y-2"><SkeletonBlock className="h-3 w-32"/><SkeletonBlock className="h-4 w-48"/></div><SkeletonBlock className="h-9 w-40"/></div><div className="divider lg:my-12"/><div className="atelier-section-heading space-y-2"><SkeletonBlock className="h-3 w-32"/><SkeletonBlock className="h-8 w-56 max-w-full"/></div><Loading variant="cards"/></>
       );
       break;
     case "notice":
@@ -346,7 +390,7 @@ export default function Loading({
     <div
       role="status"
       data-skeleton={variant}
-      className={`${variant === "inline" ? "py-1" : ["world", "intro", "collection", "closet", "closet-detail"].includes(variant) ? "" : "py-4"} ${className}`}
+      className={`${variant === "inline" ? "py-1" : ["world", "intro", "collection", "closet", "closet-detail", "cards", "collection-cards", "portraits", "exhibits", "feed", "detail", "inbox", "order-list", "consultation-list", "auth-form", "consultation-form", "support-page", "article", "collaborations", "hero"].includes(variant) ? "" : "py-4"} ${className}`}
     >
       <span className="sr-only">{label}</span>
       <div aria-hidden="true">{body}</div>

@@ -4,7 +4,7 @@ import { asyncHandler } from '../../lib/asyncHandler';
 import { audit } from '../../lib/audit';
 import { created, ok } from '../../lib/response';
 import { authenticate, optionalAuth } from '../../middleware/authenticate';
-import { can, requirePermission } from '../../middleware/authorize';
+import { can, requirePermission, requireRole } from '../../middleware/authorize';
 import { validate } from '../../middleware/validate';
 import * as products from './products.service';
 
@@ -99,7 +99,7 @@ router.patch(
 router.delete(
   '/:id',
   authenticate,
-  requirePermission('products:write'),
+  requireRole('owner', 'admin'),
   asyncHandler(async (req, res) => {
     await products.remove(req.params.id);
     audit(req.user, 'product.delete', 'product', req.params.id);

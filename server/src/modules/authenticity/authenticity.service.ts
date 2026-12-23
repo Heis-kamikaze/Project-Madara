@@ -31,20 +31,23 @@ export async function createCode(input: NewCode): Promise<AuthenticityCode> {
     const code = authenticityCode();
     const ref = codes.doc(code);
     try {
-      await ref.create({
-        code,
-        productId: input.productId ?? null,
-        closetItemId: input.closetItemId ?? null,
-        ownerUid: input.ownerUid ?? null,
-        title: input.title,
-        imageUrl: input.imageUrl,
-        story: input.story,
-        qrUrl: null,
-        qrPath: null,
-        status: 'unclaimed',
-        claimedBy: null,
-        claimedAt: null,
-        createdAt: FieldValue.serverTimestamp(),
+      await db.runTransaction(async tx => {
+        if (input.productId && !(await tx.get(products.doc(input.productId))).exists) throw notFound('Piece not found');
+        tx.create(ref, {
+          code,
+          productId: input.productId ?? null,
+          closetItemId: input.closetItemId ?? null,
+          ownerUid: input.ownerUid ?? null,
+          title: input.title,
+          imageUrl: input.imageUrl,
+          story: input.story,
+          qrUrl: null,
+          qrPath: null,
+          status: 'unclaimed',
+          claimedBy: null,
+          claimedAt: null,
+          createdAt: FieldValue.serverTimestamp(),
+        });
       });
     } catch (err) {
       if ((err as { code?: number }).code === 6) continue; // ALREADY_EXISTS → generate another code

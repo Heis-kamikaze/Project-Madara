@@ -165,7 +165,7 @@ export default function Topbar() {
 
         {/* Existing small and large screen navigation */}
         {/* ── Small screens ───────────────────────────── */}
-        <div className="relative z-10 grid h-14 grid-cols-[60px_minmax(0,1fr)_auto] sm:grid-cols-[1fr_auto_1fr] items-center gap-2 px-[18px] lg:hidden">
+        <div className="relative z-10 topbar-mobile lg:hidden">
           {/* Left: radial menu (main pages) or back arrow (sub-pages) */}
           <div className="flex items-center justify-start">
             {isSub ? (
@@ -190,11 +190,11 @@ export default function Topbar() {
           </p>
 
           {/* Right: help, search, bag */}
-          <div className="flex shrink-0 items-center justify-end gap-0.5">
+          <div className="topbar-actions flex shrink-0 items-center justify-end">
             <button
               type="button"
               onClick={() => openHelp()}
-              className="px-1 text-[12px] text-ink-soft transition-colors hover:text-gold"
+              className="topbar-help text-[12px] text-ink-soft transition-colors hover:text-gold"
             >
               Help
             </button>
@@ -205,15 +205,27 @@ export default function Topbar() {
               </IconButton>
             )}
 
+            {signedIn ? (
+              <Link
+                to="/account/inbox"
+                aria-label={`Inbox${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
+                className="atelier-icon-button topbar-icon relative"
+              >
+                <IconMail />
+                {unreadCount > 0 ? (
+                  <span className="topbar-unread-dot" />
+                ) : null}
+              </Link>
+            ) : null}
             <Link
               to="/cart"
               aria-label={`Bag${count > 0 ? `, ${count} items` : ""}`}
-              className="atelier-icon-button relative flex size-[34px] shrink-0 items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
+              className="atelier-icon-button topbar-icon relative"
             >
               <IconBag />
               {count > 0 ? (
-                <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-ink text-[9px] font-semibold text-bg">
-                  {count}
+                <span className="topbar-bag-count">
+                  {count > 99 ? "99+" : count}
                 </span>
               ) : null}
             </Link>
@@ -221,7 +233,7 @@ export default function Topbar() {
         </div>
 
         {/* ── Large screens ───────────────────────────── */}
-        <div className="relative z-10 mx-auto hidden h-[76px] max-w-[1280px] items-center gap-4 px-10 lg:flex">
+        <div className="relative z-10 mx-auto hidden h-[76px] max-w-[1280px] items-center gap-3 px-5 xl:px-10 lg:flex">
           <Link
             to="/"
             aria-label="Aradam home"
@@ -266,9 +278,9 @@ export default function Topbar() {
             ) : null}
           </nav>
 
-          <SearchBox floating className="w-44 flex-none xl:w-60" />
+          <SearchBox floating className="w-36 flex-none xl:w-52 2xl:w-60" />
 
-          <div className="flex flex-none items-center gap-2">
+          <div className="topbar-actions flex flex-none items-center">
             <button
               type="button"
               onClick={() => openHelp()}
@@ -280,12 +292,12 @@ export default function Topbar() {
             <Link
               to="/cart"
               aria-label={`Bag${count > 0 ? `, ${count} items` : ""}`}
-              className="atelier-icon-button relative flex size-[34px] items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
+              className="atelier-icon-button topbar-icon relative"
             >
               <IconBag />
               {count > 0 ? (
-                <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-ink text-[9px] font-semibold text-bg">
-                  {count}
+                <span className="topbar-bag-count">
+                  {count > 99 ? "99+" : count}
                 </span>
               ) : null}
             </Link>
@@ -293,18 +305,18 @@ export default function Topbar() {
               <Link
                 to="/account/inbox"
                 aria-label={`Inbox${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
-                className="atelier-icon-button relative flex size-[34px] items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
+                className="atelier-icon-button topbar-icon relative"
               >
                 <IconMail />
                 {unreadCount > 0 ? (
-                  <span className="absolute right-0.5 top-0.5 size-2 rounded-full bg-gold" />
+                  <span className="topbar-unread-dot" />
                 ) : null}
               </Link>
             ) : null}
             <Link
               to={signedIn ? "/account" : "/login"}
               aria-label={signedIn ? "Account" : "Sign in"}
-              className="atelier-icon-button flex size-[34px] items-center justify-center rounded-full border border-line bg-transparent hover:bg-bg-alt"
+              className="atelier-icon-button topbar-icon"
             >
               <IconUser />
             </Link>

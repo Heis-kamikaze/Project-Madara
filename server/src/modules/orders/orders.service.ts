@@ -37,106 +37,101 @@ export async function createOrder(user: AuthUser, input: CreateOrderInput): Prom
   const { requestId, ...body } = input;
   const ref = requestId ? orders.doc(createHash('sha256').update(`${user.uid}:${requestId}`).digest('hex')) : orders.doc();
   const fingerprint = createHash('sha256').update(JSON.stringify(body)).digest('hex');
-  const existing = await ref.get();
-  if (existing.exists) {
-    if (existing.data()?.requestFingerprint !== fingerprint) throw conflict('Order request was already used for different details', 'IDEMPOTENCY_CONFLICT');
-    return snapToObject<Order>(existing);
-  }
-  const qty = quantities(input.items);
-  const productIds = [...qty.keys()];
-
-  const productSnaps = await db.getAll(...productIds.map((id) => products.doc(id)));
-  const productById = new Map<string, Product>();
-  productSnaps.forEach((s) => {
-    if (s.exists) productById.set(s.id, snapToObject<Product>(s));
-  });
-  const missing = productIds.filter((id) => !productById.has(id));
-  if (missing.length) throw notFound(`Piece not found: ${missing.join(', ')}`, 'PRODUCT_NOT_FOUND');
-
-  const collectionIds = [...new Set([...productById.values()].map((p) => p.collectionId).filter((x): x is string => !!x))];
-  const collectionById = new Map<string, Collection>();
-  if (collectionIds.length) {
-    const snaps = await db.getAll(...collectionIds.map((id) => collections.doc(id)));
-    snaps.forEach((s) => {
-      if (s.exists) collectionById.set(s.id, snapToObject<Collection>(s));
-    });
-  }
-
-  for (const [productId, wanted] of qty) {
-    const p = productById.get(productId)!;
-    if (p.status === 'draft') throw notFound(`Piece not found: ${productId}`, 'PRODUCT_NOT_FOUND');
-
-    if (p.collectionId) {
-      const c = collectionById.get(p.collectionId);
-      if (!c || c.status === 'draft') throw notFound(`Piece not found: ${productId}`, 'PRODUCT_NOT_FOUND');
-      if (!collectionsService.isOrderable(c)) {
-        if (c.status === 'active' && collectionsService.availabilityOf(c) === 'upcoming') {
-          throw conflict(`"${c.title}" is not open for orders yet.`, 'COLLECTION_NOT_LIVE', { collectionId: c.id });
-        }
-        throw conflict(
-          `"${c.title}" has been archived and can no longer be ordered. Use the help button if you need assistance.`,
-          'COLLECTION_ARCHIVED',
-          { collectionId: c.id, showHelp: true },
-        );
-      }
-    }
-
-    if (p.status === 'sold_out' || p.stock <= 0) throw conflict(`"${p.title}" is sold out.`, 'SOLD_OUT', { productId });
-    if (p.status !== 'active') throw conflict(`"${p.title}" is not available.`, 'PRODUCT_UNAVAILABLE', { productId });
-    if (wanted > p.stock) {
-      throw conflict(`Only ${p.stock} of "${p.title}" left.`, 'INSUFFICIENT_STOCK', { productId, available: p.stock });
-    }
-  }
-
-  const items: OrderItem[] = input.items.map((line) => {
-    const p = productById.get(line.productId)!;
-    if (p.sizes.length > 0) {
-      if (!line.size || !p.sizes.includes(line.size)) {
-        throw conflict(`Choose a size for "${p.title}": ${p.sizes.join(', ')}`, 'SIZE_REQUIRED', { productId: p.id, sizes: p.sizes });
-      }
-    } else if (line.size) {
-      throw conflict(`"${p.title}" does not come in sizes`, 'SIZE_NOT_APPLICABLE', { productId: p.id });
-    }
-    return {
-      productId: p.id,
-      collectionId: p.collectionId,
-      title: p.title,
-      imageUrl: p.imageUrls[0] ?? null,
-      size: line.size ?? null,
-      quantity: line.quantity,
-      unitPriceNgn: p.priceNgn,
-    };
-  });
-
-  const subtotalNgn = items.reduce((sum, i) => sum + i.unitPriceNgn * i.quantity, 0);
-  const shippingFeeNgn = env.SHIPPING_FLAT_FEE_NGN;
-
-  const newOrder = {
-    requestFingerprint: fingerprint,
-    orderNumber: orderNumber(),
-    userId: user.uid,
-    userEmail: user.email,
-    items,
-    subtotalNgn,
-    shippingFeeNgn,
-    totalNgn: subtotalNgn + shippingFeeNgn,
-    currency: 'NGN',
-    shippingAddress: input.shippingAddress,
-    notes: input.notes ?? null,
-    status: 'pending_payment',
-    paymentStatus: 'unpaid',
-    paymentReference: null,
-    stockDeducted: false,
-    paidAt: null,
-    createdAt: FieldValue.serverTimestamp(),
-    updatedAt: FieldValue.serverTimestamp(),
-  };
   await db.runTransaction(async (tx) => {
     const existing = await tx.get(ref);
     if (existing.exists) {
       if (existing.data()?.requestFingerprint !== fingerprint) throw conflict('Order request was already used for different details', 'IDEMPOTENCY_CONFLICT');
       return;
     }
+    const qty = quantities(input.items);
+    const productIds = [...qty.keys()];
+
+    const productSnaps = await tx.getAll(...productIds.map((id) => products.doc(id)));
+    const productById = new Map<string, Product>();
+    productSnaps.forEach((s) => {
+      if (s.exists) productById.set(s.id, snapToObject<Product>(s));
+    });
+    const missing = productIds.filter((id) => !productById.has(id));
+    if (missing.length) throw notFound(`Piece not found: ${missing.join(', ')}`, 'PRODUCT_NOT_FOUND');
+
+    const collectionIds = [...new Set([...productById.values()].map((p) => p.collectionId).filter((x): x is string => !!x))];
+    const collectionById = new Map<string, Collection>();
+    if (collectionIds.length) {
+      const snaps = await tx.getAll(...collectionIds.map((id) => collections.doc(id)));
+      snaps.forEach((s) => {
+        if (s.exists) collectionById.set(s.id, snapToObject<Collection>(s));
+      });
+    }
+
+    for (const [productId, wanted] of qty) {
+      const p = productById.get(productId)!;
+      if (p.status === 'draft') throw notFound(`Piece not found: ${productId}`, 'PRODUCT_NOT_FOUND');
+
+      if (p.collectionId) {
+        const c = collectionById.get(p.collectionId);
+        if (!c || c.status === 'draft') throw notFound(`Piece not found: ${productId}`, 'PRODUCT_NOT_FOUND');
+        if (!collectionsService.isOrderable(c)) {
+          if (c.status === 'active' && collectionsService.availabilityOf(c) === 'upcoming') {
+            throw conflict(`"${c.title}" is not open for orders yet.`, 'COLLECTION_NOT_LIVE', { collectionId: c.id });
+          }
+          throw conflict(
+            `"${c.title}" has been archived and can no longer be ordered. Use the help button if you need assistance.`,
+            'COLLECTION_ARCHIVED',
+            { collectionId: c.id, showHelp: true },
+          );
+        }
+      }
+
+      if (p.status === 'sold_out' || p.stock <= 0) throw conflict(`"${p.title}" is sold out.`, 'SOLD_OUT', { productId });
+      if (p.status !== 'active') throw conflict(`"${p.title}" is not available.`, 'PRODUCT_UNAVAILABLE', { productId });
+      if (wanted > p.stock) {
+        throw conflict(`Only ${p.stock} of "${p.title}" left.`, 'INSUFFICIENT_STOCK', { productId, available: p.stock });
+      }
+    }
+
+    const items: OrderItem[] = input.items.map((line) => {
+      const p = productById.get(line.productId)!;
+      if (p.sizes.length > 0) {
+        if (!line.size || !p.sizes.includes(line.size)) {
+          throw conflict(`Choose a size for "${p.title}": ${p.sizes.join(', ')}`, 'SIZE_REQUIRED', { productId: p.id, sizes: p.sizes });
+        }
+      } else if (line.size) {
+        throw conflict(`"${p.title}" does not come in sizes`, 'SIZE_NOT_APPLICABLE', { productId: p.id });
+      }
+      return {
+        productId: p.id,
+        collectionId: p.collectionId,
+        title: p.title,
+        imageUrl: p.imageUrls[0] ?? null,
+        size: line.size ?? null,
+        quantity: line.quantity,
+        unitPriceNgn: p.priceNgn,
+      };
+    });
+
+    const subtotalNgn = items.reduce((sum, i) => sum + i.unitPriceNgn * i.quantity, 0);
+    const shippingFeeNgn = env.SHIPPING_FLAT_FEE_NGN;
+
+    const newOrder = {
+      requestFingerprint: fingerprint,
+      orderNumber: orderNumber(),
+      userId: user.uid,
+      userEmail: user.email,
+      items,
+      subtotalNgn,
+      shippingFeeNgn,
+      totalNgn: subtotalNgn + shippingFeeNgn,
+      currency: 'NGN',
+      shippingAddress: input.shippingAddress,
+      notes: input.notes ?? null,
+      status: 'pending_payment',
+      paymentStatus: 'unpaid',
+      paymentReference: null,
+      stockDeducted: false,
+      paidAt: null,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    };
     tx.set(ref, newOrder);
   });
   return snapToObject<Order>(await ref.get());

@@ -1,27 +1,28 @@
 import PurchasePin from './PurchasePin'
 import '../../styles/pin-alignment.css'
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
-import { easedGlobeView, globePoint, initialGlobeView, rotateGlobe, type GlobeView } from '../../lib/globe'
+import { easedGlobeView, globePoint, globeRelease, initialGlobeView, rotateGlobe, type GlobeView } from '../../lib/globe'
 import { countryName, type MapMarker } from '../../lib/orderMap'
 
 const SIZE = 720
 const RADIUS_RATIO = .465
-const R = SIZE * RADIUS_RATIO
 const RAD = Math.PI / 180
 // A real spherical surface, sampled with inverse orthographic projection. No WebGL or external tiles required.
-function paint(canvas: HTMLCanvasElement, texture: ImageData, view: GlobeView) {
+function paint(canvas: HTMLCanvasElement, texture: ImageData, view: GlobeView, size: number) {
+  if (canvas.width !== size) { canvas.width = size; canvas.height = size }
+  const radius = size * RADIUS_RATIO
   const ctx = canvas.getContext('2d'); if (!ctx) return
-  const frame = ctx.createImageData(SIZE, SIZE), dest = frame.data, source = texture.data
+  const frame = ctx.createImageData(size, size), dest = frame.data, source = texture.data
   const tilt = view.latitude * RAD, lon = view.longitude * RAD, c = Math.cos(tilt), s = Math.sin(tilt)
-  for (let py = 0; py < SIZE; py++) for (let px = 0; px < SIZE; px++) {
-    const x = (px + .5 - SIZE / 2) / R, y = (SIZE / 2 - py - .5) / R, q = x*x + y*y
+  for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
+    const x = (px + .5 - size / 2) / radius, y = (size / 2 - py - .5) / radius, q = x*x + y*y
     if (q >= 1) continue
     const z = Math.sqrt(1-q), sy = Math.max(-1, Math.min(1, y*c + z*s)), sz = z*c-y*s
     const u = ((Math.atan2(x,sz)+lon+Math.PI)/(2*Math.PI)%1+1)%1, v = .5-Math.asin(sy)/Math.PI
     const si = (Math.min(texture.height-1,Math.floor(v*texture.height))*texture.width+Math.floor(u*texture.width))*4
-    const di = (py*SIZE+px)*4, light = .65+.47*Math.max(0, -.35*x+.38*y+.85*z)
+    const di = (py*size+px)*4, light = .65+.47*Math.max(0, -.35*x+.38*y+.85*z)
     dest[di] = source[si]*light; dest[di+1] = source[si+1]*light; dest[di+2] = source[si+2]*light
-    dest[di+3] = Math.min(255,(1-Math.sqrt(q))*R*255)
+    dest[di+3] = Math.min(255,(1-Math.sqrt(q))*radius*255)
   }
   ctx.putImageData(frame,0,0)
 }
@@ -30,7 +31,10 @@ export default function YarnGlobe({ markers, precise }: { markers: readonly MapM
   const canvas = useRef<HTMLCanvasElement>(null), [texture, setTexture] = useState<ImageData | null>(null)
   const [view, setView] = useState(initialGlobeView), [selectedKey, setSelectedKey] = useState(''), [zoom, setZoom] = useState(1)
   const [unavailable, setUnavailable] = useState(false)
-  const drag = useRef<{ id: number; x: number; y: number } | null>(null)
+  const drag = useRef<{ id: number; x: number; y: number; time: number; vx: number; vy: number } | null>(null)
+  const stage = useRef<HTMLDivElement>(null)
+  const [moving, setMoving] = useState(false)
+  const dragFrame = useRef<number | null>(null)
   const currentView = useRef(initialGlobeView), targetView = useRef(initialGlobeView), turnFrame = useRef<number | null>(null)
   const selected = markers.find(m => m.key === selectedKey)
   useEffect(() => {
@@ -50,23 +54,25 @@ export default function YarnGlobe({ markers, precise }: { markers: readonly MapM
   }, [])
   // Canvas and marker positions commit in the same frame.
   useLayoutEffect(() => {
-    if (texture && canvas.current) paint(canvas.current, texture, view)
-  }, [texture,view])
-  useEffect(() => () => { if (turnFrame.current !== null) cancelAnimationFrame(turnFrame.current) }, [])
+    if (texture && canvas.current) paint(canvas.current, texture, view, moving ? 480 : SIZE)
+  }, [texture,view,moving])
+  useEffect(() => () => { if (turnFrame.current !== null) cancelAnimationFrame(turnFrame.current); if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current) }, [])
   const commitView = (next: GlobeView) => { currentView.current = next; setView(next) }
   const cancelTurn = () => {
     if (turnFrame.current !== null) cancelAnimationFrame(turnFrame.current)
     turnFrame.current = null; targetView.current = currentView.current
   }
-  const easeTo = (next: GlobeView) => {
+  const easeTo = (next: GlobeView, duration = 360) => {
     cancelTurn(); targetView.current = next
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    if (motion.matches || !texture) { commitView(next); return }
+    if (motion.matches || !texture) { commitView(next); setMoving(false); return }
+    setMoving(true)
     const from = currentView.current, started = performance.now()
     const step = (now: number) => {
-      const progress = motion.matches ? 1 : Math.min(1, (now - started) / 360)
+      const progress = motion.matches ? 1 : Math.min(1, (now - started) / duration)
       commitView(easedGlobeView(from, next, progress))
       turnFrame.current = progress < 1 ? requestAnimationFrame(step) : null
+      if (progress === 1) setMoving(false)
     }
     turnFrame.current = requestAnimationFrame(step)
   }
@@ -77,19 +83,47 @@ export default function YarnGlobe({ markers, precise }: { markers: readonly MapM
   }
   const turn = (dx: number,dy: number) => easeTo(rotateGlobe(targetView.current,dx,dy))
   const start = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || (e.target instanceof Element && e.target.closest('button'))) return
-    cancelTurn()
-    drag.current = { id:e.pointerId,x:e.clientX,y:e.clientY }; e.currentTarget.setPointerCapture(e.pointerId)
+    if (e.button !== 0 || !e.isPrimary || drag.current || (e.target instanceof Element && e.target.closest('button'))) return
+    cancelTurn(); setMoving(true)
+    drag.current = { id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now(),vx:0,vy:0 }; e.currentTarget.setPointerCapture(e.pointerId)
   }
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current; if (!d || d.id !== e.pointerId) return
     const factor = 180 / Math.max(200,e.currentTarget.clientWidth) / zoom
-    const next = rotateGlobe(currentView.current,(d.x-e.clientX)*factor,(e.clientY-d.y)*factor)
-    targetView.current = next; commitView(next); drag.current = {id:e.pointerId,x:e.clientX,y:e.clientY}
+    const dx = (d.x-e.clientX)*factor, dy = (e.clientY-d.y)*factor
+    const now = performance.now(), dt = Math.max(8, now-d.time)
+    targetView.current = rotateGlobe(targetView.current,dx,dy)
+    const weight = 1-Math.exp(-dt/35)
+    drag.current = {id:e.pointerId,x:e.clientX,y:e.clientY,time:now,vx:d.vx*(1-weight)+dx/dt*weight,vy:d.vy*(1-weight)+dy/dt*weight}
+    if (dragFrame.current === null) dragFrame.current = requestAnimationFrame(() => {
+      dragFrame.current = null; commitView(targetView.current)
+    })
   }
-  const stop = (e: PointerEvent<HTMLDivElement>) => { if (drag.current?.id === e.pointerId) drag.current = null }
+  const stop = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current; if (!d || d.id !== e.pointerId) return
+    drag.current = null
+    if (dragFrame.current !== null) { cancelAnimationFrame(dragFrame.current); dragFrame.current = null }
+    const from = targetView.current; commitView(from)
+    const next = globeRelease(from, d.vx, d.vy, performance.now()-d.time)
+    if (e.type === 'pointerup' && next !== from && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) easeTo(next, 450)
+    else setMoving(false)
+  }
+  // Horizontal trackpad scrolling and Shift+wheel rotate; ordinary vertical scrolling remains page scrolling.
+  const wheelTurn = useRef(turn)
+  useLayoutEffect(() => { wheelTurn.current = turn })
+  useEffect(() => {
+    const node = stage.current; if (!node) return
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey || drag.current || (!e.shiftKey && Math.abs(e.deltaX) <= Math.abs(e.deltaY))) return
+      e.preventDefault()
+      const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? node.clientWidth : 1
+      wheelTurn.current(Math.max(-45, Math.min(45, (e.deltaX || e.deltaY)*scale*.16)),0)
+    }
+    node.addEventListener('wheel', wheel, {passive:false})
+    return () => node.removeEventListener('wheel', wheel)
+  }, [])
   return <div className="yarn-experience">
-    <div className="yarn-stage" data-zoomed={zoom>1} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
+    <div ref={stage} className="yarn-stage" data-zoomed={zoom>1} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
       <div className="yarn-sphere" style={{ transform:`scale(${zoom})` }}>
         <canvas ref={canvas} width={SIZE} height={SIZE} aria-label="Rotatable three-dimensional earth made of yarn" role="img" />
         {!texture && <div className={`yarn-placeholder${unavailable ? '' : ' aradam-skeleton'}`} role="status">{unavailable ? 'Globe unavailable. Explore destinations using the list.' : <span className="sr-only">Preparing the globe…</span>}</div>}

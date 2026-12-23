@@ -1,4 +1,5 @@
 import { FieldValue, db } from '../../config/firebase';
+import { badRequest } from '../../lib/errors';
 import { snapToObject } from '../../lib/firestore';
 
 const doc = db.collection('siteConfig').doc('landing');
@@ -37,6 +38,12 @@ export async function getLanding(): Promise<LandingConfig & { navigation: typeof
 }
 
 export async function updateLanding(patch: Partial<LandingConfig>): Promise<LandingConfig & { navigation: typeof NAVIGATION }> {
-  await doc.set({ ...patch, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  await db.runTransaction(async tx => {
+    if (patch.featuredCollectionId !== undefined && patch.featuredCollectionId !== null) {
+      const collection = await tx.get(db.collection('collections').doc(patch.featuredCollectionId));
+      if (!collection.exists) throw badRequest('Featured collection no longer exists', undefined, 'UNKNOWN_COLLECTION');
+    }
+    tx.set(doc, { ...patch, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  });
   return getLanding();
 }
