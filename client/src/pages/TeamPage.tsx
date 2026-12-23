@@ -1,13 +1,12 @@
-import { usePageMotion } from '../lib/usePageMotion'
-import { useTeam } from '../api/team'
-import ErrorMessage from '../components/ui/ErrorMessage'
-import Loading from '../components/ui/Loading'
-import Media from '../components/ui/Media'
-import { usePageTitle } from '../hooks/usePageTitle'
-import type { TeamNode } from '../types/api'
-import { Link } from 'react-router-dom'
-import { useAuth } from '../auth/useAuth'
-
+import { usePageMotion } from "../lib/usePageMotion";
+import { useTeam } from "../api/team";
+import ErrorMessage from "../components/ui/ErrorMessage";
+import Loading from "../components/ui/Loading";
+import Media from "../components/ui/Media";
+import { usePageTitle } from "../hooks/usePageTitle";
+import type { TeamNode } from "../types/api";
+import { Link } from "react-router-dom";
+import { useAuth } from "../auth/useAuth";
 
 function OrgNode({ node }: { node: TeamNode }) {
   return (
@@ -24,42 +23,57 @@ function OrgNode({ node }: { node: TeamNode }) {
         </ul>
       ) : null}
     </li>
-  )
+  );
 }
 
 /** Uniformed portraits, job titles and a simple organogram. */
 export default function TeamPage() {
-  usePageTitle('The Team')
-  const team = useTeam()
-  const motionRoot = usePageMotion({ listKey: team.data ? JSON.stringify(team.data.members.map((member) => member.id)) : false, scroll: true })
-  
-  const {isStaff} = useAuth()
+  usePageTitle("The Team");
+  const team = useTeam();
+  const motionRoot = usePageMotion({
+    listKey: team.data
+      ? JSON.stringify(team.data.members.map((member) => member.id))
+      : false,
+    scroll: true,
+  });
+
+  const { isStaff } = useAuth();
   return (
     <section ref={motionRoot} className="atelier-catalog pt-2 lg:pt-6">
-      <div className="atelier-masthead"><p className="eyebrow">The house</p><h1>The Team</h1></div>
+      <div className="atelier-masthead">
+        <p className="eyebrow">The house</p>
+        <h1>The Team</h1>
+      </div>
       {team.isLoading ? <Loading variant="portraits" /> : null}
       <ErrorMessage error={team.error} />
 
-    {isStaff && (
-      <div>
-        <Link to={'/admin'} className="border-2 border-gold-bright p-2 rounded-full hover:bg-gold/20">
-          Admin Dashboard
-        </Link>
-      </div>
-    )}
-      
-
-      <ul data-anim="stagger" className="atelier-gallery-grid grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12">
+      <ul
+        data-anim="stagger"
+        className="atelier-gallery-grid grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12"
+      >
         {team.data?.members.map((m, i) => (
           <li key={m.id}>
             <figure>
-              <Media src={m.portraitUrl} seed={`portrait-${i}`} alt={m.name} className="aspect-[4/5] w-full !bg-dark-surface" />
+              <Media
+                src={m.portraitUrl}
+                seed={`portrait-${i}`}
+                alt={m.name}
+                className="aspect-[4/5] w-full !bg-dark-surface"
+              />
               <figcaption className="mt-1.5">
-                <span className="block font-serif text-[19px] lg:text-[25px]">{m.name}</span>
-                <span className="block text-[11px] text-ink-soft lg:text-[12px]">{m.title}</span>
+                <span className="block font-serif text-[19px] lg:text-[25px]">
+                  {m.name}
+                </span>
+                <span className="block text-[11px] text-ink-soft lg:text-[12px]">
+                  {m.title}
+                </span>
               </figcaption>
             </figure>
-            {m.bio ? <p className="mt-1 hidden text-[11px] leading-relaxed text-ink-soft lg:block">{m.bio}</p> : null}
+            {m.bio ? (
+              <p className="mt-1 hidden text-[11px] leading-relaxed text-ink-soft lg:block">
+                {m.bio}
+              </p>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -76,5 +90,5 @@ export default function TeamPage() {
         </div>
       ) : null}
     </section>
-  )
+  );
 }
