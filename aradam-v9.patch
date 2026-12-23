@@ -1,0 +1,2481 @@
+diff --git a/client/src/api/collections.ts b/client/src/api/collections.ts
+index db066b1..ea5e566 100644
+--- a/client/src/api/collections.ts
++++ b/client/src/api/collections.ts
+@@ -1,6 +1,7 @@
++import { useAuth } from '../auth/useAuth'
+ import { api } from '../lib/api'
+ import type { Collection, CollectionPiece } from '../types/api'
+-import { useApiMutation, useGet } from './query'
++import { useApiMutation, useGet, usePaged } from './query'
+ 
+ export type CollectionFilters = {
+   status?: 'draft' | 'active' | 'archived' | 'all'
+@@ -10,13 +11,17 @@ export type CollectionFilters = {
+   order?: 'asc' | 'desc'
+ }
+ 
+-export const useCollections = (filters: CollectionFilters = {}) =>
+-  useGet<Collection[]>(['collections'], '/collections', filters)
++export function useCollections(filters: CollectionFilters = {}) {
++  const { me, firebaseUser, status } = useAuth()
++  const staff = !!me?.permissions.includes('collections:write')
++  return useGet<Collection[]>(['collections', staff ? firebaseUser?.uid : 'public'], '/collections', { ...filters, publicOnly: !staff }, { enabled: status !== 'loading' })
++}
+ 
+-export const useCollection = (idOrSlug: string | undefined) =>
+-  useGet<{ collection: Collection; pieces: CollectionPiece[] }>(['collection', idOrSlug], `/collections/${idOrSlug}`, undefined, {
+-    enabled: !!idOrSlug,
+-  })
++export function useCollection(idOrSlug: string | undefined) {
++  const { me, firebaseUser, status } = useAuth()
++  const staff = !!me?.permissions.includes('collections:write')
++  return useGet<{ collection: Collection; pieces: CollectionPiece[] }>(['collection', staff ? firebaseUser?.uid : 'public', idOrSlug], `/collections/${idOrSlug}`, { publicOnly: !staff }, { enabled: !!idOrSlug && status !== 'loading' })
++}
+ 
+ export type CollectionInput = {
+   title: string
+@@ -29,7 +34,7 @@ export type CollectionInput = {
+ 
+ export type CollectionUpdate = Partial<CollectionInput> & { restore?: boolean; restoreLegacyPieces?: boolean }
+ 
+-const refresh = [['collections'], ['collection'], ['products'], ['product']]
++const refresh = [['catalog-trash'], ['collections'], ['collection'], ['products'], ['product']]
+ 
+ export const useCreateCollection = () =>
+   useApiMutation((body: CollectionInput) => api.post<Collection>('/collections', body), refresh)
+@@ -45,3 +50,8 @@ export const useArchiveCollection = () =>
+ 
+ export const useDeleteCollection = () =>
+   useApiMutation((id: string) => api.del<{ deleted: boolean }>(`/collections/${id}`), [...refresh, ['site']])
++
++export function useStaffCollections() {
++  const { me, firebaseUser, status } = useAuth()
++  return usePaged<Collection>(['collections', firebaseUser?.uid, 'staff-page'], '/collections/_page', { limit: 50 }, status === 'signedIn' && !!me?.permissions.includes('collections:write'))
++}
+diff --git a/client/src/api/inbox.ts b/client/src/api/inbox.ts
+index 973a934..ec3aef2 100644
+--- a/client/src/api/inbox.ts
++++ b/client/src/api/inbox.ts
+@@ -6,7 +6,7 @@ export const useInbox = () => useGetEnvelope<InboxMessage[]>(['inbox', 'list'],
+ 
+ /** Poll the unread badge once a minute while signed in. */
+ export const useUnreadCount = (enabled: boolean) =>
+-  useGet<{ unread: number }>(['inbox', 'unread'], '/inbox/unread-count', undefined, { enabled, refetchInterval: 60_000 })
++  useGet<{ unread: number }>(['inbox', 'unread'], '/inbox/unread-count', undefined, { enabled, refetchInterval: 60_000, refetchIntervalInBackground: false, refetchOnWindowFocus: true })
+ 
+ export const useMarkRead = () => useApiMutation((id: string) => api.patch<{ read: boolean }>(`/inbox/${id}/read`, {}), [['inbox']], false)
+ export const useMarkAllRead = () => useApiMutation(() => api.post<{ updated: number }>('/inbox/read-all'), [['inbox']], false)
+diff --git a/client/src/api/orders.ts b/client/src/api/orders.ts
+index b61ef6e..ebd62ca 100644
+--- a/client/src/api/orders.ts
++++ b/client/src/api/orders.ts
+@@ -5,19 +5,19 @@ import { useApiMutation, useGet, usePaged } from './query'
+ 
+ export type NewOrder = {
+   requestId?: string
+-  items: { productId: string; quantity: number; size?: string }[]
++  items: { productId: string; quantity: number; size?: string; expectedUnitPriceNgn?: number }[]
+   shippingAddress: Address
+   notes?: string
+ }
+ 
+-export const useCreateOrder = () => useApiMutation((body: NewOrder) => api.post<Order>('/orders', body), [['orders'], ['order-map'], ['order-map-private']], 'Order created')
++export const useCreateOrder = () => useApiMutation((body: NewOrder) => api.post<Order>('/orders', body), [['orders'], ['order-map'], ['order-map-private'], ['products'], ['product'], ['collection'], ['collections']], 'Order created')
+ 
+ export const useMyOrders = (enabled = true) => usePaged<Order>(['orders', 'mine'], '/orders/mine', { limit: 20 }, enabled)
+ 
+ export const useOrder = (id: string | undefined) =>
+   useGet<Order>(['orders', 'one', id], `/orders/${id}`, undefined, { enabled: !!id })
+ 
+-export const useCancelOrder = () => useApiMutation((id: string) => api.post<Order>(`/orders/${id}/cancel`), [['orders'], ['order-map'], ['order-map-private']], 'Order cancelled')
++export const useCancelOrder = () => useApiMutation((id: string) => api.post<Order>(`/orders/${id}/cancel`), [['orders'], ['order-map'], ['order-map-private'], ['products'], ['product'], ['collection'], ['collections']], 'Order cancelled')
+ 
+ /** Starts a Paystack checkout. Redirect the browser to `authorizationUrl`. */
+ export const startPayment = async (orderId: string): Promise<InitializedPayment> => {
+@@ -40,7 +40,7 @@ export type StaffOrderStatus = 'processing' | 'shipped' | 'delivered' | 'cancell
+ 
+ export const useUpdateOrderStatus = () =>
+   useApiMutation(
+-    (v: { id: string; status: StaffOrderStatus; note?: string }) =>
+-      api.patch<Order>(`/orders/${v.id}/status`, { status: v.status, note: v.note }),
+-    [['orders'], ['order-map'], ['order-map-private']],
++    (v: { id: string; status: StaffOrderStatus; note?: string; restock?: boolean }) =>
++      api.patch<Order>(`/orders/${v.id}/status`, { status: v.status, note: v.note, restock: v.restock }),
++    [['orders'], ['order-map'], ['order-map-private'], ['products'], ['product'], ['collection'], ['collections']],
+   )
+diff --git a/client/src/api/products.ts b/client/src/api/products.ts
+index 4c3f46a..f246345 100644
+--- a/client/src/api/products.ts
++++ b/client/src/api/products.ts
+@@ -1,6 +1,7 @@
++import { useAuth } from '../auth/useAuth'
+ import { api } from '../lib/api'
+ import type { Product, ProductStatus } from '../types/api'
+-import { useApiMutation, useGet } from './query'
++import { useApiMutation, useGet, usePaged } from './query'
+ 
+ export type ProductFilters = {
+   collectionId?: string
+@@ -15,11 +16,17 @@ export type ProductFilters = {
+   limit?: number
+ }
+ 
+-export const useProducts = (filters: ProductFilters = {}, enabled = true) =>
+-  useGet<Product[]>(['products'], '/products', filters, { enabled })
++export function useProducts(filters: ProductFilters = {}, enabled = true) {
++  const { me, firebaseUser, status } = useAuth()
++  const staff = !!me?.permissions.includes('products:write')
++  return useGet<Product[]>(['products', staff ? firebaseUser?.uid : 'public'], '/products', { ...filters, publicOnly: !staff }, { enabled: enabled && status !== 'loading' })
++}
+ 
+-export const useProduct = (idOrSlug: string | undefined) =>
+-  useGet<Product>(['product', idOrSlug], `/products/${idOrSlug}`, undefined, { enabled: !!idOrSlug })
++export function useProduct(idOrSlug: string | undefined) {
++  const { me, firebaseUser, status } = useAuth()
++  const staff = !!me?.permissions.includes('products:write')
++  return useGet<Product>(['product', staff ? firebaseUser?.uid : 'public', idOrSlug], `/products/${idOrSlug}`, { publicOnly: !staff }, { enabled: !!idOrSlug && status !== 'loading' })
++}
+ 
+ export type ProductInput = {
+   collectionId: string | null
+@@ -36,7 +43,7 @@ export type ProductInput = {
+   releaseAt: string | null
+ }
+ 
+-const refresh = [['products'], ['product'], ['collection']]
++const refresh = [['catalog-trash'], ['products'], ['product'], ['collection']]
+ 
+ export const useCreateProduct = () => useApiMutation((body: ProductInput) => api.post<Product>('/products', body), refresh)
+ 
+@@ -45,3 +52,8 @@ export const useUpdateProduct = () =>
+ 
+ export const useDeleteProduct = () =>
+   useApiMutation((id: string) => api.del<{ deleted: boolean }>(`/products/${id}`), refresh)
++
++export function useStaffProducts(collectionId?: string) {
++  const { me, firebaseUser, status } = useAuth()
++  return usePaged<Product>(['products', firebaseUser?.uid, 'staff-page'], '/products/_page', { limit: 50, collectionId }, status === 'signedIn' && !!me?.permissions.includes('products:write'))
++}
+diff --git a/client/src/api/query.ts b/client/src/api/query.ts
+index e181ba5..dd53dac 100644
+--- a/client/src/api/query.ts
++++ b/client/src/api/query.ts
+@@ -5,6 +5,8 @@ import type { ApiEnvelope } from '../types/api'
+ interface GetOptions {
+   enabled?: boolean
+   refetchInterval?: number | false
++  refetchIntervalInBackground?: boolean
++  refetchOnWindowFocus?: boolean
+   staleTime?: number
+   refetchOnMount?: boolean | 'always'
+ }
+diff --git a/client/src/auth/AuthProvider.tsx b/client/src/auth/AuthProvider.tsx
+index 8287d54..c0c41e8 100644
+--- a/client/src/auth/AuthProvider.tsx
++++ b/client/src/auth/AuthProvider.tsx
+@@ -18,7 +18,7 @@ import type { AuthMe, Permission } from '../types/api'
+ import { AuthContext, type AuthState } from './context'
+ 
+ /** Cache entries that belong to the signed-in person. Public pages (catalogue, museum, team…) are left alone. */
+-const PRIVATE_ROOTS = new Set(['orders', 'consultations', 'closet', 'inbox', 'support', 'users', 'admin', 'payments', 'order-map-private', 'piece-map-private'])
++const PRIVATE_ROOTS = new Set(['orders', 'consultations', 'closet', 'inbox', 'support', 'users', 'admin', 'payments', 'order-map-private', 'piece-map-private', 'products', 'product', 'collections', 'collection', 'catalog-trash'])
+ 
+ export function AuthProvider({ children }: { children: ReactNode }) {
+   const queryClient = useQueryClient()
+@@ -32,14 +32,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
+   // True once someone has been signed in during this visit, so we only wipe private data on a real sign-out.
+   const hadUser = useRef(false)
+   const lastUid = useRef<string | null>(null)
++  const lastScope = useRef<string | null>(null)
+ 
+   const loadMe = useCallback(async (displayName?: string | null): Promise<void> => {
++    const uid = auth.currentUser?.uid
+     let res = await api.get<AuthMe>('/auth/me')
++    if (auth.currentUser?.uid !== uid) return
+     if (!res.data.profile) {
+       // First sign-in: create the customer profile on the server (safe to repeat).
+       await api.post('/auth/register', displayName ? { displayName } : {})
+       res = await api.get<AuthMe>('/auth/me')
+     }
++    if (auth.currentUser?.uid !== uid) return
++    const catalogPrivate = (q: { queryKey: readonly unknown[] }) => ['products','product','collections','collection','catalog-trash'].includes(String(q.queryKey[0])) && q.queryKey[1] !== 'public'
++    const scope = JSON.stringify([uid, res.data.role, [...res.data.permissions].sort()])
++    if (lastScope.current !== scope) {
++      await queryClient.cancelQueries({ predicate: catalogPrivate })
++      queryClient.removeQueries({ predicate: catalogPrivate })
++    }
++    if (auth.currentUser?.uid !== uid) return
+     if (res.data.role === 'customer' || !res.data.permissions.includes('orders:read')) {
+       void queryClient.cancelQueries({ queryKey: ['order-map-private'] })
+       queryClient.removeQueries({ queryKey: ['order-map-private'] })
+@@ -52,6 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
+       void queryClient.cancelQueries({ queryKey: ['posts', 'moderation'] })
+       queryClient.removeQueries({ queryKey: ['posts', 'moderation'] })
+     }
++    lastScope.current = scope
+     setMe(res.data)
+   }, [queryClient])
+ 
+@@ -65,6 +77,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
+         queryClient.removeQueries({ queryKey: ['piece-map-private'] })
+         void queryClient.cancelQueries({ queryKey: ['posts', 'moderation'] })
+         queryClient.removeQueries({ queryKey: ['posts', 'moderation'] })
++        lastScope.current = null
++        setMe(null)
++        setStatus('loading')
++        const privateQuery = (q: { queryKey: readonly unknown[] }) => PRIVATE_ROOTS.has(String(q.queryKey[0])) && q.queryKey[1] !== 'public'
++        await queryClient.cancelQueries({ predicate: privateQuery })
++        queryClient.removeQueries({ predicate: privateQuery })
++        if (auth.currentUser?.uid !== user?.uid) return
+         lastUid.current = user?.uid ?? null
+       }
+       setFirebaseUser(user)
+@@ -75,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
+         // visitors, and clearing would cancel the page's own in-flight requests (leaving it stuck on "Loading…").
+         if (hadUser.current) {
+           queryClient.removeQueries({
+-            predicate: (q) => PRIVATE_ROOTS.has(String(q.queryKey[0])) || (q.queryKey[0] === 'authenticity' && q.queryKey[1] === 'codes'),
++            predicate: (q) => (PRIVATE_ROOTS.has(String(q.queryKey[0])) && q.queryKey[1] !== 'public') || (q.queryKey[0] === 'authenticity' && q.queryKey[1] === 'codes'),
+           })
+         }
+         hadUser.current = false
+@@ -87,11 +106,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
+         await loadMe(user.displayName)
+         setBootError(null)
+       } catch (err) {
++        if (auth.currentUser?.uid !== user.uid) return
+         setMe(null)
+         setBootError(errorMessage(err))
+         notify('error', 'Unable to load your account', 'You are signed in. Reload to reconnect to Aradam.', 'auth:profile')
+       }
+-      setStatus('signedIn')
++      if (auth.currentUser?.uid === user.uid) setStatus('signedIn')
+     })
+   }, [loadMe, queryClient])
+ 
+@@ -138,6 +158,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
+     await loadMe(auth.currentUser.displayName)
+   }, [loadMe])
+ 
++  useEffect(() => {
++    if (!firebaseUser) return
++    const refreshOnFocus = () => { void loadMe(firebaseUser.displayName).catch(() => undefined) }
++    window.addEventListener('focus', refreshOnFocus)
++    return () => window.removeEventListener('focus', refreshOnFocus)
++  }, [firebaseUser, loadMe])
++
+   const can = useCallback((permission: Permission) => me?.permissions.includes(permission) ?? false, [me])
+ 
+   const value = useMemo<AuthState>(
+diff --git a/client/src/cart/CartProvider.tsx b/client/src/cart/CartProvider.tsx
+index 7b73057..faa7e17 100644
+--- a/client/src/cart/CartProvider.tsx
++++ b/client/src/cart/CartProvider.tsx
+@@ -52,6 +52,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
+     notify('info', 'Piece removed from your bag')
+   }, [])
+ 
++  const replace = useCallback((next: CartItem[]) => setItems(next), [])
+   const clear = useCallback(() => setItems([]), [])
+ 
+   const value = useMemo<CartState>(
+@@ -63,8 +64,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
+       setQuantity,
+       remove,
+       clear,
++      replace,
+     }),
+-    [items, add, setQuantity, remove, clear],
++    [items, add, setQuantity, remove, clear, replace],
+   )
+ 
+   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
+diff --git a/client/src/cart/context.ts b/client/src/cart/context.ts
+index 1da402b..187271c 100644
+--- a/client/src/cart/context.ts
++++ b/client/src/cart/context.ts
+@@ -18,6 +18,7 @@ export interface CartState {
+   add: (item: Omit<CartItem, 'quantity'>, quantity?: number) => void
+   setQuantity: (productId: string, size: string | null, quantity: number) => void
+   remove: (productId: string, size: string | null) => void
++  replace: (items: CartItem[]) => void
+   clear: () => void
+ }
+ 
+diff --git a/client/src/components/map/YarnGlobe.tsx b/client/src/components/map/YarnGlobe.tsx
+index 2dbdea7..46ec445 100644
+--- a/client/src/components/map/YarnGlobe.tsx
++++ b/client/src/components/map/YarnGlobe.tsx
+@@ -8,21 +8,33 @@ const SIZE = 720
+ const RADIUS_RATIO = .465
+ const RAD = Math.PI / 180
+ // A real spherical surface, sampled with inverse orthographic projection. No WebGL or external tiles required.
++type GlobeBuffer = { size: number; frame: ImageData; pixels: Float32Array };
++const buffers = new WeakMap<HTMLCanvasElement, GlobeBuffer>();
+ function paint(canvas: HTMLCanvasElement, texture: ImageData, view: GlobeView, size: number) {
+   if (canvas.width !== size) { canvas.width = size; canvas.height = size }
+   const radius = size * RADIUS_RATIO
+   const ctx = canvas.getContext('2d'); if (!ctx) return
+-  const frame = ctx.createImageData(size, size), dest = frame.data, source = texture.data
++  let buffer = buffers.get(canvas)
++  if (!buffer || buffer.size !== size) {
++    // Precompute screen-space sphere geometry, lighting and coverage once per resolution.
++    const pixels = new Float32Array(size * size * 5)
++    for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
++      const x = (px + .5 - size / 2) / radius, y = (size / 2 - py - .5) / radius, q = x*x+y*y
++      if (q >= 1) continue
++      const z = Math.sqrt(1-q), i = (py*size+px)*5
++      pixels[i]=x; pixels[i+1]=y; pixels[i+2]=z; pixels[i+3]=.65+.47*Math.max(0,-.35*x+.38*y+.85*z); pixels[i+4]=Math.min(255,(1-Math.sqrt(q))*radius*255)
++    }
++    buffer = { size, frame: ctx.createImageData(size,size), pixels }; buffers.set(canvas,buffer)
++  }
++  const { frame, pixels } = buffer, dest = frame.data, source = texture.data
+   const tilt = view.latitude * RAD, lon = view.longitude * RAD, c = Math.cos(tilt), s = Math.sin(tilt)
+-  for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
+-    const x = (px + .5 - size / 2) / radius, y = (size / 2 - py - .5) / radius, q = x*x + y*y
+-    if (q >= 1) continue
+-    const z = Math.sqrt(1-q), sy = Math.max(-1, Math.min(1, y*c + z*s)), sz = z*c-y*s
+-    const u = ((Math.atan2(x,sz)+lon+Math.PI)/(2*Math.PI)%1+1)%1, v = .5-Math.asin(sy)/Math.PI
+-    const si = (Math.min(texture.height-1,Math.floor(v*texture.height))*texture.width+Math.floor(u*texture.width))*4
+-    const di = (py*size+px)*4, light = .65+.47*Math.max(0, -.35*x+.38*y+.85*z)
+-    dest[di] = source[si]*light; dest[di+1] = source[si+1]*light; dest[di+2] = source[si+2]*light
+-    dest[di+3] = Math.min(255,(1-Math.sqrt(q))*radius*255)
++  for (let i=0, di=0; i<pixels.length; i+=5, di+=4) {
++    const alpha=pixels[i+4]; if (!alpha) continue
++    const x=pixels[i], y=pixels[i+1], z=pixels[i+2], light=pixels[i+3]
++    const sy=Math.max(-1,Math.min(1,y*c+z*s)), sz=z*c-y*s
++    const u=((Math.atan2(x,sz)+lon+Math.PI)/(2*Math.PI)%1+1)%1, v=.5-Math.asin(sy)/Math.PI
++    const si=(Math.min(texture.height-1,Math.floor(v*texture.height))*texture.width+Math.floor(u*texture.width))*4
++    dest[di]=source[si]*light; dest[di+1]=source[si+1]*light; dest[di+2]=source[si+2]*light; dest[di+3]=alpha
+   }
+   ctx.putImageData(frame,0,0)
+ }
+@@ -34,6 +46,15 @@ export default function YarnGlobe({ markers, precise }: { markers: readonly MapM
+   const drag = useRef<{ id: number; x: number; y: number; time: number; vx: number; vy: number } | null>(null)
+   const stage = useRef<HTMLDivElement>(null)
+   const [moving, setMoving] = useState(false)
++  const [renderSize, setRenderSize] = useState(SIZE)
++  useEffect(() => {
++    const node = stage.current; if (!node || typeof ResizeObserver === 'undefined') return
++    const observer = new ResizeObserver(([entry]) => {
++      const width = entry.contentRect.width
++      if (width > 0) setRenderSize(Math.max(300, Math.min(SIZE, Math.round(width * Math.min(window.devicePixelRatio || 1, 1.5)))))
++    })
++    observer.observe(node); return () => observer.disconnect()
++  }, [])
+   const dragFrame = useRef<number | null>(null)
+   const currentView = useRef(initialGlobeView), targetView = useRef(initialGlobeView), turnFrame = useRef<number | null>(null)
+   const selected = markers.find(m => m.key === selectedKey)
+@@ -54,8 +75,8 @@ export default function YarnGlobe({ markers, precise }: { markers: readonly MapM
+   }, [])
+   // Canvas and marker positions commit in the same frame.
+   useLayoutEffect(() => {
+-    if (texture && canvas.current) paint(canvas.current, texture, view, moving ? 480 : SIZE)
+-  }, [texture,view,moving])
++    if (texture && canvas.current) paint(canvas.current, texture, view, moving ? Math.min(renderSize, renderSize <= 480 ? 300 : 420) : renderSize)
++  }, [texture,view,moving,renderSize])
+   useEffect(() => () => { if (turnFrame.current !== null) cancelAnimationFrame(turnFrame.current); if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current) }, [])
+   const commitView = (next: GlobeView) => { currentView.current = next; setView(next) }
+   const cancelTurn = () => {
+@@ -123,7 +144,7 @@ export default function YarnGlobe({ markers, precise }: { markers: readonly MapM
+     return () => node.removeEventListener('wheel', wheel)
+   }, [])
+   return <div className="yarn-experience">
+-    <div ref={stage} className="yarn-stage" data-zoomed={zoom>1} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
++    <div ref={stage} className="yarn-stage" style={{ touchAction: 'pan-y pinch-zoom' }} data-zoomed={zoom>1} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
+       <div className="yarn-sphere" style={{ transform:`scale(${zoom})` }}>
+         <canvas ref={canvas} width={SIZE} height={SIZE} aria-label="Rotatable three-dimensional earth made of yarn" role="img" />
+         {!texture && <div className={`yarn-placeholder${unavailable ? '' : ' aradam-skeleton'}`} role="status">{unavailable ? 'Globe unavailable. Explore destinations using the list.' : <span className="sr-only">Preparing the globe…</span>}</div>}
+diff --git a/client/src/components/ui/CatalogTrash.tsx b/client/src/components/ui/CatalogTrash.tsx
+new file mode 100644
+index 0000000..4567ff7
+--- /dev/null
++++ b/client/src/components/ui/CatalogTrash.tsx
+@@ -0,0 +1,20 @@
++import { useApiMutation, usePaged } from '../../api/query'
++import { api } from '../../lib/api'
++import { atelierConfirm } from '../../lib/atelierConfirm'
++import ErrorMessage from './ErrorMessage'
++import LoadMore from './LoadMore'
++import Loading from './Loading'
++import { formatDate } from '../../lib/format'
++
++type TrashRecord = { id: string; title: string; deletedAt: string }
++export default function CatalogTrash({ entity }: { entity: 'products' | 'collections' }) {
++  const trash = usePaged<TrashRecord>(['catalog-trash', entity], `/${entity}/_trash`, { limit: 50 })
++  const restore = useApiMutation((id: string) => api.post(`/${entity}/${id}/restore-deleted`), [['catalog-trash'], ['products'], ['product'], ['collections'], ['collection']], 'Restored to catalogue')
++  return <section className="mt-8 border-t border-line pt-5"><h2>Recently deleted</h2><p className="text-sm text-ink-soft">Published records return as archived; review before reopening sales. Restore collections before their pieces.</p>
++    {trash.isLoading && <Loading variant="admin-records" />}
++    <ErrorMessage error={trash.error ?? restore.error} />
++    {!trash.isLoading && !trash.error && !trash.items.length && <p>Trash is empty.</p>}
++    <ul>{trash.items.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-3 py-3 border-b border-line"><span>{item.title} · {formatDate(item.deletedAt)}</span><button type="button" disabled={restore.isPending} onClick={async () => { if (await atelierConfirm(`Restore “${item.title}”?`)) restore.mutate(item.id) }}>Restore</button></li>)}</ul>
++    <LoadMore hasNextPage={!!trash.hasNextPage} isFetchingNextPage={trash.isFetchingNextPage} onClick={() => void trash.fetchNextPage()} />
++  </section>
++}
+diff --git a/client/src/pages/CheckoutPage.tsx b/client/src/pages/CheckoutPage.tsx
+index 72c3bc2..fbffec3 100644
+--- a/client/src/pages/CheckoutPage.tsx
++++ b/client/src/pages/CheckoutPage.tsx
+@@ -9,12 +9,12 @@ import HelpLink from '../components/ui/HelpLink'
+ import Loading, { PendingLabel } from '../components/ui/Loading'
+ import { usePageTitle } from '../hooks/usePageTitle'
+ import { toAddress, toDraft, type AddressDraft } from '../lib/address'
+-import { ApiError, errorMessage } from '../lib/api'
++import { api, ApiError, errorMessage } from '../lib/api'
+ import { formatNaira } from '../lib/format'
+-import type { Address } from '../types/api'
++import type { Address, Product } from '../types/api'
+ 
+ function CheckoutForm({ initialAddress }: { initialAddress: Address | null | undefined }) {
+-  const { items, subtotalNgn, clear } = useCart()
++  const { items, subtotalNgn, clear, replace } = useCart()
+   const createOrder = useCreateOrder()
+   const [address, setAddress] = useState<AddressDraft>(() => toDraft(initialAddress))
+   const [notes, setNotes] = useState('')
+@@ -32,7 +32,7 @@ function CheckoutForm({ initialAddress }: { initialAddress: Address | null | und
+     setError(null)
+     try {
+       const body = {
+-        items: items.map((i) => ({ productId: i.productId, quantity: i.quantity, ...(i.size ? { size: i.size } : {}) })),
++        items: items.map((i) => ({ productId: i.productId, quantity: i.quantity, expectedUnitPriceNgn: i.priceNgn, ...(i.size ? { size: i.size } : {}) })),
+         shippingAddress: toAddress(address),
+         notes: notes.trim() || undefined,
+       }
+@@ -48,6 +48,18 @@ function CheckoutForm({ initialAddress }: { initialAddress: Address | null | und
+     }
+   }
+ 
++  async function refreshBag() {
++    if (submitting.current) return
++    submitting.current = true; setBusy(true)
++    try {
++      const unique = [...new Set(items.map(i => i.productId))]
++      const latest = new Map(await Promise.all(unique.map(async id => [id, (await api.get<Product>(`/products/${encodeURIComponent(id)}`, { publicOnly: true })).data] as const)))
++      replace(items.map(i => { const p = latest.get(i.productId)!; return { ...i, priceNgn: p.priceNgn, title: p.title, imageUrl: p.imageUrls[0] ?? null } }))
++      setError(null)
++    } catch (err) { setError(err) }
++    finally { submitting.current = false; setBusy(false) }
++  }
++
+   const showHelp = error instanceof ApiError && error.code === 'COLLECTION_ARCHIVED'
+ 
+   return (
+@@ -62,9 +74,9 @@ function CheckoutForm({ initialAddress }: { initialAddress: Address | null | und
+         <button type="submit" disabled={busy} className="btn btn-block">
+           {busy ? <PendingLabel label="Placing your order…">Place order</PendingLabel> : 'Place order'}
+         </button>
+-        {error ? <p role="alert">{errorMessage(error)}</p> : null}
++        {error ? <div role="alert"><p>{errorMessage(error)}</p><button type="button" disabled={busy} onClick={() => void refreshBag()} className="btn btn-outline btn-sm">Refresh bag prices</button> <Link to="/cart" className="underline">Edit bag</Link></div> : null}
+         {showHelp ? <div><HelpLink /></div> : null}
+-        <p className="mt-2 text-[11px] text-ink-soft">Pay from your saved order in My orders.</p>
++        <p className="mt-2 text-[11px] text-ink-soft">Pay promptly from your saved order in My orders. Unpaid reservations can expire.</p>
+       </form>
+ 
+       <aside aria-label="Order summary" className="card mt-8 h-fit p-4 lg:mt-0">
+diff --git a/client/src/pages/admin/AdminCollectionFormPage.tsx b/client/src/pages/admin/AdminCollectionFormPage.tsx
+index ecc6383..feb3e7e 100644
+--- a/client/src/pages/admin/AdminCollectionFormPage.tsx
++++ b/client/src/pages/admin/AdminCollectionFormPage.tsx
+@@ -120,7 +120,7 @@ function CollectionForm({ initial }: { initial: Collection | null }) {
+           </button>
+         ) : null}
+       </form>
+-      {initial && canDelete && <div className="mt-5 border-t border-line pt-4"><DeleteAction name={initial.title} pending={remove.isPending || create.isPending || update.isPending || publish.isPending} detail="Permanently removes an empty collection without order history. Move or delete pieces first. If featured, the landing selection is cleared. This cannot be undone." onDelete={() => void remove.mutateAsync(initial.id).then(() => navigate('/admin/collections', { replace: true })).catch(() => undefined)} /></div>}
++      {initial && canDelete && <div className="mt-5 border-t border-line pt-4"><DeleteAction name={initial.title} pending={remove.isPending || create.isPending || update.isPending || publish.isPending} detail="Moves this record to Recently deleted. Existing records and media are retained. Active reservations, authenticity codes or linked pieces may prevent deletion." onDelete={() => void remove.mutateAsync(initial.id).then(() => navigate('/admin/collections', { replace: true })).catch(() => undefined)} /></div>}
+       <ErrorMessage error={remove.error ?? create.error ?? update.error ?? publish.error} />
+     </div>
+   )
+diff --git a/client/src/pages/admin/AdminCollectionsPage.tsx b/client/src/pages/admin/AdminCollectionsPage.tsx
+index 47303b4..ab6bcbe 100644
+--- a/client/src/pages/admin/AdminCollectionsPage.tsx
++++ b/client/src/pages/admin/AdminCollectionsPage.tsx
+@@ -1,9 +1,11 @@
++import LoadMore from '../../components/ui/LoadMore'
++import CatalogTrash from '../../components/ui/CatalogTrash'
+ import { useAuth } from '../../auth/useAuth'
+ import '../../styles/admin-actions.css'
+ import { DeleteAction } from '../../components/ui/AdminRecord'
+ import { atelierConfirm } from '../../lib/atelierConfirm'
+ import { Link } from 'react-router-dom'
+-import { useArchiveCollection, useCollections, useDeleteCollection, usePublishCollection, useUpdateCollection } from '../../api/collections'
++import { useArchiveCollection, useStaffCollections, useDeleteCollection, usePublishCollection, useUpdateCollection } from '../../api/collections'
+ import ErrorMessage from '../../components/ui/ErrorMessage'
+ import { TableSkeletonRows } from '../../components/ui/Loading'
+ import StatusBadge from '../../components/ui/StatusBadge'
+@@ -12,7 +14,8 @@ import { formatDate } from '../../lib/format'
+ 
+ export default function AdminCollectionsPage() {
+   usePageTitle('Collections · Admin')
+-  const { data, isLoading, error } = useCollections({ status: 'all', sort: 'created', order: 'desc' })
++  const page = useStaffCollections()
++  const { items: data, isLoading, error } = page
+   const publish = usePublishCollection()
+   const archive = useArchiveCollection()
+   const remove = useDeleteCollection()
+@@ -76,7 +79,7 @@ export default function AdminCollectionsPage() {
+                     }}>Restore</button>
+                   )
+                 ) : null}
+-                {canDelete && <DeleteAction name={c.title} pending={pending} onDelete={()=>remove.mutate(c.id)} detail="Permanently removes an empty collection without order history. Move or delete its pieces first. If featured, the landing selection is cleared. This cannot be undone."/>}
++                {canDelete && <DeleteAction name={c.title} pending={pending} onDelete={()=>remove.mutate(c.id)} detail="Moves this record to Recently deleted. Existing records and media are retained. Active reservations, authenticity codes or linked pieces may prevent deletion."/>}
+               </div></td>
+             </tr>
+           ))}
+@@ -84,6 +87,8 @@ export default function AdminCollectionsPage() {
+       </table>
+       {!isLoading && !error && data?.length === 0 && <p className="admin-empty">No collections found.</p>}
+       </div>
++      <LoadMore hasNextPage={!!page.hasNextPage} isFetchingNextPage={page.isFetchingNextPage} onClick={() => void page.fetchNextPage()} />
++      {canDelete && <CatalogTrash entity="collections" />}
+     </div>
+   )
+ }
+diff --git a/client/src/pages/admin/AdminOrdersPage.tsx b/client/src/pages/admin/AdminOrdersPage.tsx
+index ae423b6..9582b60 100644
+--- a/client/src/pages/admin/AdminOrdersPage.tsx
++++ b/client/src/pages/admin/AdminOrdersPage.tsx
+@@ -17,11 +17,11 @@ import type { Order, OrderStatus } from '../../types/api'
+ 
+ const NEXT: Record<OrderStatus, StaffOrderStatus[]> = {
+   pending_payment: ['cancelled'],
+-  paid: ['processing', 'cancelled', 'refunded'],
+-  processing: ['shipped', 'cancelled', 'refunded'],
++  paid: ['processing', 'refunded'],
++  processing: ['shipped', 'refunded'],
+   shipped: ['delivered', 'refunded'],
+   delivered: ['refunded'],
+-  needs_attention: ['processing', 'cancelled', 'refunded'],
++  needs_attention: ['refunded'],
+   cancelled: [],
+   refunded: [],
+ }
+@@ -39,6 +39,7 @@ function OrderRow({ order }: { order: Order }) {
+   const { can } = useAuth()
+   const update = useUpdateOrderStatus()
+   const [note, setNote] = useState('')
++  const [restock, setRestock] = useState(false)
+   const a = order.shippingAddress
+ 
+   return (
+@@ -68,21 +69,24 @@ function OrderRow({ order }: { order: Order }) {
+           {order.paymentProviderStatus ? ` · Paystack: ${order.paymentProviderStatus}` : ''}
+         </p>
+         {order.duplicatePaymentReferences?.length ? <p role="alert">Additional successful payment references require manual reconciliation in Paystack: {order.duplicatePaymentReferences.join(', ')}</p> : null}
+-        {order.status === 'needs_attention' ? <p role="alert">Payment received but the order could not be fulfilled automatically. Resolve it or refund it from the Paystack dashboard, then update the status.</p> : null}
++        {order.status === 'needs_attention' ? <p role="alert">Payment received but the order could not be fulfilled automatically. Review the payment or request a provider refund.</p> : null}
++        {order.refundStatus && <p role="status">Refund: {humanize(order.refundStatus)} · {order.refundReference}</p>}
++        {order.refundRestockIssue && <p role="alert">{order.refundRestockIssue}</p>}
+         {can('orders:write') && NEXT[order.status].length > 0 ? (
+           <div>
+             <input aria-label="Note (optional)" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
+-            {NEXT[order.status].map((s) => (
++            {NEXT[order.status].includes('refunded') && !order.refundReference && <label><input type="checkbox" checked={restock} onChange={e => setRestock(e.target.checked)} /> Restock only if physically returned or never shipped</label>}
++            {NEXT[order.status].filter(s => !order.refundReference || s === 'refunded').map((s) => (
+               <button
+                 key={s}
+                 type="button"
+                 disabled={update.isPending}
+                 onClick={async () => {
+-                  if ((s === 'cancelled' || s === 'refunded') && !await atelierConfirm(`Mark this order as ${s}?`)) return
+-                  update.mutate({ id: order.id, status: s, note: note.trim() || undefined })
++                  if ((s === 'cancelled' || s === 'refunded') && !await atelierConfirm(s === 'refunded' ? 'Request a full refund through Paystack? This freezes fulfilment while the provider processes it.' : `Mark this order as ${s}?`)) return
++                  update.mutate({ id: order.id, status: s, note: note.trim() || undefined, ...(s === 'refunded' ? { restock: order.refundRestock ?? restock } : {}) })
+                 }}
+               >
+-                {update.isPending ? <PendingLabel label="Updating order">Mark {humanize(s).toLowerCase()}</PendingLabel> : <>Mark {humanize(s).toLowerCase()}</>}
++                {update.isPending ? <PendingLabel label="Updating order">{s === 'refunded' ? 'Request / refresh refund' : `Mark ${humanize(s).toLowerCase()}`}</PendingLabel> : <>{s === 'refunded' ? 'Request / refresh refund' : `Mark ${humanize(s).toLowerCase()}`}</>}
+               </button>
+             ))}
+           </div>
+diff --git a/client/src/pages/admin/AdminProductFormPage.tsx b/client/src/pages/admin/AdminProductFormPage.tsx
+index a07452f..0c30840 100644
+--- a/client/src/pages/admin/AdminProductFormPage.tsx
++++ b/client/src/pages/admin/AdminProductFormPage.tsx
+@@ -126,7 +126,7 @@ function ProductForm({ initial }: { initial: Product | null }) {
+           {create.isPending || update.isPending ? <PendingLabel label="Saving…">Save</PendingLabel> : 'Save'}
+         </button>
+       </form>
+-      {initial && canDelete && <div className="mt-5 border-t border-line pt-4"><DeleteAction name={initial.title} pending={remove.isPending || create.isPending || update.isPending} detail="Permanently removes a piece without order or authenticity references. Otherwise archive it. This cannot be undone." onDelete={() => void remove.mutateAsync(initial.id).then(() => navigate('/admin/pieces', { replace: true })).catch(() => undefined)} /></div>}
++      {initial && canDelete && <div className="mt-5 border-t border-line pt-4"><DeleteAction name={initial.title} pending={remove.isPending || create.isPending || update.isPending} detail="Moves this record to Recently deleted. Existing records and media are retained. Active reservations, authenticity codes or linked pieces may prevent deletion." onDelete={() => void remove.mutateAsync(initial.id).then(() => navigate('/admin/pieces', { replace: true })).catch(() => undefined)} /></div>}
+       <ErrorMessage error={remove.error ?? create.error ?? update.error} />
+     </div>
+   )
+diff --git a/client/src/pages/admin/AdminProductsPage.tsx b/client/src/pages/admin/AdminProductsPage.tsx
+index 4f60719..256dbf5 100644
+--- a/client/src/pages/admin/AdminProductsPage.tsx
++++ b/client/src/pages/admin/AdminProductsPage.tsx
+@@ -1,3 +1,5 @@
++import LoadMore from '../../components/ui/LoadMore'
++import CatalogTrash from '../../components/ui/CatalogTrash'
+ import { useAuth } from '../../auth/useAuth'
+ import '../../styles/admin-actions.css'
+ import { atelierConfirm } from '../../lib/atelierConfirm'
+@@ -6,7 +8,7 @@ import AtelierSelect from '../../components/ui/AtelierSelect'
+ import { useState } from 'react'
+ import { Link } from 'react-router-dom'
+ import { useCollections } from '../../api/collections'
+-import { useDeleteProduct, useProducts, useUpdateProduct } from '../../api/products'
++import { useDeleteProduct, useStaffProducts, useUpdateProduct } from '../../api/products'
+ import ErrorMessage from '../../components/ui/ErrorMessage'
+ import Loading, { TableSkeletonRows } from '../../components/ui/Loading'
+ import StatusBadge from '../../components/ui/StatusBadge'
+@@ -17,7 +19,8 @@ export default function AdminProductsPage() {
+   usePageTitle('Pieces · Admin')
+   const [collectionId, setCollectionId] = useState('')
+   const collections = useCollections({ status: 'all' })
+-  const { data, isLoading, error } = useProducts({ status: 'all', collectionId: collectionId || undefined, sort: 'date', order: 'desc', limit: 200 })
++  const page = useStaffProducts(collectionId || undefined)
++  const { items: data, isLoading, error } = page
+   const remove = useDeleteProduct()
+   const update = useUpdateProduct()
+   const { me } = useAuth()
+@@ -66,7 +69,7 @@ export default function AdminProductsPage() {
+               </div></td>
+               <td role="cell" data-label="Collection"><div className="admin-cell-value">{p.collection?.title ?? '—'}</div></td>
+               <td role="cell" data-label="Price"><div className="admin-cell-value">{formatNaira(p.priceNgn)}</div></td>
+-              <td role="cell" data-label="Stock"><div className="admin-cell-value">{p.stock}</div></td>
++              <td role="cell" data-label="Stock"><div className="admin-cell-value">{p.stock}{p.reservedStock ? ` (${p.reservedStock} reserved)` : ''}</div></td>
+               <td role="cell" data-label="Status"><div className="admin-cell-value">
+                 <StatusBadge status={p.status} />
+               </div></td>
+@@ -89,7 +92,7 @@ export default function AdminProductsPage() {
+                     if (await atelierConfirm(`Restore “${p.title}”? ${detail}`, { confirmLabel: 'Restore' })) update.mutate({ id: p.id, patch: { status: 'active' } })
+                   }}>Restore</button>
+                 ) : null}
+-                {canDelete && <DeleteAction name={p.title} pending={pending} onDelete={()=>remove.mutate(p.id)} detail="Permanently removes this piece if no orders or authenticity codes reference it. Otherwise archive it. This cannot be undone."/>}
++                {canDelete && <DeleteAction name={p.title} pending={pending} onDelete={()=>remove.mutate(p.id)} detail="Moves this record to Recently deleted. Existing records and media are retained. Active reservations, authenticity codes or linked pieces may prevent deletion."/>}
+               </div></td>
+             </tr>
+           ))}
+@@ -97,6 +100,8 @@ export default function AdminProductsPage() {
+       </table>
+       {!isLoading && !error && data?.length === 0 && <p className="admin-empty">No pieces found.</p>}
+       </div>
++      <LoadMore hasNextPage={!!page.hasNextPage} isFetchingNextPage={page.isFetchingNextPage} onClick={() => void page.fetchNextPage()} />
++      {canDelete && <CatalogTrash entity="products" />}
+     </div>
+   )
+ }
+diff --git a/client/src/types/api.ts b/client/src/types/api.ts
+index fd7a94f..6caa25c 100644
+--- a/client/src/types/api.ts
++++ b/client/src/types/api.ts
+@@ -130,6 +130,7 @@ export interface Product {
+   sizes: string[]
+   imageUrls: string[]
+   stock: number
++  reservedStock?: number
+   status: ProductStatus
+   releaseAt: string | null
+   orderable: boolean
+@@ -179,6 +180,11 @@ export interface Order {
+   paymentReference: string | null
+   paymentProviderStatus?: string | null
+   duplicatePaymentReferences?: string[]
++  refundStatus?: string
++  refundReference?: string
++  refundRestock?: boolean
++  refundRestockIssue?: string
++  reservationExpiresAt?: number
+   paidAt?: string | null
+   createdAt: string
+   updatedAt: string
+diff --git a/client/tests/catalog-actions.test.cjs b/client/tests/catalog-actions.test.cjs
+index 2efce21..4e00e44 100644
+--- a/client/tests/catalog-actions.test.cjs
++++ b/client/tests/catalog-actions.test.cjs
+@@ -13,10 +13,12 @@ const stubs = {
+   '../../auth/useAuth': {useAuth:()=>({me:{role}})},
+   'react': {useState:v=>[v,()=>{}]},
+   'react-router-dom': {Link},
++  '../../components/ui/LoadMore': {default:()=>null},
++  '../../components/ui/CatalogTrash': {default:()=>null},
+   '../../components/ui/AdminRecord': {DeleteAction: ({onDelete,pending})=>jsx('button',{children:'Delete',disabled:pending,onClick:onDelete})},
+   '../../lib/atelierConfirm': {atelierConfirm:async()=>accepted},
+-  '../../api/collections': {useCollections:()=>({data:records.filter(r=>r.status!=='sold_out')}),usePublishCollection:()=>mutation('publish'),useArchiveCollection:()=>mutation('archive'),useDeleteCollection:()=>mutation('delete'),useUpdateCollection:()=>mutation('restore')},
+-  '../../api/products': {useProducts:()=>({data:records}),useUpdateProduct:()=>mutation('update'),useDeleteProduct:()=>mutation('delete')},
++  '../../api/collections': {useCollections:()=>({data:records.filter(r=>r.status!=='sold_out')}),useStaffCollections:()=>({items:records.filter(r=>r.status!=='sold_out')}),usePublishCollection:()=>mutation('publish'),useArchiveCollection:()=>mutation('archive'),useDeleteCollection:()=>mutation('delete'),useUpdateCollection:()=>mutation('restore')},
++  '../../api/products': {useProducts:()=>({data:records}),useStaffProducts:()=>({items:records}),useUpdateProduct:()=>mutation('update'),useDeleteProduct:()=>mutation('delete')},
+   '../../components/ui/AtelierSelect': {default:()=>null},
+   '../../components/ui/ErrorMessage': {default:()=>null},
+   '../../components/ui/Loading': {default:()=>null,TableSkeletonRows:()=>null},
+diff --git a/server/firestore.indexes.json b/server/firestore.indexes.json
+index f35b5ea..dddb8af 100644
+--- a/server/firestore.indexes.json
++++ b/server/firestore.indexes.json
+@@ -207,6 +207,122 @@
+           "order": "ASCENDING"
+         }
+       ]
++    },
++    {
++      "collectionGroup": "orders",
++      "queryScope": "COLLECTION",
++      "fields": [
++        {
++          "fieldPath": "status",
++          "order": "ASCENDING"
++        },
++        {
++          "fieldPath": "reservationExpiresAt",
++          "order": "ASCENDING"
++        }
++      ]
++    },
++    {
++      "collectionGroup": "products",
++      "queryScope": "COLLECTION",
++      "fields": [
++        {
++          "fieldPath": "status",
++          "order": "ASCENDING"
++        },
++        {
++          "fieldPath": "deletedAt",
++          "order": "DESCENDING"
++        }
++      ]
++    },
++    {
++      "collectionGroup": "collections",
++      "queryScope": "COLLECTION",
++      "fields": [
++        {
++          "fieldPath": "status",
++          "order": "ASCENDING"
++        },
++        {
++          "fieldPath": "deletedAt",
++          "order": "DESCENDING"
++        }
++      ]
++    },
++    {
++      "collectionGroup": "collections",
++      "queryScope": "COLLECTION",
++      "fields": [
++        {
++          "fieldPath": "status",
++          "order": "ASCENDING"
++        },
++        {
++          "fieldPath": "availableUntil",
++          "order": "ASCENDING"
++        }
++      ]
++    },
++    {
++      "collectionGroup": "orders",
++      "queryScope": "COLLECTION",
++      "fields": [
++        {
++          "fieldPath": "userId",
++          "order": "ASCENDING"
++        },
++        {
++          "fieldPath": "status",
++          "order": "ASCENDING"
++        }
++      ]
++    },
++    {
++      "collectionGroup": "products",
++      "queryScope": "COLLECTION",
++      "fields": [
++        {
++          "fieldPath": "status",
++          "order": "ASCENDING"
++        },
++        {
++          "fieldPath": "createdAt",
++          "order": "DESCENDING"
++        }
++      ]
++    },
++    {
++      "collectionGroup": "products",
++      "queryScope": "COLLECTION",
++      "fields": [
++        {
++          "fieldPath": "collectionId",
++          "order": "ASCENDING"
++        },
++        {
++          "fieldPath": "status",
++          "order": "ASCENDING"
++        },
++        {
++          "fieldPath": "createdAt",
++          "order": "DESCENDING"
++        }
++      ]
++    },
++    {
++      "collectionGroup": "collections",
++      "queryScope": "COLLECTION",
++      "fields": [
++        {
++          "fieldPath": "status",
++          "order": "ASCENDING"
++        },
++        {
++          "fieldPath": "createdAt",
++          "order": "DESCENDING"
++        }
++      ]
+     }
+   ],
+   "fieldOverrides": []
+diff --git a/server/package.json b/server/package.json
+index f782a1e..0eee836 100644
+--- a/server/package.json
++++ b/server/package.json
+@@ -17,7 +17,9 @@
+     "test:piece-map": "node tests/piece-map.test.cjs",
+     "test:admin-stats": "node tests/admin-stats.test.cjs",
+     "indexes:check": "tsx src/scripts/check-indexes.ts",
+-    "test:atelier-geocoding": "node tests/atelier-geocoding.test.cjs"
++    "test:atelier-geocoding": "node tests/atelier-geocoding.test.cjs",
++    "backfill:order-references": "tsx src/scripts/backfill-order-references.ts",
++    "review:media": "tsx src/scripts/review-media.ts"
+   },
+   "dependencies": {
+     "cloudinary": "^2.11.0",
+diff --git a/server/src/config/env.ts b/server/src/config/env.ts
+index 6320f9a..300b47e 100644
+--- a/server/src/config/env.ts
++++ b/server/src/config/env.ts
+@@ -54,6 +54,7 @@ const schema = z.object({
+   CRON_SECRET: z.string().min(16),
+   ENABLE_INTERNAL_SCHEDULER: bool,
+   JOB_INTERVAL_MINUTES: z.coerce.number().int().positive().default(15),
++  RESERVATION_MINUTES: z.coerce.number().int().positive().default(30),
+   STALE_ORDER_HOURS: z.coerce.number().int().positive().default(24),
+ 
+   // ── Uploads ───────────────────────────────────────────────────────────
+diff --git a/server/src/lib/audit.ts b/server/src/lib/audit.ts
+index 61cafb0..9357f8a 100644
+--- a/server/src/lib/audit.ts
++++ b/server/src/lib/audit.ts
+@@ -1,3 +1,4 @@
++import type { Transaction } from "firebase-admin/firestore";
+ import { FieldValue, db } from '../config/firebase';
+ import type { AuthUser } from '../types/express';
+ import { logger } from './logger';
+@@ -23,3 +24,8 @@ export function audit(
+     })
+     .catch((err) => logger.warn('Failed to write audit log', err));
+ }
++
++/** Commit critical audit records with the corresponding mutation. */
++export function auditInTransaction(tx: Transaction, actor: AuthUser | undefined, action: string, entity: string, entityId: string, meta?: Record<string, unknown>): void {
++  tx.set(db.collection('auditLogs').doc(), { actorUid: actor?.uid ?? null, actorEmail: actor?.email ?? null, actorRole: actor?.role ?? null, action, entity, entityId, meta: meta ?? null, createdAt: FieldValue.serverTimestamp() });
++}
+diff --git a/server/src/lib/catalogDeletion.ts b/server/src/lib/catalogDeletion.ts
+index 29bce3b..ced378b 100644
+--- a/server/src/lib/catalogDeletion.ts
++++ b/server/src/lib/catalogDeletion.ts
+@@ -2,13 +2,15 @@ import type { Transaction } from 'firebase-admin/firestore';
+ import { db } from '../config/firebase';
+ import { conflict } from './errors';
+ 
+-/** Legacy orders store IDs inside item objects, not independently indexed arrays. */
++/** Until migration completes use the conservative legacy fallback. Never assume missing indexed arrays mean no references. */
+ export async function assertNoOrderReferences(tx: Transaction, field: 'productId' | 'collectionId', id: string) {
+-  const orders = await tx.get(db.collection('orders').select('items'));
+-  if (orders.docs.some(doc => {
+-    const items = doc.data().items;
+-    return Array.isArray(items) && items.some(item => item?.[field] === id);
+-  })) {
+-    throw conflict('This record is referenced by an order. Archive it instead to preserve purchase and payment history.', 'CATALOG_ORDER_REFERENCE');
++  const orders = db.collection('orders');
++  const migration = await tx.get(db.collection('migrationState').doc('orderCatalogReferencesV9'));
++  const indexed = await tx.get(orders.where(field === 'productId' ? 'productIds' : 'collectionIds', 'array-contains', id).limit(1));
++  let referenced = !indexed.empty;
++  if (!referenced && migration.data()?.complete !== true) {
++    const legacy = await tx.get(orders.select('items'));
++    referenced = legacy.docs.some(doc => Array.isArray(doc.data().items) && doc.data().items.some((item: { productId?: string; collectionId?: string }) => item?.[field] === id));
+   }
++  if (referenced) throw conflict('This record is referenced by an order. Archive it instead to preserve purchase and payment history.', 'CATALOG_ORDER_REFERENCE');
+ }
+diff --git a/server/src/lib/mailer.ts b/server/src/lib/mailer.ts
+index 578c1a9..e0ffdd4 100644
+--- a/server/src/lib/mailer.ts
++++ b/server/src/lib/mailer.ts
+@@ -14,6 +14,7 @@ function getTransporter(): Transporter | null {
+     host: env.SMTP_HOST,
+     port: env.SMTP_PORT,
+     secure: env.SMTP_SECURE,
++    connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 30000,
+     auth: env.SMTP_USER && env.SMTP_PASS ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
+   });
+   return transporter;
+@@ -35,7 +36,7 @@ export function renderEmail(title: string, body: string, link?: string): { html:
+ }
+ 
+ /** Returns true if the email was handed to the SMTP server. */
+-export async function sendEmail(opts: { to: string; subject: string; html: string; text: string }): Promise<boolean> {
++export async function sendEmail(opts: { to: string; subject: string; html: string; text: string; messageId?: string }): Promise<boolean> {
+   const t = getTransporter();
+   if (!t) {
+     logger.warn('SMTP is not configured; email skipped', { to: opts.to, subject: opts.subject });
+diff --git a/server/src/lib/slug.ts b/server/src/lib/slug.ts
+index 69aad20..cd635d6 100644
+--- a/server/src/lib/slug.ts
++++ b/server/src/lib/slug.ts
+@@ -11,3 +11,21 @@ export async function uniqueSlug(collection: CollectionReference, base: string,
+   }
+   return `${root}-${Date.now().toString(36)}`;
+ }
++
++
++import type { Transaction } from 'firebase-admin/firestore';
++import { db } from '../config/firebase';
++import { conflict } from './errors';
++export async function claimSlug(tx: Transaction, collection: CollectionReference, base: string, id: string): Promise<{ slug: string; lock: import("firebase-admin/firestore").DocumentReference }> {
++  const root = slugify(base);
++  for (let i = 0; i < 50; i++) {
++    const suffix = i === 0 ? '' : `-${i + 1}`;
++    const slug = `${root.slice(0, 80 - suffix.length)}${suffix}`;
++    const lock = db.collection('catalogSlugs').doc(`${collection.id}:${slug}`);
++    const existing = await tx.get(lock);
++    if (existing.exists && existing.data()?.ownerId !== id) continue;
++    const clash = await tx.get(collection.where('slug', '==', slug).limit(2));
++    if (clash.docs.every(d => d.id === id)) return { slug, lock };
++  }
++  throw conflict('Could not allocate a unique slug', 'SLUG_CONFLICT');
++}
+diff --git a/server/src/middleware/authenticate.ts b/server/src/middleware/authenticate.ts
+index a77f89d..a5b9f0e 100644
+--- a/server/src/middleware/authenticate.ts
++++ b/server/src/middleware/authenticate.ts
+@@ -13,12 +13,15 @@ async function resolveUser(req: Request): Promise<AuthUser | null> {
+ 
+   try {
+     const decoded = await adminAuth.verifyIdToken(token);
++    // Always resolve the current role, including newly promoted users with old tokens.
++    const current = await adminAuth.getUser(decoded.uid);
++    if (current.disabled || (current.tokensValidAfterTime && decoded.auth_time * 1000 < Date.parse(current.tokensValidAfterTime))) throw unauthorized('Session revoked', 'INVALID_TOKEN');
+     return {
+       uid: decoded.uid,
+       email: decoded.email ?? null,
+       name: (decoded.name as string | undefined) ?? null,
+       emailVerified: decoded.email_verified === true,
+-      role: isRole(decoded.role) ? decoded.role : 'customer',
++      role: isRole(current.customClaims?.role) ? current.customClaims!.role : 'customer',
+     };
+   } catch {
+     throw unauthorized('Invalid or expired token', 'INVALID_TOKEN');
+@@ -30,12 +33,14 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
+   const user = await resolveUser(req);
+   if (!user) throw unauthorized();
+   req.user = user;
++  _res.set('Cache-Control', 'private, no-store');
+   next();
+ });
+ 
+ /** Attaches `req.user` when a token is present, otherwise continues anonymously. */
+ export const optionalAuth = asyncHandler(async (req, _res, next) => {
+   const user = await resolveUser(req);
+-  if (user) req.user = user;
++  if (user) { req.user = user; _res.set('Cache-Control', 'private, no-store'); }
++  _res.vary('Authorization');
+   next();
+ });
+diff --git a/server/src/modules/authenticity/authenticity.service.ts b/server/src/modules/authenticity/authenticity.service.ts
+index 6b55707..a0d206d 100644
+--- a/server/src/modules/authenticity/authenticity.service.ts
++++ b/server/src/modules/authenticity/authenticity.service.ts
+@@ -32,7 +32,7 @@ export async function createCode(input: NewCode): Promise<AuthenticityCode> {
+     const ref = codes.doc(code);
+     try {
+       await db.runTransaction(async tx => {
+-        if (input.productId && !(await tx.get(products.doc(input.productId))).exists) throw notFound('Piece not found');
++        if (input.productId) { const product = await tx.get(products.doc(input.productId)); if (!product.exists || product.data()?.deletedAt) throw notFound('Piece not found'); }
+         tx.create(ref, {
+           code,
+           productId: input.productId ?? null,
+@@ -71,7 +71,7 @@ export async function createCode(input: NewCode): Promise<AuthenticityCode> {
+ /** Staff: a batch of codes for a standard collection piece, ready to print on packaging. */
+ export async function generateForProduct(productId: string, quantity: number): Promise<AuthenticityCode[]> {
+   const snap = await products.doc(productId).get();
+-  if (!snap.exists) throw notFound('Piece not found');
++  if (!snap.exists || snap.data()?.deletedAt) throw notFound('Piece not found');
+   const p = snapToObject<Product>(snap);
+   const out: AuthenticityCode[] = [];
+   for (let i = 0; i < quantity; i += 1) {
+diff --git a/server/src/modules/collections/collections.routes.ts b/server/src/modules/collections/collections.routes.ts
+index 3929bd0..a4c73e9 100644
+--- a/server/src/modules/collections/collections.routes.ts
++++ b/server/src/modules/collections/collections.routes.ts
+@@ -13,6 +13,7 @@ const router = Router();
+ const dateTime = z.string().datetime({ offset: true });
+ 
+ const listQuery = z.object({
++  publicOnly: z.enum(["true", "false"]).optional(),
+   status: z.enum(['draft', 'active', 'archived', 'all']).optional(),
+   releaseFrom: dateTime.optional(),
+   releaseTo: dateTime.optional(),
+@@ -26,15 +27,32 @@ router.get(
+   validate({ query: listQuery }),
+   asyncHandler(async (req, res) => {
+     const filters = req.query as unknown as z.infer<typeof listQuery>;
+-    ok(res, await collections.list(filters, can(req.user, 'collections:write')));
++    ok(res, await collections.list(filters, req.query.publicOnly !== 'true' && can(req.user, 'collections:write')));
+   }),
+ );
+ 
++router.get('/_page', authenticate, requirePermission('collections:write'),
++  validate({ query: z.object({ limit: z.coerce.number().int().min(1).max(100).default(50), cursor: z.string().optional() }) }),
++  asyncHandler(async (req, res) => {
++    const q = req.query as unknown as { limit: number; cursor?: string };
++    const page = await collections.listStaffPage(q.limit, q.cursor);
++    ok(res, page.items, { nextCursor: page.nextCursor });
++  }));
++router.get('/_trash', authenticate, requireRole('owner', 'admin'),
++  validate({ query: z.object({ limit: z.coerce.number().int().min(1).max(100).default(50), cursor: z.string().optional() }) }),
++  asyncHandler(async (req, res) => {
++    const q = req.query as unknown as { limit: number; cursor?: string };
++    const page = await collections.listTrash(q.limit, q.cursor);
++    ok(res, page.items, { nextCursor: page.nextCursor });
++  }));
++router.post('/:id/restore-deleted', authenticate, requireRole('owner', 'admin'),
++  asyncHandler(async (req, res) => ok(res, await collections.restoreDeleted(req.params.id, req.user!))));
++
+ router.get(
+   '/:idOrSlug',
+   optionalAuth,
+   asyncHandler(async (req, res) => {
+-    ok(res, await collections.getWithPieces(req.params.idOrSlug, can(req.user, 'collections:write')));
++    ok(res, await collections.getWithPieces(req.params.idOrSlug, req.query.publicOnly !== 'true' && can(req.user, 'collections:write')));
+   }),
+ );
+ 
+@@ -113,8 +131,7 @@ router.delete(
+   authenticate,
+   requireRole('owner', 'admin'),
+   asyncHandler(async (req, res) => {
+-    await collections.remove(req.params.id);
+-    audit(req.user, 'collection.delete', 'collection', req.params.id);
++    await collections.remove(req.params.id, req.user!);
+     ok(res, { deleted: true });
+   }),
+ );
+diff --git a/server/src/modules/collections/collections.service.ts b/server/src/modules/collections/collections.service.ts
+index 3f42e03..4ebe6f7 100644
+--- a/server/src/modules/collections/collections.service.ts
++++ b/server/src/modules/collections/collections.service.ts
+@@ -1,9 +1,11 @@
+ import type { DocumentSnapshot } from 'firebase-admin/firestore';
+-import { FieldValue, db } from '../../config/firebase';
++import { FieldValue, Timestamp, db } from '../../config/firebase';
+ import { badRequest, conflict, forbidden, notFound } from '../../lib/errors';
+-import { compareValues, snapToObject, toTimestamp } from '../../lib/firestore';
++import { paginate, compareValues, snapToObject, toTimestamp } from '../../lib/firestore';
+ import { assertNoOrderReferences } from '../../lib/catalogDeletion';
+-import { uniqueSlug } from '../../lib/slug';
++import { auditInTransaction } from '../../lib/audit';
++import type { AuthUser } from '../../types/express';
++import { claimSlug } from '../../lib/slug';
+ import type { ArchiveReason, Collection, CollectionStatus, Product } from '../../types/models';
+ 
+ const collections = db.collection('collections');
+@@ -19,7 +21,7 @@ export function availabilityOf(c: Pick<Collection, 'availableFrom' | 'availableU
+ 
+ /** A collection accepts orders only while it is active AND inside its availability window. */
+ export function isOrderable(c: Collection, now = new Date()): boolean {
+-  return c.status === 'active' && availabilityOf(c, now) === 'live';
++  return !c.deletedAt && c.status === 'active' && availabilityOf(c, now) === 'live';
+ }
+ 
+ export type CollectionView = Collection & { availability: Availability; orderable: boolean };
+@@ -80,11 +82,11 @@ export async function getRaw(idOrSlug: string): Promise<Collection> {
+ /** Collection plus its pieces. Drafts (and draft pieces) are hidden from the public. */
+ export async function getWithPieces(idOrSlug: string, staff: boolean): Promise<{ collection: CollectionView; pieces: Product[] }> {
+   const c = await getRaw(idOrSlug);
+-  if (c.status === 'draft' && !staff) throw notFound('Collection not found');
++  if (c.deletedAt || (c.status === 'draft' && !staff)) throw notFound('Collection not found');
+   const snaps = await products.where('collectionId', '==', c.id).get();
+   const pieces = snaps.docs
+     .map((d) => snapToObject<Product>(d))
+-    .filter((p) => staff || p.status !== 'draft')
++    .filter((p) => !p.deletedAt && (staff || p.status !== 'draft'))
+     .sort((a, b) => compareValues(a.releaseAt ?? a.createdAt, b.releaseAt ?? b.createdAt));
+   return { collection: withDerived(c), pieces };
+ }
+@@ -99,8 +101,12 @@ export interface CollectionInput {
+ }
+ 
+ export async function create(input: CollectionInput, actorUid: string): Promise<CollectionView> {
+-  const slug = await uniqueSlug(collections, input.slug ?? input.title);
+-  const ref = await collections.add({
++
++  const ref = collections.doc();
++  await db.runTransaction(async tx => {
++    const { slug, lock } = await claimSlug(tx, collections, input.slug ?? input.title, ref.id);
++    tx.set(lock, { ownerId: ref.id });
++    tx.create(ref, {
+     slug,
+     title: input.title,
+     story: input.story,
+@@ -114,6 +120,7 @@ export async function create(input: CollectionInput, actorUid: string): Promise<
+     createdAt: FieldValue.serverTimestamp(),
+     updatedAt: FieldValue.serverTimestamp(),
+   });
++  });
+   return withDerived(snapToObject<Collection>(await ref.get()));
+ }
+ 
+@@ -126,11 +133,10 @@ export interface CollectionUpdate extends Partial<CollectionInput> {
+ 
+ export async function update(id: string, patch: CollectionUpdate): Promise<CollectionView> {
+   const ref = collections.doc(id);
+-  // Slug allocation retains the existing uniqueness check outside the transaction.
+-  const slug = patch.slug !== undefined ? await uniqueSlug(collections, patch.slug, id) : undefined;
++
+   await db.runTransaction(async (tx) => {
+     const snap = await tx.get(ref);
+-    if (!snap.exists) throw notFound('Collection not found');
++    if (!snap.exists || snap.data()?.deletedAt) throw notFound('Collection not found');
+     const current = snapToObject<Collection>(snap);
+     const now = new Date();
+     const from = patch.availableFrom !== undefined ? patch.availableFrom : current.availableFrom;
+@@ -141,7 +147,8 @@ export async function update(id: string, patch: CollectionUpdate): Promise<Colle
+     if (patch.title !== undefined) next.title = patch.title;
+     if (patch.story !== undefined) next.story = patch.story;
+     if (patch.coverImageUrl !== undefined) next.coverImageUrl = patch.coverImageUrl;
+-    if (slug !== undefined) next.slug = slug;
++    const slugClaim = patch.slug !== undefined ? await claimSlug(tx, collections, patch.slug, id) : null;
++    if (slugClaim) next.slug = slugClaim.slug;
+     if (patch.availableFrom !== undefined) next.availableFrom = toTimestamp(patch.availableFrom);
+     if (patch.availableUntil !== undefined) next.availableUntil = toTimestamp(patch.availableUntil);
+ 
+@@ -156,17 +163,18 @@ export async function update(id: string, patch: CollectionUpdate): Promise<Colle
+       const pieceSnaps = await tx.get(products.where('collectionId', '==', id));
+       const restorePieces = pieceSnaps.docs.filter((d) => {
+         const p = snapToObject<Product>(d);
+-        return p.status === 'archived' && (p.archivedByCollectionId === id ||
++        return !p.deletedAt && p.status === 'archived' && (p.archivedByCollectionId === id ||
+           (patch.restoreLegacyPieces === true && p.archivedByCollectionId === undefined));
+       });
+       // Keep all lifecycle writes atomic, including inventory-sensitive piece status.
+-      if (restorePieces.length > 499) throw conflict('Too many pieces for an atomic restore. Restore requires administrator maintenance.', 'COLLECTION_TOO_LARGE');
++      if (restorePieces.length > (slugClaim ? 498 : 499)) throw conflict('Too many pieces for an atomic restore. Restore requires administrator maintenance.', 'COLLECTION_TOO_LARGE');
+       for (const d of restorePieces) {
+         const p = snapToObject<Product>(d);
+         tx.update(d.ref, { status: p.stock > 0 ? 'active' : 'sold_out', archivedByCollectionId: null, updatedAt: FieldValue.serverTimestamp() });
+       }
+       Object.assign(next, { status: 'active', archivedAt: null, archiveReason: null });
+     }
++    if (slugClaim) tx.set(slugClaim.lock, { ownerId: id });
+     tx.update(ref, next);
+   });
+   return withDerived(snapToObject<Collection>(await ref.get()));
+@@ -174,12 +182,14 @@ export async function update(id: string, patch: CollectionUpdate): Promise<Colle
+ 
+ export async function publish(id: string): Promise<CollectionView> {
+   const ref = collections.doc(id);
+-  const snap = await ref.get();
+-  if (!snap.exists) throw notFound('Collection not found');
+-  const c = snapToObject<Collection>(snap);
+-  if (c.status !== 'draft') throw conflict(`Only draft collections can be published (this one is ${c.status})`, 'INVALID_STATE');
+-  if (!c.coverImageUrl) throw badRequest('Add cover art before publishing', undefined, 'COVER_REQUIRED');
+-  await ref.update({ status: 'active', updatedAt: FieldValue.serverTimestamp() });
++  await db.runTransaction(async tx => {
++    const snap = await tx.get(ref);
++    if (!snap.exists || snap.data()?.deletedAt) throw notFound('Collection not found');
++    const c = snapToObject<Collection>(snap);
++    if (c.status !== 'draft') throw conflict('Only draft collections can be published', 'INVALID_STATE');
++    if (!c.coverImageUrl) throw badRequest('Add cover art before publishing', undefined, 'COVER_REQUIRED');
++    tx.update(ref, { status: 'active', updatedAt: FieldValue.serverTimestamp() });
++  });
+   return withDerived(snapToObject<Collection>(await ref.get()));
+ }
+ 
+@@ -196,14 +206,14 @@ async function archiveTransition(id: string, reason: ArchiveReason): Promise<boo
+       throw notFound('Collection not found');
+     }
+     const c = snapToObject<Collection>(snap);
+-    if (c.status === 'archived') return false;
++    if (c.deletedAt || c.status === 'archived') return false;
+     if (c.status === 'draft') {
+       if (reason !== 'manual') return false;
+       throw conflict('Draft collections cannot be archived; delete them instead', 'INVALID_STATE');
+     }
+     if (reason === 'expired' && (!c.availableUntil || new Date(c.availableUntil) > new Date())) return false;
+     const pieceSnaps = await tx.get(products.where('collectionId', '==', id));
+-    const published = pieceSnaps.docs.filter((d) => d.data().status !== 'draft');
++    const published = pieceSnaps.docs.filter((d) => !d.data().deletedAt && d.data().status !== 'draft');
+     if (reason === 'sold_out' && (!published.length || !published.every((d) => ['sold_out', 'archived'].includes(d.data().status)))) return false;
+     const live = published.filter((d) => d.data().status === 'active');
+     if (live.length > 499) throw conflict('Too many pieces for an atomic archive. Archive requires administrator maintenance.', 'COLLECTION_TOO_LARGE');
+@@ -227,8 +237,8 @@ export async function archiveIfSoldOut(collectionId: string): Promise<boolean> {
+ 
+ /** Job: archives active collections whose availability window has closed. */
+ export async function archiveExpired(): Promise<string[]> {
+-  const snaps = await collections.where('status', '==', 'active').get();
+   const now = new Date();
++  const snaps = await collections.where('status', '==', 'active').where('availableUntil', '<=', Timestamp.fromDate(now)).orderBy('availableUntil').limit(100).get();
+   const archived: string[] = [];
+   for (const d of snaps.docs) {
+     const c = snapToObject<Collection>(d);
+@@ -237,19 +247,39 @@ export async function archiveExpired(): Promise<string[]> {
+   return archived;
+ }
+ 
+-export async function remove(id: string): Promise<void> {
++export async function remove(id: string, actor?: AuthUser): Promise<void> {
+   const ref = collections.doc(id);
+   await db.runTransaction(async tx => {
+     const snap = await tx.get(ref);
+-    if (!snap.exists) throw notFound('Collection not found');
+-    const pieces = await tx.get(products.where('collectionId', '==', id).limit(1));
+-    if (!pieces.empty) throw conflict('Move or delete all pieces in this collection first. No pieces are deleted automatically.', 'COLLECTION_NOT_EMPTY');
++    if (!snap.exists || snap.data()?.deletedAt) throw notFound('Collection not found');
++    const pieces = await tx.get(products.where('collectionId', '==', id));
++    if (pieces.docs.some(d => !d.data().deletedAt)) throw conflict('Move or delete all pieces first.', 'COLLECTION_NOT_EMPTY');
+     await assertNoOrderReferences(tx, 'collectionId', id);
+     const landing = db.collection('siteConfig').doc('landing');
+     const config = await tx.get(landing);
+-    if (config.data()?.featuredCollectionId === id) {
+-      tx.update(landing, { featuredCollectionId: null, updatedAt: FieldValue.serverTimestamp() });
+-    }
+-    tx.delete(ref);
++    if (config.data()?.featuredCollectionId === id) tx.update(landing, { featuredCollectionId: null, updatedAt: FieldValue.serverTimestamp() });
++    tx.update(ref, { previousStatus: snap.data()!.status, status: 'deleted', deletedAt: FieldValue.serverTimestamp(), deletedBy: actor?.uid ?? null, updatedAt: FieldValue.serverTimestamp() });
++    auditInTransaction(tx, actor, 'collection.delete', 'collection', id);
++  });
++}
++
++export async function restoreDeleted(id: string, actor: AuthUser): Promise<CollectionView> {
++  const ref = collections.doc(id);
++  await db.runTransaction(async tx => {
++    const snap = await tx.get(ref);
++    if (!snap.exists || !snap.data()?.deletedAt) throw notFound('Deleted collection not found');
++    tx.update(ref, { status: snap.data()!.previousStatus === 'draft' ? 'draft' : 'archived', deletedAt: null, deletedBy: null, archiveReason: 'manual', updatedAt: FieldValue.serverTimestamp() });
++    auditInTransaction(tx, actor, 'collection.restore', 'collection', id);
+   });
++  return withDerived(await getRaw(id));
++}
++
++export async function listTrash(limit = 100, cursor?: string) {
++  const page = await paginate<Collection>(collections.where('status', '==', 'deleted').orderBy('deletedAt', 'desc'), collections, limit, cursor);
++  return page;
++}
++
++export async function listStaffPage(limit: number, cursor?: string) {
++  const page = await paginate<Collection>(collections.where('status', 'in', ['draft','active','archived']).orderBy('createdAt', 'desc'), collections, limit, cursor);
++  return { items: page.items.map(withDerived), nextCursor: page.nextCursor };
+ }
+diff --git a/server/src/modules/inbox/inbox.service.ts b/server/src/modules/inbox/inbox.service.ts
+index 05c524d..d3b7635 100644
+--- a/server/src/modules/inbox/inbox.service.ts
++++ b/server/src/modules/inbox/inbox.service.ts
+@@ -1,3 +1,4 @@
++import type { Transaction } from 'firebase-admin/firestore';
+ import { FieldValue, adminAuth, db } from '../../config/firebase';
+ import { notFound } from '../../lib/errors';
+ import { snapToObject } from '../../lib/firestore';
+@@ -26,37 +27,63 @@ async function emailFor(uid: string): Promise<string | null> {
+   }
+ }
+ 
+-/**
+- * Writes a message to the user's in-app inbox and mirrors it to their email
+- * so nothing is missed while they are offline. Email delivery never fails the caller.
+- */
++
++const outbox = db.collection('emailOutbox');
++export function enqueueMessage(tx: Transaction, uid: string, message: NewMessage, id: string, mirrorToEmail = true): string {
++  tx.set(inboxOf(uid).doc(id), { ...message, link: message.link ?? null, read: false, emailedAt: null, createdAt: FieldValue.serverTimestamp() });
++  if (mirrorToEmail) tx.set(outbox.doc(id), { uid, message: { ...message, link: message.link ?? null }, attempts: 0, nextAttemptAt: Date.now(), state: 'pending', createdAt: FieldValue.serverTimestamp() });
++  return id;
++}
++
+ export async function sendMessage(uid: string, message: NewMessage, opts: { mirrorToEmail?: boolean } = {}): Promise<string> {
+-  const ref = await inboxOf(uid).add({
+-    type: message.type,
+-    title: message.title,
+-    body: message.body,
+-    link: message.link ?? null,
+-    read: false,
+-    emailedAt: null,
+-    createdAt: FieldValue.serverTimestamp(),
+-  });
++  const id = outbox.doc().id;
++  await db.runTransaction(async tx => { enqueueMessage(tx, uid, message, id, opts.mirrorToEmail !== false); });
++  return id;
++}
++
++/** Bounded, lease-based worker. SMTP is at-least-once; a crash after send may duplicate email. */
++export async function deliverOutbox() {
++  if (!env.SMTP_HOST) return { sent: 0, skipped: 'SMTP not configured' };
++  const due = await outbox.where('nextAttemptAt', '>', 0).where('nextAttemptAt', '<=', Date.now()).orderBy('nextAttemptAt').limit(20).get();
++  let sent = 0, checked = 0;
++  const deadline = Date.now() + 15_000;
++  for (const doc of due.docs) {
++    if (Date.now() >= deadline) break;
++    checked++;
++    const lease = await db.runTransaction(async tx => {
++      const snap = await tx.get(doc.ref); const row = snap.data();
++      if (!row || row.nextAttemptAt <= 0 || row.nextAttemptAt > Date.now()) return null;
++      const attempt = (row.attempts ?? 0) + 1;
++      tx.update(doc.ref, { attempts: attempt, nextAttemptAt: Date.now() + 120000, state: 'sending' });
++      return { uid: row.uid as string, message: row.message as NewMessage, attempt };
++    });
++    if (!lease) continue;
++    let error: unknown = null;
++    try {
++      const to = await emailFor(lease.uid);
++      if (!to) throw Error('No recipient email');
++      const message = lease.message;
++      const link = message.link ? `${env.APP_BASE_URL.replace(/\/$/, '')}${message.link}` : undefined;
++      if (!(await sendEmail({ to, subject: message.title, ...renderEmail(message.title, message.body, link), messageId: `<${doc.id}@aradam-outbox>` }))) throw Error('SMTP unavailable');
++    } catch (err) { error = err; logger.warn('Outbox delivery failed', err); }
++    const committed = await db.runTransaction(async tx => {
++      const current = await tx.get(doc.ref);
++      if (current.data()?.attempts !== lease.attempt || current.data()?.state !== 'sending') return false;
++      const inboxRef = inboxOf(lease.uid).doc(doc.id);
++      const message = await tx.get(inboxRef);
++      if (!error) {
++        tx.update(doc.ref, { state: 'sent', nextAttemptAt: 0, sentAt: FieldValue.serverTimestamp() });
++        if (message.exists) tx.update(inboxRef, { emailedAt: FieldValue.serverTimestamp() });
+ 
+-  if (opts.mirrorToEmail !== false) {
+-    void (async () => {
+-      try {
+-        const to = await emailFor(uid);
+-        if (!to) return;
+-        const link = message.link ? `${env.APP_BASE_URL.replace(/\/$/, '')}${message.link}` : undefined;
+-        const { html, text } = renderEmail(message.title, message.body, link);
+-        const sent = await sendEmail({ to, subject: message.title, html, text });
+-        if (sent) await ref.update({ emailedAt: FieldValue.serverTimestamp() });
+-      } catch (err) {
+-        logger.warn('Failed to mirror inbox message to email', err);
++      } else {
++        const dead = lease.attempt >= 8;
++        tx.update(doc.ref, { state: dead ? 'failed' : 'pending', nextAttemptAt: dead ? 0 : Date.now() + Math.min(3600000, 30000 * 2 ** lease.attempt) });
+       }
+-    })();
++      return !error;
++    });
++    if (committed) sent++;
+   }
+-
+-  return ref.id;
++  return { sent, checked };
+ }
+ 
+ export async function list(uid: string, opts: { unreadOnly: boolean; limit: number }): Promise<InboxMessage[]> {
+diff --git a/server/src/modules/jobs/jobs.service.ts b/server/src/modules/jobs/jobs.service.ts
+index 7b5755d..8e8e7a8 100644
+--- a/server/src/modules/jobs/jobs.service.ts
++++ b/server/src/modules/jobs/jobs.service.ts
+@@ -1,12 +1,19 @@
++import { db } from '../../config/firebase';
++import { randomUUID } from 'crypto';
++import * as payments from '../payments/payments.service';
++import { deliverOutbox } from '../inbox/inbox.service';
+ import { logger } from '../../lib/logger';
+ import * as collections from '../collections/collections.service';
+ import * as orders from '../orders/orders.service';
+ import { geocodePaidOrders } from '../map/geocoding-job';
+ 
+-export const JOB_NAMES = ['archive-collections', 'cancel-stale-orders', 'geocode-paid-orders'] as const;
++export const JOB_NAMES = ['archive-collections', 'cancel-stale-orders', 'geocode-paid-orders', 'reconcile-refunds', 'deliver-outbox', 'reconcile-payments'] as const;
+ export type JobName = (typeof JOB_NAMES)[number];
+ 
+ const JOBS: Record<JobName, () => Promise<unknown>> = {
++  'reconcile-refunds': payments.reconcilePendingRefunds,
++  'deliver-outbox': deliverOutbox,
++  'reconcile-payments': payments.reconcilePendingPayments,
+   'geocode-paid-orders': geocodePaidOrders,
+   /** Collections whose availability window has closed move to the archive. */
+   'archive-collections': async () => ({ archived: await collections.archiveExpired() }),
+@@ -15,12 +22,25 @@ const JOBS: Record<JobName, () => Promise<unknown>> = {
+ };
+ 
+ /** Every job is idempotent, so running them twice (or on two instances) is harmless. */
++async function runLeased(name: JobName): Promise<unknown> {
++  const ref = db.collection('jobState').doc(`lease-${name}`), token = randomUUID();
++  const acquired = await db.runTransaction(async tx => {
++    const snap = await tx.get(ref);
++    if ((snap.data()?.leaseUntil ?? 0) > Date.now()) return false;
++    tx.set(ref, { token, leaseUntil: Date.now() + 180000 });
++    return true;
++  });
++  if (!acquired) return { skipped: 'already running' };
++  try { return await JOBS[name](); }
++  finally { await db.runTransaction(async tx => { const snap = await tx.get(ref); if (snap.data()?.token === token) tx.update(ref, { leaseUntil: 0 }); }); }
++}
++
+ export async function run(which: JobName | 'all'): Promise<Record<string, unknown>> {
+   const names = which === 'all' ? [...JOB_NAMES] : [which];
+   const result: Record<string, unknown> = {};
+   for (const name of names) {
+     try {
+-      result[name] = await JOBS[name]();
++      result[name] = await runLeased(name);
+     } catch (err) {
+       logger.error(`Job ${name} failed`, err);
+       result[name] = { error: (err as Error).message };
+diff --git a/server/src/modules/media/media.routes.ts b/server/src/modules/media/media.routes.ts
+index 167a36e..fb2144f 100644
+--- a/server/src/modules/media/media.routes.ts
++++ b/server/src/modules/media/media.routes.ts
+@@ -6,9 +6,9 @@ import { z } from 'zod';
+ import { env } from '../../config/env';
+ import { asyncHandler } from '../../lib/asyncHandler';
+ import { audit } from '../../lib/audit';
+-import { badRequest } from '../../lib/errors';
++import { badRequest, conflict } from '../../lib/errors';
+ import { created, ok } from '../../lib/response';
+-import { buildPublicId, deleteAsset, newAssetName, signUpload, uploadLocalFile } from '../../lib/storage';
++import { buildPublicId, newAssetName, signUpload, uploadLocalFile } from '../../lib/storage';
+ import { authenticate } from '../../middleware/authenticate';
+ import { requirePermission } from '../../middleware/authorize';
+ import { strictLimiter } from '../../middleware/rateLimit';
+@@ -108,9 +108,9 @@ router.delete(
+   requirePermission('media:upload'),
+   validate({ body: deleteBody }),
+   asyncHandler(async (req, res) => {
+-    const deleted = await deleteAsset(req.body.path);
+-    audit(req.user, 'media.delete', 'media', req.body.path);
+-    ok(res, { deleted });
++    // URLs can be retained in order snapshots, authenticity records and trash.
++    // Until an authoritative reference registry exists, fail closed rather than deleting shared media.
++    throw conflict('Direct media deletion is disabled. Use a reviewed offline cleanup after checking all references.', 'MEDIA_DELETE_REVIEW_REQUIRED');
+   }),
+ );
+ 
+diff --git a/server/src/modules/orders/orders.routes.ts b/server/src/modules/orders/orders.routes.ts
+index 5a5926b..1857136 100644
+--- a/server/src/modules/orders/orders.routes.ts
++++ b/server/src/modules/orders/orders.routes.ts
+@@ -1,7 +1,7 @@
+ import { Router } from 'express';
+ import { z } from 'zod';
+ import { asyncHandler } from '../../lib/asyncHandler';
+-import { audit } from '../../lib/audit';
++import * as payments from '../payments/payments.service';
+ import { created, ok } from '../../lib/response';
+ import { authenticate } from '../../middleware/authenticate';
+ import { requirePermission } from '../../middleware/authorize';
+@@ -15,6 +15,8 @@ function publicOrder(order: Order) {
+   delete result.paymentAuthorizationUrl;
+   delete result.paymentAccessCode;
+   delete result.requestFingerprint;
++  const internal = result as unknown as Record<string, unknown>;
++  for (const key of ['refundNote', 'refundNextCheckAt', 'refundId', 'productIds', 'collectionIds']) delete internal[key];
+   return result;
+ }
+ 
+@@ -32,6 +34,7 @@ const createBody = z
+           .object({
+             productId: z.string().min(1),
+             quantity: z.number().int().min(1).max(10),
++            expectedUnitPriceNgn: z.number().int().min(0).max(100_000_000).optional(),
+             size: z.string().trim().min(1).max(20).optional(),
+           })
+           .strict(),
+@@ -99,6 +102,7 @@ const statusBody = z
+   .object({
+     status: z.enum(['processing', 'shipped', 'delivered', 'cancelled', 'refunded']),
+     note: z.string().trim().max(500).optional(),
++    restock: z.boolean().optional(),
+   })
+   .strict();
+ 
+@@ -107,8 +111,9 @@ router.patch(
+   requirePermission('orders:write'),
+   validate({ params: idParams, body: statusBody }),
+   asyncHandler(async (req, res) => {
+-    const order = await orders.updateStatus(req.params.id, req.body.status, req.body.note);
+-    audit(req.user, 'order.status', 'order', order.id, { status: req.body.status });
++    const order = req.body.status === 'refunded'
++      ? await payments.requestRefund(req.params.id, req.user!, req.body.restock === true, req.body.note)
++      : await orders.updateStatus(req.params.id, req.body.status, req.body.note, req.user!);
+     ok(res, publicOrder(order));
+   }),
+ );
+diff --git a/server/src/modules/orders/orders.service.ts b/server/src/modules/orders/orders.service.ts
+index b33676b..b616242 100644
+--- a/server/src/modules/orders/orders.service.ts
++++ b/server/src/modules/orders/orders.service.ts
+@@ -1,3 +1,4 @@
++import type { Transaction } from "firebase-admin/firestore";
+ import { createHash } from 'crypto';
+ import { FieldValue, Timestamp, db } from '../../config/firebase';
+ import { env } from '../../config/env';
+@@ -9,6 +10,7 @@ import type { AuthUser } from '../../types/express';
+ import type { Address, Collection, Order, OrderItem, OrderStatus, Product } from '../../types/models';
+ import { can } from '../../middleware/authorize';
+ import * as collectionsService from '../collections/collections.service';
++import { auditInTransaction } from "../../lib/audit";
+ import * as inbox from '../inbox/inbox.service';
+ 
+ const orders = db.collection('orders');
+@@ -17,7 +19,7 @@ const collections = db.collection('collections');
+ 
+ export interface CreateOrderInput {
+   requestId?: string;
+-  items: { productId: string; quantity: number; size?: string }[];
++  items: { productId: string; quantity: number; size?: string; expectedUnitPriceNgn?: number }[];
+   shippingAddress: Address;
+   notes?: string;
+ }
+@@ -28,10 +30,22 @@ function quantities(items: Pick<OrderItem, 'productId' | 'quantity'>[]): Map<str
+   return map;
+ }
+ 
++function available(p: Product): number { return p.stock - (p.reservedStock ?? 0); }
++
++async function releaseReservation(tx: Transaction, order: Order): Promise<void> {
++  if (!order.reservationActive) return;
++  const qty = quantities(order.items);
++  const snaps = await tx.getAll(...[...qty.keys()].map(id => products.doc(id)));
++  for (const snap of snaps) {
++    if (!snap.exists || (snap.data()?.reservedStock ?? 0) < qty.get(snap.id)!) throw conflict('Inventory reservation is inconsistent; contact support.', 'RESERVATION_INCONSISTENT');
++  }
++  for (const snap of snaps) tx.update(snap.ref, { reservedStock: snap.data()!.reservedStock - qty.get(snap.id)!, updatedAt: FieldValue.serverTimestamp() });
++}
++
+ /**
+  * Creates an order in `pending_payment`. Prices, names and availability are always
+  * read from the database — the client only says WHICH pieces and HOW MANY.
+- * Stock is checked here but only deducted once payment is confirmed.
++ * Available stock is reserved atomically; physical stock is deducted on payment.
+  */
+ export async function createOrder(user: AuthUser, input: CreateOrderInput): Promise<Order> {
+   const { requestId, ...body } = input;
+@@ -43,6 +57,10 @@ export async function createOrder(user: AuthUser, input: CreateOrderInput): Prom
+       if (existing.data()?.requestFingerprint !== fingerprint) throw conflict('Order request was already used for different details', 'IDEMPOTENCY_CONFLICT');
+       return;
+     }
++    const holdGuard = db.collection('reservationGuards').doc(user.uid);
++    await tx.get(holdGuard);
++    const pending = await tx.get(orders.where('userId', '==', user.uid).where('status', '==', 'pending_payment').limit(3));
++    if (pending.docs.length >= 3) throw conflict('You have three unpaid orders. Pay or cancel an existing order before placing another.', 'TOO_MANY_UNPAID_ORDERS');
+     const qty = quantities(input.items);
+     const productIds = [...qty.keys()];
+ 
+@@ -65,11 +83,11 @@ export async function createOrder(user: AuthUser, input: CreateOrderInput): Prom
+ 
+     for (const [productId, wanted] of qty) {
+       const p = productById.get(productId)!;
+-      if (p.status === 'draft') throw notFound(`Piece not found: ${productId}`, 'PRODUCT_NOT_FOUND');
++      if (p.deletedAt || p.status === 'draft') throw notFound(`Piece not found: ${productId}`, 'PRODUCT_NOT_FOUND');
+ 
+       if (p.collectionId) {
+         const c = collectionById.get(p.collectionId);
+-        if (!c || c.status === 'draft') throw notFound(`Piece not found: ${productId}`, 'PRODUCT_NOT_FOUND');
++        if (!c || c.deletedAt || c.status === 'draft') throw notFound(`Piece not found: ${productId}`, 'PRODUCT_NOT_FOUND');
+         if (!collectionsService.isOrderable(c)) {
+           if (c.status === 'active' && collectionsService.availabilityOf(c) === 'upcoming') {
+             throw conflict(`"${c.title}" is not open for orders yet.`, 'COLLECTION_NOT_LIVE', { collectionId: c.id });
+@@ -84,13 +102,14 @@ export async function createOrder(user: AuthUser, input: CreateOrderInput): Prom
+ 
+       if (p.status === 'sold_out' || p.stock <= 0) throw conflict(`"${p.title}" is sold out.`, 'SOLD_OUT', { productId });
+       if (p.status !== 'active') throw conflict(`"${p.title}" is not available.`, 'PRODUCT_UNAVAILABLE', { productId });
+-      if (wanted > p.stock) {
+-        throw conflict(`Only ${p.stock} of "${p.title}" left.`, 'INSUFFICIENT_STOCK', { productId, available: p.stock });
++      if (wanted > available(p)) {
++        throw conflict(`Only ${available(p)} of "${p.title}" left.`, 'INSUFFICIENT_STOCK', { productId, available: available(p) });
+       }
+     }
+ 
+     const items: OrderItem[] = input.items.map((line) => {
+       const p = productById.get(line.productId)!;
++      if (line.expectedUnitPriceNgn !== undefined && line.expectedUnitPriceNgn !== p.priceNgn) throw conflict(`The price of "${p.title}" changed. Refresh your bag before placing the order.`, 'PRICE_CHANGED', { productId: p.id, priceNgn: p.priceNgn });
+       if (p.sizes.length > 0) {
+         if (!line.size || !p.sizes.includes(line.size)) {
+           throw conflict(`Choose a size for "${p.title}": ${p.sizes.join(', ')}`, 'SIZE_REQUIRED', { productId: p.id, sizes: p.sizes });
+@@ -132,7 +151,10 @@ export async function createOrder(user: AuthUser, input: CreateOrderInput): Prom
+       createdAt: FieldValue.serverTimestamp(),
+       updatedAt: FieldValue.serverTimestamp(),
+     };
+-    tx.set(ref, newOrder);
++    for (const [id, wanted] of qty) tx.update(products.doc(id), { reservedStock: (productById.get(id)!.reservedStock ?? 0) + wanted, updatedAt: FieldValue.serverTimestamp() });
++    tx.set(holdGuard, { updatedAt: FieldValue.serverTimestamp() });
++    tx.set(ref, { ...newOrder, reservationActive: true, reservationExpiresAt: Date.now() + (env.RESERVATION_MINUTES ?? 30) * 60000,
++      productIds, collectionIds });
+   });
+   return snapToObject<Order>(await ref.get());
+ }
+@@ -167,6 +189,22 @@ export async function claimPayment(id: string, expectedReference: string | null,
+     if (order.status !== 'pending_payment' || order.paymentStatus !== 'unpaid' || order.paymentReference !== expectedReference) {
+       throw conflict('The payment state changed. Refresh the order before trying again.', 'PAYMENT_STATE_CHANGED');
+     }
++    if (!order.reservationActive) {
++      // Legacy pending orders must reserve before receiving a new checkout URL.
++      const qty = quantities(order.items);
++      const snaps = await tx.getAll(...[...qty.keys()].map(pid => products.doc(pid)));
++      for (const snap of snaps) {
++        const p = snapToObject<Product>(snap);
++        if (!snap.exists || p.deletedAt || p.status !== 'active' || available(p) < qty.get(snap.id)!) throw conflict('Stock is no longer available. Create a new order.', 'INSUFFICIENT_STOCK');
++      }
++      const parentIds = [...new Set(snaps.map(s => s.data()?.collectionId).filter((x): x is string => !!x))];
++      const parents = parentIds.length ? await tx.getAll(...parentIds.map(cid => collections.doc(cid))) : [];
++      if (parents.some(s => !s.exists || !collectionsService.isOrderable(snapToObject<Collection>(s)))) throw conflict('Collection is no longer available.', 'COLLECTION_ARCHIVED');
++      for (const snap of snaps) tx.update(snap.ref, { reservedStock: (snap.data()?.reservedStock ?? 0) + qty.get(snap.id)! });
++      tx.update(ref, { reservationActive: true, reservationExpiresAt: Date.now() + (env.RESERVATION_MINUTES ?? 30) * 60000 });
++    } else if ((order.reservationExpiresAt ?? 0) <= Date.now()) {
++      throw conflict('Your reservation expired. Cancel this order and create a new one.', 'RESERVATION_EXPIRED');
++    }
+     const history = [reference, ...(expectedReference ? [expectedReference] : [])];
+     tx.update(ref, { paymentReference: reference, paymentReferences: FieldValue.arrayUnion(...history),
+       paymentProviderStatus: 'initializing', paymentAuthorizationUrl: null, paymentAccessCode: null,
+@@ -233,7 +271,8 @@ export async function cancelOwn(id: string, user: AuthUser): Promise<Order> {
+     if (order.paymentReference && !['failed', 'abandoned'].includes(order.paymentProviderStatus ?? '')) {
+       throw conflict('Check the payment status before cancelling this order.', 'PAYMENT_IN_PROGRESS');
+     }
+-    tx.update(ref, { status: 'cancelled', cancelReason: 'customer', updatedAt: FieldValue.serverTimestamp() });
++    await releaseReservation(tx, order);
++    tx.update(ref, { reservationActive: false, status: 'cancelled', cancelReason: 'customer', updatedAt: FieldValue.serverTimestamp() });
+   });
+   return getRaw(id);
+ }
+@@ -281,7 +320,7 @@ export async function markPaid(
+       for (const s of productSnaps) {
+         const wanted = qty.get(s.id) ?? 0;
+         const p = s.exists ? snapToObject<Product>(s) : null;
+-        if (!p || p.stock < wanted || (p.status !== 'active' && p.status !== 'sold_out' && p.status !== 'archived')) {
++        if (!p || p.deletedAt || (order.reservationActive ? p.stock < wanted || (p.reservedStock ?? 0) < wanted : available(p) < wanted) || (p.status !== 'active' && p.status !== 'sold_out' && p.status !== 'archived')) {
+           problem = 'stock_conflict';
+           break;
+         }
+@@ -294,12 +333,21 @@ export async function markPaid(
+       paymentInitStartedAt: null,
+       paymentReference: payment.reference,
+       paidAmountKobo: payment.amountKobo,
++      paidCurrency: payment.currency,
+       paidAt: FieldValue.serverTimestamp(),
+       updatedAt: FieldValue.serverTimestamp(),
+     };
+ 
+     if (problem) {
+-      tx.update(orderRef, { ...base, status: 'needs_attention', attentionReason: problem, stockDeducted: false });
++      // Release only this order's reservation; never borrow stock reserved for other buyers.
++      if (order.reservationActive) {
++        for (const s of productSnaps) {
++          if (!s.exists || (s.data()?.reservedStock ?? 0) < qty.get(s.id)!) continue;
++          tx.update(s.ref, { reservedStock: s.data()!.reservedStock - qty.get(s.id)! });
++        }
++      }
++      inbox.enqueueMessage(tx, order.userId, { type: 'order', title: `We are reviewing your order — ${order.orderNumber}`, body: 'We received your payment but need to review your order. Contact support if needed.', link: `/account/orders/${order.id}` }, `payment-${order.id}`);
++      tx.update(orderRef, { ...base, reservationActive: false, status: 'needs_attention', attentionReason: problem, stockDeducted: false });
+       return { outcome: 'needs_attention', reason: problem };
+     }
+ 
+@@ -308,23 +356,19 @@ export async function markPaid(
+       const remaining = p.stock - (qty.get(s.id) ?? 0);
+       tx.update(s.ref, {
+         stock: remaining,
++        reservedStock: (p.reservedStock ?? 0) - (order.reservationActive ? qty.get(s.id)! : 0),
+         status: remaining === 0 && p.status === 'active' ? 'sold_out' : p.status,
+         updatedAt: FieldValue.serverTimestamp(),
+       });
+     }
+-    tx.update(orderRef, { ...base, status: 'paid', stockDeducted: true });
++    inbox.enqueueMessage(tx, order.userId, { type: 'order', title: `Payment received — ${order.orderNumber}`, body: 'Thank you! Your payment was successful and your order is confirmed.', link: `/account/orders/${order.id}` }, `payment-${order.id}`);
++    tx.update(orderRef, { ...base, reservationActive: false, status: 'paid', stockDeducted: true });
+     return { outcome: 'paid' };
+   });
+ 
+   const order = await getRaw(orderId);
+ 
+   if (outcome.outcome === 'paid') {
+-    await inbox.sendMessage(order.userId, {
+-      type: 'order',
+-      title: `Payment received — ${order.orderNumber}`,
+-      body: 'Thank you! Your payment was successful and your order is confirmed. We will update you here as it moves along.',
+-      link: `/account/orders/${order.id}`,
+-    });
+     const affected = [...new Set(order.items.map((i) => i.collectionId).filter((x): x is string => !!x))];
+     for (const collectionId of affected) {
+       try {
+@@ -335,12 +379,7 @@ export async function markPaid(
+     }
+   } else if (outcome.outcome === 'needs_attention' && outcome.reason) {
+     logger.warn(`Order ${order.orderNumber} needs attention: ${outcome.reason}`);
+-    await inbox.sendMessage(order.userId, {
+-      type: 'order',
+-      title: `We are reviewing your order — ${order.orderNumber}`,
+-      body: 'We received your payment but need to check something on your order. Our team will contact you shortly; you will not be charged twice.',
+-      link: `/account/orders/${order.id}`,
+-    });
++
+   }
+ 
+   return { outcome: outcome.outcome, order };
+@@ -350,11 +389,11 @@ export async function markPaid(
+ 
+ const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+   pending_payment: ['cancelled'],
+-  paid: ['processing', 'cancelled', 'refunded'],
+-  processing: ['shipped', 'cancelled', 'refunded'],
++  paid: ['processing', 'refunded'],
++  processing: ['shipped', 'refunded'],
+   shipped: ['delivered', 'refunded'],
+   delivered: ['refunded'],
+-  needs_attention: ['processing', 'cancelled', 'refunded'],
++  needs_attention: ['refunded'],
+   cancelled: [],
+   refunded: [],
+ };
+@@ -367,7 +406,7 @@ const NOTIFY: Partial<Record<OrderStatus, (o: Order) => { title: string; body: s
+   refunded: (o) => ({ title: `Order refunded — ${o.orderNumber}`, body: 'Your order has been marked as refunded.' }),
+ };
+ 
+-export async function updateStatus(id: string, next: OrderStatus, note?: string): Promise<Order> {
++export async function updateStatus(id: string, next: OrderStatus, note?: string, actor?: AuthUser): Promise<Order> {
+   const ref = orders.doc(id);
+ 
+   await db.runTransaction(async (tx) => {
+@@ -378,32 +417,20 @@ export async function updateStatus(id: string, next: OrderStatus, note?: string)
+       throw conflict(`An order cannot move from "${order.status}" to "${next}"`, 'INVALID_TRANSITION', { allowed: TRANSITIONS[order.status] });
+     }
+ 
+-    const restock = (next === 'cancelled' || next === 'refunded') && order.stockDeducted;
+-    const qty = quantities(order.items);
+-    const productSnaps = restock ? await tx.getAll(...[...qty.keys()].map((pid) => products.doc(pid))) : [];
+-
+-    for (const s of productSnaps) {
+-      if (!s.exists) continue;
+-      const p = snapToObject<Product>(s);
+-      const stock = p.stock + (qty.get(s.id) ?? 0);
+-      tx.update(s.ref, {
+-        stock,
+-        status: p.status === 'sold_out' && stock > 0 ? 'active' : p.status,
+-        updatedAt: FieldValue.serverTimestamp(),
+-      });
+-    }
+-
++    if (next === 'refunded') throw conflict('Use the provider refund workflow.', 'REFUND_REQUIRED');
++    if (order.refundReference) throw conflict('A refund is being reconciled.', 'REFUND_IN_PROGRESS');
++    if (next === 'cancelled' && order.paymentReference && !['failed','abandoned'].includes(order.paymentProviderStatus ?? '')) throw conflict('Check the payment status before cancellation.', 'PAYMENT_IN_PROGRESS');
++    if (next === 'cancelled') await releaseReservation(tx, order);
+     const patch: Record<string, unknown> = { status: next, updatedAt: FieldValue.serverTimestamp() };
+-    if (restock) patch.stockDeducted = false;
+-    if (next === 'refunded') patch.paymentStatus = 'refunded';
++    if (next === 'cancelled') patch.reservationActive = false;
+     if (note) patch.staffNote = note;
+     tx.update(ref, patch);
++    auditInTransaction(tx, actor, "order.status", "order", id, { status: next });
++    const message = NOTIFY[next]?.(order);
++    if (message) inbox.enqueueMessage(tx, order.userId, { type: "order", ...message, link: `/account/orders/${id}` }, `status-${id}-${next}`);
+   });
+ 
+-  const order = await getRaw(id);
+-  const message = NOTIFY[next]?.(order);
+-  if (message) await inbox.sendMessage(order.userId, { type: 'order', ...message, link: `/account/orders/${order.id}` });
+-  return order;
++  return getRaw(id);
+ }
+ 
+ // ── Job ───────────────────────────────────────────────────────────────
+@@ -411,25 +438,87 @@ export async function updateStatus(id: string, next: OrderStatus, note?: string)
+ /** Cancels orders that were never paid within STALE_ORDER_HOURS. */
+ export async function cancelStale(): Promise<number> {
+   const cutoff = Timestamp.fromDate(new Date(Date.now() - env.STALE_ORDER_HOURS * 3600 * 1000));
+-  const snaps = await orders
+-    .where('status', '==', 'pending_payment')
+-    .where('createdAt', '<', cutoff)
+-    .orderBy('createdAt', 'desc')
+-    .limit(200)
+-    .get();
+-  if (snaps.empty) return 0;
++  const checkpoint = db.collection('jobState').doc('staleOrders');
++  const state = (await checkpoint.get()).data() ?? {};
++  const [expired, legacy] = await Promise.all([
++    paginate<Order>(orders.where('status', '==', 'pending_payment').where('reservationExpiresAt', '<=', Date.now()).orderBy('reservationExpiresAt'), orders, 30, state.expired || undefined),
++    paginate<Order>(orders.where('status', '==', 'pending_payment').where('createdAt', '<', cutoff).orderBy('createdAt', 'desc'), orders, 30, state.legacy || undefined),
++  ]);
++  const ids = [...new Set([...expired.items, ...legacy.items].map(o => o.id))];
+   let cancelled = 0;
+-  for (const doc of snaps.docs) {
++  for (const id of ids) {
++    const ref = orders.doc(id);
+     const changed = await db.runTransaction(async (tx) => {
+-      const snap = await tx.get(doc.ref);
++      const snap = await tx.get(ref);
+       if (!snap.exists) return false;
+       const order = snapToObject<Order>(snap);
+       if (order.status !== 'pending_payment' || order.paymentStatus !== 'unpaid') return false;
+       if (order.paymentReference && !['failed', 'abandoned'].includes(order.paymentProviderStatus ?? '')) return false;
+-      tx.update(doc.ref, { status: 'cancelled', cancelReason: 'payment_timeout', updatedAt: FieldValue.serverTimestamp() });
++      if (order.reservationActive && (order.reservationExpiresAt ?? 0) > Date.now()) return false;
++      await releaseReservation(tx, order);
++      tx.update(ref, { reservationActive: false, status: 'cancelled', cancelReason: 'payment_timeout', updatedAt: FieldValue.serverTimestamp() });
+       return true;
+     });
+     if (changed) cancelled++;
+   }
++  await checkpoint.set({ expired: expired.nextCursor, legacy: legacy.nextCursor });
+   return cancelled;
+ }
++
++/** Freeze order fulfilment while a full refund is outstanding. The reference is stable across retries. */
++export async function claimRefund(id: string, actor: AuthUser, restock: boolean, note?: string): Promise<Order> {
++  const ref = orders.doc(id);
++  await db.runTransaction(async tx => {
++    const snap = await tx.get(ref);
++    if (!snap.exists) throw notFound('Order not found');
++    const order = snapToObject<Order>(snap);
++    if (order.paymentStatus === 'refunded' && order.refundReference) return;
++    if (order.paymentStatus !== 'paid' || !order.paymentReference || !order.paidAmountKobo || (order.paidCurrency && order.paidCurrency !== 'NGN') || !['paid','processing','shipped','delivered','needs_attention'].includes(order.status)) throw conflict('Only a recorded paid order can be refunded.', 'INVALID_STATE');
++    if (order.refundReference) {
++      if (order.refundRestock !== restock) throw conflict('A refund already exists with a different restock choice.', 'REFUND_IN_PROGRESS');
++      return;
++    }
++    const reference = 'aradam-' + createHash('sha256').update(id + ':' + order.paymentReference).digest('hex').slice(0,48);
++    tx.update(ref, { refundReference: reference, refundStatus: 'requested', refundRestock: restock, refundNote: note ?? null, refundNextCheckAt: Date.now(), updatedAt: FieldValue.serverTimestamp() });
++    auditInTransaction(tx, actor, 'order.refund.request', 'order', id, { restock, reference });
++  });
++  return getRaw(id);
++}
++
++export async function applyRefund(id: string, result: { reference: string; id: number; amount: number; currency: string; status: string }): Promise<Order> {
++  const ref = orders.doc(id);
++  await db.runTransaction(async tx => {
++    const snap = await tx.get(ref);
++    const order = snapToObject<Order>(snap);
++    if (!snap.exists || !Number.isSafeInteger(result.id) || result.id <= 0 || typeof result.status !== 'string' || order.refundReference !== result.reference || result.amount !== order.paidAmountKobo || result.currency !== 'NGN') throw conflict('Refund does not match the order.', 'REFUND_MISMATCH');
++    if (order.paymentStatus === 'refunded') return;
++    const patch: Record<string, unknown> = { refundId: result.id, refundStatus: result.status, refundNextCheckAt: Date.now() + 15*60000, updatedAt: FieldValue.serverTimestamp() };
++    if (result.status === 'processed') {
++      const qty = quantities(order.items);
++      const snaps = order.refundRestock && order.stockDeducted ? await tx.getAll(...[...qty.keys()].map(pid => products.doc(pid))) : [];
++      const restockIssue = snaps.some(p => !p.exists);
++      // Record the confirmed financial outcome even if legacy inventory needs repair.
++      for (const p of restockIssue ? [] : snaps) {
++        const stock = p.data()!.stock + qty.get(p.id)!;
++        tx.update(p.ref, { stock, status: p.data()!.status === 'sold_out' ? 'archived' : p.data()!.status, updatedAt: FieldValue.serverTimestamp() });
++      }
++      Object.assign(patch, { status: 'refunded', paymentStatus: 'refunded', refundNextCheckAt: null, ...(restockIssue ? { refundRestockIssue: 'Missing inventory record; manual reconciliation required.' } : snaps.length ? { stockDeducted: false } : {}) });
++      inbox.enqueueMessage(tx, order.userId, { type: 'order', title: `Refund processed — ${order.orderNumber}`, body: 'The payment provider has processed your refund. Bank settlement may take additional time.', link: `/account/orders/${id}` }, `refund-${id}`);
++      auditInTransaction(tx, undefined, 'order.refund.processed', 'order', id, { reference: result.reference, restock: order.refundRestock ?? false, restockIssue });
++    }
++    tx.update(ref, patch);
++  });
++  return getRaw(id);
++}
++
++export async function dueRefunds(): Promise<Order[]> {
++  const snaps = await orders.where('refundNextCheckAt', '<=', Date.now()).where('refundNextCheckAt', '>', 0).orderBy('refundNextCheckAt').limit(20).get();
++  return snaps.docs.map(d => snapToObject<Order>(d));
++}
++export async function deferRefund(id: string): Promise<void> {
++  const ref = orders.doc(id);
++  await db.runTransaction(async tx => { const snap = await tx.get(ref); if (snap.exists && snap.data()?.paymentStatus !== 'refunded') tx.update(ref, { refundNextCheckAt: Date.now() + 15*60000 }); });
++}
++export async function pendingPaymentPage(cursor?: string) {
++  return paginate<Order>(orders.where('status', '==', 'pending_payment').orderBy('createdAt', 'desc'), orders, 30, cursor);
++}
+diff --git a/server/src/modules/payments/payments.service.ts b/server/src/modules/payments/payments.service.ts
+index e89fd0d..66f631a 100644
+--- a/server/src/modules/payments/payments.service.ts
++++ b/server/src/modules/payments/payments.service.ts
+@@ -1,4 +1,5 @@
+ import { createHmac, timingSafeEqual } from 'crypto';
++import { db } from '../../config/firebase';
+ import { env } from '../../config/env';
+ import { AppError, badRequest, conflict, forbidden } from '../../lib/errors';
+ import { randomCode } from '../../lib/ids';
+@@ -154,3 +155,68 @@ export async function handleWebhookEvent(event: PaystackEvent): Promise<void> {
+   }
+   await orders.markPaid(order.id, { reference, amountKobo: amount, currency });
+ }
++
++
++interface ProviderRefund { id: number; reference: string; amount: number; currency: string; status: string }
++/** Lookup before creating and use the same provider reference even after a network timeout. */
++export async function reconcileRefund(order: Order): Promise<Order> {
++  if (!order.refundReference || !order.paymentReference || order.paymentStatus === 'refunded') return order;
++  const reference = order.refundReference;
++  const lookup = async () => (await paystack<ProviderRefund[]>(`/refund?reference=${encodeURIComponent(reference)}`)).find(r => r.reference === reference);
++  let result = await lookup();
++  if (!result && order.refundStatus === 'requested') {
++    try {
++      result = await paystack<ProviderRefund>('/refund', { method: 'POST', body: { transaction: order.paymentReference, reference, amount: order.paidAmountKobo, currency: 'NGN' } });
++    } catch (error) {
++      result = await lookup();
++      if (!result) throw error;
++    }
++  }
++  if (!result) throw new AppError(502, 'REFUND_NOT_FOUND', 'The refund could not yet be found at Paystack.');
++  return orders.applyRefund(order.id, result);
++}
++
++export async function requestRefund(id: string, actor: AuthUser, restock: boolean, note?: string): Promise<Order> {
++  const order = await orders.claimRefund(id, actor, restock, note);
++  try { return await reconcileRefund(order); }
++  catch (err) { logger.warn(`Refund ${order.refundReference} requires reconciliation`, err); return orders.getRaw(id); }
++}
++
++export async function reconcilePendingRefunds() {
++  const pending = await orders.dueRefunds();
++  let failures = 0, checked = 0;
++  const deadline = Date.now() + 20_000;
++  for (const order of pending) {
++    if (Date.now() >= deadline) break;
++    checked++;
++    try { await reconcileRefund(order); }
++    catch (err) { failures++; logger.warn(`Refund reconciliation failed for ${order.id}`, err); await orders.deferRefund(order.id); }
++  }
++  return { checked, failures };
++}
++
++export async function reconcilePendingPayments() {
++  const checkpoint = db.collection('jobState').doc('pendingPayments');
++  const cursor = (await checkpoint.get()).data()?.cursor as string | undefined;
++  const page = await orders.pendingPaymentPage(cursor || undefined);
++  let checked = 0, failures = 0, last: string | null = null, capped = false;
++  const deadline = Date.now() + 35_000;
++  for (const order of page.items) {
++    if (Date.now() >= deadline) { capped = true; break; }
++    last = order.id;
++    if (!order.paymentReference) continue;
++    if (order.paymentInitStartedAt) {
++      if (Date.now() - order.paymentInitStartedAt > 120_000 && !order.paymentAuthorizationUrl) await orders.releasePaymentInitialization(order.id, order.paymentReference);
++      continue;
++    }
++    try {
++      const tx = await paystack<PaystackTransaction>(`/transaction/verify/${encodeURIComponent(order.paymentReference)}`);
++      if (tx.reference !== order.paymentReference || !Number.isSafeInteger(tx.amount) || typeof tx.currency !== 'string') throw Error('Invalid payment verification response');
++      if (tx.status === 'success') await orders.markPaid(order.id, { reference: tx.reference, amountKobo: tx.amount, currency: tx.currency });
++      else await orders.recordPaymentStatus(order.id, tx.reference, tx.status);
++      checked++;
++    } catch (err) { failures++; logger.warn(`Payment reconciliation failed for ${order.id}`, err); }
++  }
++  await checkpoint.set({ cursor: capped ? last : page.nextCursor });
++  return { checked, failures };
++}
+diff --git a/server/src/modules/products/products.routes.ts b/server/src/modules/products/products.routes.ts
+index 50640ae..6e453d3 100644
+--- a/server/src/modules/products/products.routes.ts
++++ b/server/src/modules/products/products.routes.ts
+@@ -12,6 +12,7 @@ const router = Router();
+ const dateTime = z.string().datetime({ offset: true });
+ 
+ const listQuery = z.object({
++  publicOnly: z.enum(["true", "false"]).optional(),
+   collectionId: z.string().min(1).optional(),
+   status: z.enum(['draft', 'active', 'sold_out', 'archived', 'all']).optional(),
+   minPrice: z.coerce.number().int().min(0).optional(),
+@@ -30,14 +31,31 @@ router.get(
+   validate({ query: listQuery }),
+   asyncHandler(async (req, res) => {
+     const filters = req.query as unknown as z.infer<typeof listQuery>;
+-    ok(res, await products.list(filters, can(req.user, 'products:write')));
++    ok(res, await products.list(filters, req.query.publicOnly !== 'true' && can(req.user, 'products:write')));
+   }),
+ );
+ 
++router.get('/_page', authenticate, requirePermission('products:write'),
++  validate({ query: z.object({ limit: z.coerce.number().int().min(1).max(100).default(50), cursor: z.string().optional(), collectionId: z.string().min(1).optional() }) }),
++  asyncHandler(async (req, res) => {
++    const q = req.query as unknown as { limit: number; cursor?: string; collectionId?: string };
++    const page = await products.listStaffPage(q.limit, q.cursor, q.collectionId);
++    ok(res, page.items, { nextCursor: page.nextCursor });
++  }));
++router.get('/_trash', authenticate, requireRole('owner', 'admin'),
++  validate({ query: z.object({ limit: z.coerce.number().int().min(1).max(100).default(50), cursor: z.string().optional() }) }),
++  asyncHandler(async (req, res) => {
++    const q = req.query as unknown as { limit: number; cursor?: string };
++    const page = await products.listTrash(q.limit, q.cursor);
++    ok(res, page.items, { nextCursor: page.nextCursor });
++  }));
++router.post('/:id/restore-deleted', authenticate, requireRole('owner', 'admin'),
++  asyncHandler(async (req, res) => ok(res, await products.restoreDeleted(req.params.id, req.user!))));
++
+ router.get(
+   '/:idOrSlug',
+   optionalAuth,
+-  asyncHandler(async (req, res) => ok(res, await products.get(req.params.idOrSlug, can(req.user, 'products:write')))),
++  asyncHandler(async (req, res) => ok(res, await products.get(req.params.idOrSlug, req.query.publicOnly !== 'true' && can(req.user, 'products:write')))),
+ );
+ 
+ // ── Staff ─────────────────────────────────────────────────────────────
+@@ -90,7 +108,7 @@ router.patch(
+   requirePermission('products:write'),
+   validate({ params: idParams, body: updateBody }),
+   asyncHandler(async (req, res) => {
+-    const p = await products.update(req.params.id, req.body);
++    const p = await products.update(req.params.id, req.body, req.user!);
+     audit(req.user, 'product.update', 'product', p.id);
+     ok(res, p);
+   }),
+@@ -101,8 +119,7 @@ router.delete(
+   authenticate,
+   requireRole('owner', 'admin'),
+   asyncHandler(async (req, res) => {
+-    await products.remove(req.params.id);
+-    audit(req.user, 'product.delete', 'product', req.params.id);
++    await products.remove(req.params.id, req.user!);
+     ok(res, { deleted: true });
+   }),
+ );
+diff --git a/server/src/modules/products/products.service.ts b/server/src/modules/products/products.service.ts
+index 74516a0..b1ed35b 100644
+--- a/server/src/modules/products/products.service.ts
++++ b/server/src/modules/products/products.service.ts
+@@ -1,9 +1,11 @@
+ import type { DocumentSnapshot } from 'firebase-admin/firestore';
+ import { FieldValue, db } from '../../config/firebase';
+ import { badRequest, conflict, forbidden, notFound } from '../../lib/errors';
+-import { compareValues, snapToObject, toTimestamp } from '../../lib/firestore';
++import { paginate, compareValues, snapToObject, toTimestamp } from '../../lib/firestore';
+ import { assertNoOrderReferences } from '../../lib/catalogDeletion';
+-import { uniqueSlug } from '../../lib/slug';
++import { auditInTransaction } from '../../lib/audit';
++import type { AuthUser } from '../../types/express';
++import { claimSlug } from '../../lib/slug';
+ import type { Collection, Product, ProductStatus } from '../../types/models';
+ import { availabilityOf, isOrderable } from '../collections/collections.service';
+ 
+@@ -37,10 +39,10 @@ async function decorate(items: Product[], staff: boolean): Promise<ProductView[]
+   const out: ProductView[] = [];
+   for (const p of items) {
+     const c = p.collectionId ? cols.get(p.collectionId) ?? null : null;
+-    if (!staff && p.collectionId && (!c || c.status === 'draft')) continue;
++    if (p.deletedAt || (!staff && p.collectionId && (!c || c.deletedAt || c.status === 'draft'))) continue;
+     out.push({
+       ...p,
+-      orderable: p.status === 'active' && p.stock > 0 && (c ? isOrderable(c) : true),
++      orderable: p.status === 'active' && p.stock - (p.reservedStock ?? 0) > 0 && (c ? isOrderable(c) : true),
+       collection: c ? { id: c.id, title: c.title, slug: c.slug, status: c.status, availability: availabilityOf(c) } : null,
+     });
+   }
+@@ -110,7 +112,7 @@ export async function getRaw(idOrSlug: string): Promise<Product> {
+ 
+ export async function get(idOrSlug: string, staff: boolean): Promise<ProductView> {
+   const p = await getRaw(idOrSlug);
+-  if (p.status === 'draft' && !staff) throw notFound('Piece not found');
++  if (p.deletedAt || (p.status === 'draft' && !staff)) throw notFound('Piece not found');
+   const [view] = await decorate([p], staff);
+   if (!view) throw notFound('Piece not found');
+   return view;
+@@ -138,12 +140,15 @@ function normalizeStatus(status: ProductStatus, stock: number): ProductStatus {
+ }
+ 
+ export async function create(input: ProductInput, actorUid: string): Promise<ProductView> {
+-  const slug = await uniqueSlug(products, input.slug ?? input.title);
++
+   const ref = products.doc();
+   await db.runTransaction(async tx => {
+-    if (input.collectionId && !(await tx.get(collections.doc(input.collectionId))).exists) {
++    const parent = input.collectionId ? await tx.get(collections.doc(input.collectionId)) : null;
++    if (parent && (!parent.exists || parent.data()?.deletedAt)) {
+       throw badRequest('collectionId does not match any collection', undefined, 'UNKNOWN_COLLECTION');
+     }
++    const { slug, lock } = await claimSlug(tx, products, input.slug ?? input.title, ref.id);
++    tx.set(lock, { ownerId: ref.id });
+     tx.create(ref, {
+       collectionId: input.collectionId,
+       slug,
+@@ -167,19 +172,19 @@ export async function create(input: ProductInput, actorUid: string): Promise<Pro
+   return get(ref.id, true);
+ }
+ 
+-export async function update(id: string, patch: Partial<ProductInput>): Promise<ProductView> {
++export async function update(id: string, patch: Partial<ProductInput>, actor?: AuthUser): Promise<ProductView> {
+   const ref = products.doc(id);
+-  const slug = patch.slug !== undefined ? await uniqueSlug(products, patch.slug, id) : undefined;
++
+   await db.runTransaction(async (tx) => {
+     const snap = await tx.get(ref);
+-    if (!snap.exists) throw notFound('Piece not found');
++    if (!snap.exists || snap.data()?.deletedAt) throw notFound('Piece not found');
+     const current = snapToObject<Product>(snap);
+     const collectionId = patch.collectionId !== undefined ? patch.collectionId : current.collectionId;
+     const restoring = current.status === 'archived' && patch.status === 'active';
+     if (current.status !== 'draft' && patch.status === 'draft') throw conflict('Published pieces cannot be returned to draft. Archive them instead.', 'INVALID_STATE');
+     if (collectionId && (patch.collectionId !== undefined || restoring)) {
+       const parent = await tx.get(collections.doc(collectionId));
+-      if (!parent.exists) throw badRequest('collectionId does not match any collection', undefined, 'UNKNOWN_COLLECTION');
++      if (!parent.exists || parent.data()?.deletedAt) throw badRequest('collectionId does not match any collection', undefined, 'UNKNOWN_COLLECTION');
+       if (restoring) {
+         const c = snapToObject<Collection>(parent);
+         if (c.status !== 'active' || availabilityOf(c) === 'ended') throw conflict('Restore or reopen the parent collection first, or move the piece to an available collection.', 'COLLECTION_UNAVAILABLE');
+@@ -190,27 +195,65 @@ export async function update(id: string, patch: Partial<ProductInput>): Promise<
+       if (patch[k] !== undefined) next[k] = patch[k];
+     };
+     (['collectionId', 'title', 'story', 'priceNgn', 'colorName', 'colorHex', 'sizes', 'imageUrls', 'stock'] as const).forEach(assign);
+-    if (slug !== undefined) next.slug = slug;
++
+     if (patch.releaseAt !== undefined) next.releaseAt = toTimestamp(patch.releaseAt);
+     const stock = patch.stock ?? current.stock;
++    if (stock < (current.reservedStock ?? 0)) throw conflict('Stock cannot be reduced below the reserved quantity.', 'STOCK_RESERVED');
++    if (patch.slug !== undefined) {
++      const { slug, lock } = await claimSlug(tx, products, patch.slug, id);
++      next.slug = slug; tx.set(lock, { ownerId: id });
++    }
+     const status = normalizeStatus((patch.status ?? current.status) as ProductStatus, stock);
+     next.status = status;
+     // An independent archive must not be resurrected by a later collection restore.
+     // An ordinary edit to an already archived piece preserves existing provenance.
+     if (status !== 'archived' || current.status !== 'archived' || collectionId !== current.collectionId) next.archivedByCollectionId = null;
+     tx.update(ref, next);
++    if (patch.stock !== undefined && patch.stock !== current.stock) auditInTransaction(tx, actor, 'product.stock.adjust', 'product', id, { from: current.stock, to: stock, reserved: current.reservedStock ?? 0 });
+   });
+   return get(id, true);
+ }
+ 
+-export async function remove(id: string): Promise<void> {
++export async function remove(id: string, actor?: AuthUser): Promise<void> {
+   const ref = products.doc(id);
+   await db.runTransaction(async tx => {
+     const snap = await tx.get(ref);
+-    if (!snap.exists) throw notFound('Piece not found');
++    if (!snap.exists || snap.data()?.deletedAt) throw notFound('Piece not found');
++    if ((snap.data()?.reservedStock ?? 0) > 0) throw conflict('This piece has active reservations. Wait for payment or cancellation.', 'STOCK_RESERVED');
+     const codes = await tx.get(db.collection('authenticityCodes').where('productId', '==', id).limit(1));
+-    if (!codes.empty) throw conflict('This piece has authenticity codes. Archive it instead to keep verification and closet records valid.', 'PRODUCT_HAS_AUTHENTICITY');
++    if (!codes.empty) throw conflict('This piece has authenticity codes. Archive it instead.', 'PRODUCT_HAS_AUTHENTICITY');
+     await assertNoOrderReferences(tx, 'productId', id);
+-    tx.delete(ref);
++    tx.update(ref, { previousStatus: snap.data()!.status, status: 'deleted', deletedAt: FieldValue.serverTimestamp(), deletedBy: actor?.uid ?? null, updatedAt: FieldValue.serverTimestamp() });
++    auditInTransaction(tx, actor, 'product.delete', 'product', id);
++  });
++}
++
++export async function restoreDeleted(id: string, actor: AuthUser): Promise<ProductView> {
++  const ref = products.doc(id);
++  await db.runTransaction(async tx => {
++    const snap = await tx.get(ref);
++    if (!snap.exists || !snap.data()?.deletedAt) throw notFound('Deleted piece not found');
++    const data = snap.data()!;
++    if (data.collectionId) {
++      const parent = await tx.get(collections.doc(data.collectionId));
++      if (!parent.exists || parent.data()?.deletedAt) throw conflict('Restore the parent collection first.', 'COLLECTION_UNAVAILABLE');
++    }
++    // Published records restore as archived, never silently reopen sales.
++    tx.update(ref, { status: data.previousStatus === 'draft' ? 'draft' : 'archived', deletedAt: null, deletedBy: null, archivedByCollectionId: null, updatedAt: FieldValue.serverTimestamp() });
++    auditInTransaction(tx, actor, 'product.restore', 'product', id);
+   });
++  return get(id, true);
++}
++
++export async function listTrash(limit = 100, cursor?: string) {
++  const page = await paginate<Product>(products.where('status', '==', 'deleted').orderBy('deletedAt', 'desc'), products, limit, cursor);
++  return page;
++}
++
++/** Staff catalogue page: indexed status/collection filters and stable created-date cursor. */
++export async function listStaffPage(limit: number, cursor?: string, collectionId?: string) {
++  let query = products.where('status', 'in', ['draft','active','sold_out','archived']);
++  if (collectionId) query = query.where('collectionId', '==', collectionId);
++  const page = await paginate<Product>(query.orderBy('createdAt', 'desc'), products, limit, cursor);
++  return { items: await decorate(page.items, true), nextCursor: page.nextCursor };
+ }
+diff --git a/server/src/modules/site/site.service.ts b/server/src/modules/site/site.service.ts
+index 0bed4a0..c940fbd 100644
+--- a/server/src/modules/site/site.service.ts
++++ b/server/src/modules/site/site.service.ts
+@@ -41,7 +41,7 @@ export async function updateLanding(patch: Partial<LandingConfig>): Promise<Land
+   await db.runTransaction(async tx => {
+     if (patch.featuredCollectionId !== undefined && patch.featuredCollectionId !== null) {
+       const collection = await tx.get(db.collection('collections').doc(patch.featuredCollectionId));
+-      if (!collection.exists) throw badRequest('Featured collection no longer exists', undefined, 'UNKNOWN_COLLECTION');
++      if (!collection.exists || collection.data()?.deletedAt) throw badRequest('Featured collection no longer exists', undefined, 'UNKNOWN_COLLECTION');
+     }
+     tx.set(doc, { ...patch, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+   });
+diff --git a/server/src/modules/users/users.routes.ts b/server/src/modules/users/users.routes.ts
+index 6cd9653..746199d 100644
+--- a/server/src/modules/users/users.routes.ts
++++ b/server/src/modules/users/users.routes.ts
+@@ -86,7 +86,6 @@ router.patch(
+   validate({ body: roleBody }),
+   asyncHandler(async (req, res) => {
+     const profile = await users.setRole(req.user!, req.params.uid, req.body.role);
+-    audit(req.user, 'user.role.set', 'user', req.params.uid, { role: req.body.role });
+     ok(res, profile);
+   }),
+ );
+diff --git a/server/src/modules/users/users.service.ts b/server/src/modules/users/users.service.ts
+index 1f94aa6..1362d87 100644
+--- a/server/src/modules/users/users.service.ts
++++ b/server/src/modules/users/users.service.ts
+@@ -1,3 +1,4 @@
++import { auditInTransaction } from '../../lib/audit';
+ import { FieldValue, adminAuth, db } from '../../config/firebase';
+ import { type Role, isRole } from '../../config/permissions';
+ import { conflict, forbidden, notFound } from '../../lib/errors';
+@@ -79,6 +80,8 @@ export async function setRole(actor: AuthUser, targetUid: string, role: Role): P
+   }
+   if (currentRole === role) throw conflict(`User already has the ${role} role`, 'ROLE_UNCHANGED');
+ 
++  // Auth and Firestore are separate systems: persist an intent before the external mutation.
++  await db.runTransaction(async tx => auditInTransaction(tx, actor, 'user.role.request', 'user', targetUid, { from: currentRole, to: role }));
+   await adminAuth.setCustomUserClaims(targetUid, { ...(target.customClaims ?? {}), role });
+   const ref = users.doc(targetUid);
+   await db.runTransaction(async (tx) => {
+@@ -89,6 +92,7 @@ export async function setRole(actor: AuthUser, targetUid: string, role: Role): P
+       ...(!profile.data()?.createdAt ? { createdAt: FieldValue.serverTimestamp() } : {}),
+       updatedAt: FieldValue.serverTimestamp(),
+     }, { merge: true });
++    auditInTransaction(tx, actor, 'user.role.set', 'user', targetUid, { from: currentRole, to: role });
+   });
+   return snapToObject<UserProfile>(await users.doc(targetUid).get());
+ }
+diff --git a/server/src/scripts/backfill-order-references.ts b/server/src/scripts/backfill-order-references.ts
+new file mode 100644
+index 0000000..2600529
+--- /dev/null
++++ b/server/src/scripts/backfill-order-references.ts
+@@ -0,0 +1,29 @@
++import { FieldPath } from 'firebase-admin/firestore';
++import { db, FieldValue } from '../config/firebase';
++import { logger } from '../lib/logger';
++
++// Run only after all V8 writers are stopped. V9 writes both arrays on every new order.
++async function main() {
++  const orders = db.collection('orders');
++  const marker = db.collection('migrationState').doc('orderCatalogReferencesV9');
++  await marker.set({ complete: false, startedAt: FieldValue.serverTimestamp() });
++  let cursor: string | undefined, processed = 0;
++  for (;;) {
++    let query = orders.orderBy(FieldPath.documentId()).limit(200);
++    if (cursor) query = query.startAfter(cursor);
++    const page = await query.get();
++    if (page.empty) break;
++    const batch = db.batch();
++    for (const doc of page.docs) {
++      const items = doc.data().items;
++      if (!Array.isArray(items) || items.some(i => !i || typeof i.productId !== 'string' || (i.collectionId != null && typeof i.collectionId !== 'string'))) throw Error(`Invalid legacy items in order ${doc.id}; repair before retrying.`);
++      const productIds = [...new Set(items.map(i => i.productId))];
++      const collectionIds = [...new Set(items.map(i => i.collectionId).filter(Boolean))];
++      batch.update(doc.ref, { productIds, collectionIds });
++    }
++    await batch.commit(); processed += page.size; cursor = page.docs.at(-1)!.id;
++    logger.info(`Backfilled ${processed} orders`);
++  }
++  await marker.set({ complete: true, processed, completedAt: FieldValue.serverTimestamp() }, { merge: true });
++}
++main().catch(err => { logger.error('Backfill failed; legacy reference checks remain enabled', err); process.exitCode = 1; });
+diff --git a/server/src/scripts/review-media.ts b/server/src/scripts/review-media.ts
+new file mode 100644
+index 0000000..30db547
+--- /dev/null
++++ b/server/src/scripts/review-media.ts
+@@ -0,0 +1,50 @@
++/** Read-only media review. Never deletes anything. Run off peak against a backup if possible. */
++import { FieldPath } from 'firebase-admin/firestore';
++import type { CollectionReference } from 'firebase-admin/firestore';
++import { cloudinary } from '../config/cloudinary';
++import { db } from '../config/firebase';
++import { env } from '../config/env';
++
++type Asset = { public_id: string; resource_type: string; created_at: string; bytes: number };
++async function main() {
++  const assets: Asset[] = [];
++  for (const resourceType of ['image', 'video'] as const) {
++    let cursor: string | undefined;
++    do {
++      const page = await cloudinary.api.resources({ resource_type: resourceType, type: 'upload', prefix: `${env.CLOUDINARY_FOLDER}/`, max_results: 500, ...(cursor ? { next_cursor: cursor } : {}) });
++      assets.push(...page.resources as Asset[]); cursor = page.next_cursor;
++    } while (cursor);
++  }
++  const ids = new Set(assets.map(a => a.public_id)), used = new Set<string>();
++  function inspect(value: unknown) {
++    if (typeof value === 'string') {
++      let text = value;
++      try { text = decodeURIComponent(value); } catch { /* keep raw URL */ }
++      const start = text.indexOf(`${env.CLOUDINARY_FOLDER}/`);
++      if (start < 0) return;
++      // Path segments may be followed by a file extension, query or prose. Match known ids conservatively.
++      const tail = text.slice(start);
++      for (const id of ids) if (tail.includes(id)) used.add(id);
++    } else if (Array.isArray(value)) value.forEach(inspect);
++    else if (value && typeof value === 'object') Object.values(value).forEach(inspect);
++  }
++  let docs = 0;
++  async function scan(collection: CollectionReference): Promise<void> {
++    let cursor: string | undefined;
++    for (;;) {
++      let query = collection.orderBy(FieldPath.documentId()).limit(200);
++      if (cursor) query = query.startAfter(cursor);
++      const page = await query.get(); if (page.empty) break;
++      for (const doc of page.docs) {
++        docs++; inspect(doc.data());
++        for (const child of await doc.ref.listCollections()) await scan(child);
++      }
++      cursor = page.docs.at(-1)!.id;
++    }
++  }
++  for (const collection of await db.listCollections()) await scan(collection);
++  const olderThan = Date.now() - 30*24*60*60*1000;
++  const candidates = assets.filter(a => !used.has(a.public_id) && Date.parse(a.created_at) < olderThan);
++  console.log(JSON.stringify({ scannedDocuments: docs, scannedAssets: assets.length, referencedAssets: used.size, candidates, warning: 'Review only. Missing parents, external URLs, in-flight uploads, provider aliases and non-Firestore references may not be represented. Never delete automatically from this output.' }, null, 2));
++}
++main().catch(err => { console.error('Media review incomplete; do not use partial results.', err); process.exitCode = 1; });
+diff --git a/server/src/types/models.ts b/server/src/types/models.ts
+index 455f97d..6cfdd40 100644
+--- a/server/src/types/models.ts
++++ b/server/src/types/models.ts
+@@ -33,6 +33,8 @@ export type ArchiveReason = 'expired' | 'sold_out' | 'manual';
+ export interface Collection {
+   id: string;
+   slug: string;
++  deletedAt?: string | null;
++  deletedBy?: string | null;
+   title: string;
+   story: string;
+   coverImageUrl: string | null;
+@@ -51,6 +53,8 @@ export interface Product {
+   id: string;
+   collectionId: string | null;
+   slug: string;
++  deletedAt?: string | null;
++  deletedBy?: string | null;
+   title: string;
+   story: string;
+   priceNgn: number;
+@@ -60,6 +64,7 @@ export interface Product {
+   sizes: string[];
+   imageUrls: string[];
+   stock: number;
++  reservedStock?: number;
+   status: ProductStatus;
+   /** null = independent archive; absent = legacy unknown; ID = collection cascade. */
+   archivedByCollectionId?: string | null;
+@@ -110,6 +115,15 @@ export interface Order {
+   paymentInitStartedAt?: number | null;
+   duplicatePaymentReferences?: string[];
+   stockDeducted: boolean;
++  reservationActive?: boolean;
++  reservationExpiresAt?: number;
++  paidAmountKobo?: number;
++  paidCurrency?: string;
++  refundReference?: string;
++  refundId?: number;
++  refundStatus?: string;
++  refundRestock?: boolean;
++  refundRestockIssue?: string;
+   paidAt?: string | null;
+   createdAt: string;
+   updatedAt: string;
+diff --git a/server/tests/catalog-restoration.test.cjs b/server/tests/catalog-restoration.test.cjs
+index a52c237..48e07b1 100644
+--- a/server/tests/catalog-restoration.test.cjs
++++ b/server/tests/catalog-restoration.test.cjs
+@@ -7,14 +7,14 @@ const { execFileSync } = require('node:child_process')
+ let ts; try { ts = require('typescript') } catch { ts = require(path.join(execFileSync('npm',['root','-g'],{encoding:'utf8'}).trim(),'typescript')) }
+ const oldLoad = Module._load, oldTs = require.extensions['.ts']
+ require.extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,file)
+-const rows = {collections:new Map(), products:new Map(), orders:new Map(), authenticityCodes:new Map(), siteConfig:new Map()}
++const rows = {collections:new Map(), products:new Map(), orders:new Map(), authenticityCodes:new Map(), siteConfig:new Map(), migrationState:new Map(), auditLogs:new Map(), catalogSlugs:new Map()}
+ const old = '2000-01-01T00:00:00.000Z', future='2099-01-01T00:00:00.000Z', later='2099-02-01T00:00:00.000Z'
+ const snapshot = (group,id) => {const value=rows[group].get(id);return {id,ref:new Ref(group,id),exists:value!==undefined,data:()=>structuredClone(value)}}
+ class Ref {constructor(group,id){this.group=group;this.id=id} async get(){return snapshot(this.group,this.id)}}
+-class Query {constructor(group,filters=[]){this.group=group;this.filters=filters}doc(id){return new Ref(this.group,id)}where(f,op,v){return new Query(this.group,[...this.filters,[f,op,v]])}limit(){return this}select(){return this}async get(){const docs=[...rows[this.group]].filter(([id,row])=>this.filters.every(([f,op,v])=>op==='=='?row[f]===v:v.includes(row[f]))).map(([id])=>snapshot(this.group,id));return {docs,empty:!docs.length}}}
+-let beforeNextTx
+-const db={collection:g=>new Query(g),getAll:(...refs)=>Promise.all(refs.map(r=>r.get())),async runTransaction(fn){if(beforeNextTx){const hook=beforeNextTx;beforeNextTx=null;hook()}const writes=[];let writeStarted=false;const result=await fn({get:r=>{assert(!writeStarted,'all reads must precede writes');return r.get()},update:(r,p)=>{writeStarted=true;writes.push([r,p])},delete:r=>{writeStarted=true;writes.push([r,null])}});for(const [r,p] of writes)if(p===null)rows[r.group].delete(r.id);else rows[r.group].set(r.id,{...rows[r.group].get(r.id),...p});return result}}
+-Module._load=function(request){if(request.endsWith('/config/firebase'))return {db,FieldValue:{serverTimestamp:()=>new Date().toISOString()}};if(request.endsWith('/lib/firestore'))return {snapToObject:s=>({id:s.id,...s.data()}),toTimestamp:v=>v??null,compareValues:(a,b)=>a===b?0:a<b?-1:1};if(request.endsWith('/lib/slug'))return {uniqueSlug:async(_,s)=>s};return oldLoad.apply(this,arguments)}
++class Query {constructor(group,filters=[]){this.group=group;this.id=group;this.filters=filters}doc(id){return new Ref(this.group,id??`auto-${++counter}`)}where(f,op,v){return new Query(this.group,[...this.filters,[f,op,v]])}limit(){return this}orderBy(){return this}select(){return this}async get(){const docs=[...rows[this.group]].filter(([id,row])=>this.filters.every(([f,op,v])=>op==='=='?row[f]===v:op==='array-contains'?row[f]?.includes(v):op==='<='?row[f]!=null&&new Date(row[f])<=new Date(v):v.includes(row[f]))).map(([id])=>snapshot(this.group,id));return {docs,empty:!docs.length}}}
++let beforeNextTx, counter=0
++const db={collection:g=>new Query(g),getAll:(...refs)=>Promise.all(refs.map(r=>r.get())),async runTransaction(fn){if(beforeNextTx){const hook=beforeNextTx;beforeNextTx=null;hook()}const writes=[];let writeStarted=false;const result=await fn({get:r=>{assert(!writeStarted,'all reads must precede writes');return r.get()},update:(r,p)=>{writeStarted=true;writes.push([r,p])},set:(r,p)=>{writeStarted=true;writes.push([r,p])},create:(r,p)=>{writeStarted=true;writes.push([r,p])},delete:r=>{writeStarted=true;writes.push([r,null])}});for(const [r,p] of writes)if(p===null)rows[r.group].delete(r.id);else rows[r.group].set(r.id,{...rows[r.group].get(r.id),...p});return result}}
++Module._load=function(request){if(request.endsWith('/config/firebase'))return {db,Timestamp:{fromDate:x=>x},FieldValue:{serverTimestamp:()=>new Date().toISOString()}};if(request.endsWith('/lib/firestore'))return {snapToObject:s=>({id:s.id,...s.data()}),toTimestamp:v=>v??null,compareValues:(a,b)=>a===b?0:a<b?-1:1};if(request.endsWith('/lib/logger')||request==='./logger')return {logger:{warn(){},error(){}}};return oldLoad.apply(this,arguments)}
+ const c=require('../src/modules/collections/collections.service.ts'), p=require('../src/modules/products/products.service.ts')
+ const col=(id,patch={})=>rows.collections.set(id,{title:id,slug:id,coverImageUrl:'https://example.invalid/cover.jpg',status:'active',availableFrom:null,availableUntil:old,...patch})
+ const piece=(id,collectionId,status,stock,patch={})=>rows.products.set(id,{title:id,slug:id,collectionId,status,stock,...patch})
+@@ -38,13 +38,14 @@ async function main(){
+  col('upcoming',{status:'archived',availableFrom:'2098-12-31T00:00:00.000Z'});await assert.rejects(c.update('upcoming',{availableUntil:'2098-01-01T00:00:00.000Z'}),e=>e.status===400);const upcoming=await c.update('upcoming',{availableUntil:future});assert.equal(upcoming.availability,'upcoming');assert.equal(upcoming.orderable,false)
+  col('sold-out',{availableUntil:future});piece('s','sold-out','sold_out',0);assert.equal(await c.archiveIfSoldOut('sold-out'),true);assert.equal(state('collections','sold-out').archiveReason,'sold_out');assert.equal(await c.archiveIfSoldOut('sold-out'),false)
+  // Deletion works in each status only when references are absent.
+- for (const status of ['draft','active','sold_out','archived']) {piece('delete-'+status,null,status,1);await p.remove('delete-'+status);assert(!rows.products.has('delete-'+status))}
+- for (const status of ['draft','active','archived']) {col('delete-'+status,{status});await c.remove('delete-'+status);assert(!rows.collections.has('delete-'+status))}
++ for (const status of ['draft','active','sold_out','archived']) {piece('delete-'+status,null,status,1);await p.remove('delete-'+status);assert.equal(state('products','delete-'+status).status,'deleted');await p.restoreDeleted('delete-'+status,{uid:'admin'});assert.equal(state('products','delete-'+status).status,status==='draft'?'draft':'archived')}
++ for (const status of ['draft','active','archived']) {col('delete-'+status,{status});await c.remove('delete-'+status);assert.equal(state('collections','delete-'+status).status,'deleted');await c.restoreDeleted('delete-'+status,{uid:'admin'});assert.equal(state('collections','delete-'+status).status,status==='draft'?'draft':'archived')}
+  col('nonempty');piece('linked','nonempty','archived',0);await assert.rejects(c.remove('nonempty'),e=>e.code==='COLLECTION_NOT_EMPTY');assert(rows.products.has('linked'));assert(rows.collections.has('nonempty'))
+- rows.orders.set('legacy-order',{status:'pending_payment',items:[{productId:'linked',collectionId:'nonempty'}]});await assert.rejects(p.remove('linked'),e=>e.code==='CATALOG_ORDER_REFERENCE');await p.update('linked',{collectionId:null});await assert.rejects(c.remove('nonempty'),e=>e.code==='CATALOG_ORDER_REFERENCE');rows.orders.clear();
++ rows.orders.set('legacy-order',{status:'pending_payment',items:[{productId:'linked',collectionId:'nonempty'}]});await assert.rejects(p.remove('linked'),e=>e.code==='CATALOG_ORDER_REFERENCE');await p.update('linked',{collectionId:null});await assert.rejects(c.remove('nonempty'),e=>e.code==='CATALOG_ORDER_REFERENCE');rows.orders.clear();rows.migrationState.set('orderCatalogReferencesV9',{complete:true});rows.orders.set('indexed',{productIds:['linked'],collectionIds:['nonempty']});await assert.rejects(p.remove('linked'),e=>e.code==='CATALOG_ORDER_REFERENCE');await assert.rejects(c.remove('nonempty'),e=>e.code==='CATALOG_ORDER_REFERENCE');rows.orders.clear();
+  for(const status of ['claimed','unclaimed']){rows.authenticityCodes.set('qr',{productId:'linked',status});await assert.rejects(p.remove('linked'),e=>e.code==='PRODUCT_HAS_AUTHENTICITY')};rows.authenticityCodes.clear();await p.remove('linked');
+  rows.siteConfig.set('landing',{featuredCollectionId:'nonempty',headline:'Keep'});await c.remove('nonempty');assert.equal(rows.siteConfig.get('landing').featuredCollectionId,null);assert.equal(rows.siteConfig.get('landing').headline,'Keep');await assert.rejects(c.remove('nonempty'),e=>e.status===404);await assert.rejects(p.remove('linked'),e=>e.status===404);
+  // Real authorization middleware: only owner and admin pass.
++ assert.equal(state('products','linked').status,'deleted');assert.equal(state('collections','nonempty').status,'deleted');
+  const {requireRole}=require('../src/middleware/authorize.ts');for(const role of ['owner','admin','manager','editor','support','customer']){let error;requireRole('owner','admin')({user:{role}},null,e=>error=e);assert.equal(!!error,!['owner','admin'].includes(role))}
+  for(const entity of ['products','collections']) {const route=fs.readFileSync(path.join(__dirname,'../src/modules',entity,entity+'.routes.ts'),'utf8');assert(/router\.delete\(\s*'\/:id',\s*authenticate,\s*requireRole\('owner', 'admin'\)/.test(route))}
+  console.log('Catalog deletion: all statuses, linked records, legacy order references, authenticity, featured cleanup, missing IDs and role checks passed.');
+diff --git a/server/tests/firestore-indexes.test.cjs b/server/tests/firestore-indexes.test.cjs
+index f9bf7d3..37ffaca 100644
+--- a/server/tests/firestore-indexes.test.cjs
++++ b/server/tests/firestore-indexes.test.cjs
+@@ -5,6 +5,10 @@ const root = path.resolve(__dirname, '..');
+ const config = JSON.parse(fs.readFileSync(path.join(root, 'firebase.json'), 'utf8'));
+ const manifest = JSON.parse(fs.readFileSync(path.join(root, config.firestore.indexes), 'utf8'));
+ const expected = [
++  ['orders', 'status', 'reservationExpiresAt'], ['orders', 'userId', 'status'],
++  ['products', 'status', 'deletedAt:desc'], ['collections', 'status', 'deletedAt:desc'],
++  ['collections', 'status', 'availableUntil'], ['products', 'status', 'createdAt:desc'],
++  ['products', 'collectionId', 'status', 'createdAt:desc'], ['collections', 'status', 'createdAt:desc'],
+   ['orders', 'userId', 'createdAt:desc'], ['orders', 'status', 'createdAt:desc'],
+   ['orders', 'paymentStatus', 'totalNgn'],
+   ['consultations', 'userId', 'createdAt:desc'], ['consultations', 'status', 'createdAt:desc'],
+diff --git a/server/tests/payment-flow.test.cjs b/server/tests/payment-flow.test.cjs
+index 6419ee4..54ba344 100644
+--- a/server/tests/payment-flow.test.cjs
++++ b/server/tests/payment-flow.test.cjs
+@@ -8,19 +8,19 @@ const { createHmac } = require('node:crypto')
+ let ts; try { ts = require('typescript') } catch { ts = require(path.join(execFileSync('npm', ['root', '-g'], {encoding:'utf8'}).trim(),'typescript')) }
+ const oldLoad = Module._load, oldTs = require.extensions['.ts'], oldFetch = global.fetch
+ require.extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,file)
+-const rows = { orders: new Map(), products: new Map([['p',{title:'Piece',collectionId:null,status:'active',stock:50,sizes:[],priceNgn:2500,imageUrls:[]}]]), collections:new Map() }
+-let counter=0, messages=[], initCalls=0, failInit=false, txQueue=Promise.resolve(), provider=new Map()
++const rows = { orders: new Map(), products: new Map([['p',{title:'Piece',collectionId:null,status:'active',stock:50,sizes:[],priceNgn:2500,imageUrls:[]}]]), collections:new Map(), reservationGuards:new Map(), auditLogs:new Map(), jobState:new Map() }
++let counter=0, messages=[], initCalls=0, failInit=false, refunds=new Map(), refundCalls=0, txQueue=Promise.resolve(), provider=new Map()
+ class Ref {
+   constructor(group,id){this.group=group;this.id=id}
+   async get(){const value=rows[this.group].get(this.id);return {id:this.id,ref:this,exists:value!==undefined,data:()=>value && structuredClone(value)}}
+ }
+ class Query {
+-  constructor(group, filters=[]){this.group=group;this.filters=filters}
++  constructor(group, filters=[], max=Infinity){this.group=group;this.filters=filters;this.max=max}
+   doc(id){return new Ref(this.group,id??`auto-${++counter}`)}
+-  where(field,op,value){return new Query(this.group,[...this.filters,[field,op,value]])}
+-  limit(){return this}
++  where(field,op,value){return new Query(this.group,[...this.filters,[field,op,value]],this.max)}
++  limit(n){return new Query(this.group,this.filters,n)}
+   orderBy(){return this}
+-  async get(){const docs=[];for(const [id,row] of rows[this.group])if(this.filters.every(([f,op,v])=>op==='=='?row[f]===v:op==='array-contains'?row[f]?.includes(v):false))docs.push(await this.doc(id).get());return {docs,empty:!docs.length}}
++  async get(){const docs=[];for(const [id,row] of rows[this.group])if(this.filters.every(([f,op,v])=>op==='=='?row[f]===v:op==='array-contains'?row[f]?.includes(v):false))docs.push(await this.doc(id).get());return {docs:docs.slice(0,this.max),empty:!docs.length}}
+ }
+ const fieldValue={serverTimestamp:()=>new Date().toISOString(),arrayUnion:(...values)=>({union:values})}
+ const db={collection:g=>new Query(g),getAll:(...refs)=>Promise.all(refs.map(r=>r.get())),runTransaction(fn){const work=txQueue.then(async()=>{const writes=[];const result=await fn({get:r=>r.get(),getAll:(...refs)=>db.getAll(...refs),update:(r,p)=>writes.push([r,p]),set:(r,p)=>writes.push([r,p])});for(const [r,p] of writes){const old=rows[r.group].get(r.id)??{};const patch={};for(const [key,value] of Object.entries(p))patch[key]=value?.union?[...new Set([...(old[key]??[]),...value.union])]:value;rows[r.group].set(r.id,{...old,...patch})}return result});txQueue=work.catch(()=>{});return work}}
+@@ -31,10 +31,13 @@ Module._load=function(request,parent,isMain){
+   if(request.endsWith('/lib/logger'))return {logger:{warn(){},error(){}}}
+   if(request.endsWith('/middleware/authorize'))return {can:()=>false}
+   if(request.endsWith('/collections/collections.service'))return {archiveIfSoldOut:async()=>{}}
+-  if(request.endsWith('/inbox/inbox.service'))return {sendMessage:async(uid,msg)=>messages.push({uid,...msg})}
++  if(request.endsWith('/inbox/inbox.service'))return {sendMessage:async(uid,msg)=>messages.push({uid,...msg}),enqueueMessage:(_tx,uid,msg)=>messages.push({uid,...msg})}
+   return oldLoad.apply(this,arguments)
+ }
+ global.fetch=async(url,init)=>{
++  if(url.includes('/refund?reference=')){const r=refunds.get(decodeURIComponent(url.split('reference=')[1]));return {ok:true,json:async()=>({status:true,data:r?[r]:[]})}}
++  if(url.endsWith('/refund')){refundCalls++;const body=JSON.parse(init.body);const r={id:1,reference:body.reference,currency:body.currency,amount:body.amount,status:'pending'};refunds.set(r.reference,r);return {ok:true,json:async()=>({status:true,data:r})}}
++
+   if(url.endsWith('/transaction/initialize')){
+     initCalls++;const body=JSON.parse(init.body);assert.equal(body.amount,300000);assert.equal(body.currency,'NGN');assert.equal(body.callback_url,'https://client.invalid/checkout/complete');
+     if(failInit){failInit=false;throw Error('offline')}
+@@ -66,6 +69,18 @@ async function run(){
+   provider.get(first.reference).status='success';await payments.handleWebhookEvent({event:'charge.success',data:provider.get(first.reference)});assert.equal(rows.products.get('p').stock,49);assert.deepEqual((await orders.getRaw(a.id)).duplicatePaymentReferences,[first.reference]);assert.equal((await payments.verify(first.reference,user)).paid,false)
+   const b=await orders.createOrder(user,input);const third=await payments.initialize(b.id,user);provider.get(third.reference).status='success';provider.get(third.reference).amount=1;const mismatch=await payments.verify(third.reference,user);assert.equal(mismatch.paid,false);assert.equal(mismatch.order.status,'needs_attention');assert.equal((await payments.verify(third.reference,user)).paid,false);assert.equal(rows.products.get('p').stock,49);assert.equal(messages.length,2)
+   const c=await orders.createOrder(user,input);failInit=true;await assert.rejects(payments.initialize(c.id,user),e=>e.code==='PAYMENT_PROVIDER_UNREACHABLE');assert.equal((await orders.getRaw(c.id)).paymentReference,null);const fourth=await payments.initialize(c.id,user);provider.get(fourth.reference).status='success';await payments.handleWebhookEvent({event:'charge.success',data:provider.get(fourth.reference)});assert.equal((await orders.getRaw(c.id)).status,'paid');assert.equal(rows.products.get('p').stock,48)
++  // Actual service concurrency: one last unit may be held by exactly one customer.
++  rows.products.set('last',{title:'Last',collectionId:null,status:'active',stock:1,sizes:[],priceNgn:2500,imageUrls:[]});
++  const lastInput={...input,items:[{productId:'last',quantity:1}]};
++  const race=await Promise.allSettled([orders.createOrder(user,lastInput),orders.createOrder(other,lastInput)]);
++  assert.equal(race.filter(x=>x.status==='fulfilled').length,1);assert.equal(rows.products.get('last').reservedStock,1);assert.equal(rows.products.get('last').stock,1);
++  const winning=race.find(x=>x.status==='fulfilled').value;const owner=winning.userId===user.uid?user:other;
++  await orders.cancelOwn(winning.id,owner);assert.equal(rows.products.get('last').reservedStock,0);
++  await assert.rejects(orders.createOrder(other,{...lastInput,items:[{productId:'last',quantity:1,expectedUnitPriceNgn:1}]}),e=>e.code==='PRICE_CHANGED');assert.equal(rows.products.get('last').reservedStock,0);
++  const staff={uid:'admin',role:'admin'};
++  const refund=await payments.requestRefund(c.id,staff,true);assert.equal(refund.refundStatus,'pending');assert.equal(refund.paymentStatus,'paid');assert.equal(rows.products.get('p').stock,48);
++  await payments.requestRefund(c.id,staff,true);assert.equal(refundCalls,1);
++  refunds.get(refund.refundReference).status='processed';await payments.reconcileRefund(refund);await payments.reconcileRefund(refund);assert.equal((await orders.getRaw(c.id)).paymentStatus,'refunded');assert.equal(rows.products.get('p').stock,49);
+   const raw=Buffer.from('{"event":"charge.success"}');assert(payments.isValidSignature(raw,createHmac('sha512','test-secret').update(raw).digest('hex')));assert(!payments.isValidSignature(raw,'invalid'))
+   console.log('Payment service scenarios passed: create, idempotency, ownership, concurrent initialization, retry, pending, callback, webhook-only, duplicate success, amount mismatch, provider failure, signature.')
+ }

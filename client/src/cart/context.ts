@@ -18,6 +18,7 @@ export interface CartState {
   add: (item: Omit<CartItem, 'quantity'>, quantity?: number) => void
   setQuantity: (productId: string, size: string | null, quantity: number) => void
   remove: (productId: string, size: string | null) => void
+  replace: (items: CartItem[]) => void
   clear: () => void
 }
 

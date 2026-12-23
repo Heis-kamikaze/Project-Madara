@@ -120,7 +120,7 @@ function CollectionForm({ initial }: { initial: Collection | null }) {
           </button>
         ) : null}
       </form>
-      {initial && canDelete && <div className="mt-5 border-t border-line pt-4"><DeleteAction name={initial.title} pending={remove.isPending || create.isPending || update.isPending || publish.isPending} detail="Permanently removes an empty collection without order history. Move or delete pieces first. If featured, the landing selection is cleared. This cannot be undone." onDelete={() => void remove.mutateAsync(initial.id).then(() => navigate('/admin/collections', { replace: true })).catch(() => undefined)} /></div>}
+      {initial && canDelete && <div className="mt-5 border-t border-line pt-4"><DeleteAction name={initial.title} pending={remove.isPending || create.isPending || update.isPending || publish.isPending} detail="Moves this record to Recently deleted. Existing records and media are retained. Active reservations, authenticity codes or linked pieces may prevent deletion." onDelete={() => void remove.mutateAsync(initial.id).then(() => navigate('/admin/collections', { replace: true })).catch(() => undefined)} /></div>}
       <ErrorMessage error={remove.error ?? create.error ?? update.error ?? publish.error} />
     </div>
   )

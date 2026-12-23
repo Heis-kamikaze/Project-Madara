@@ -1,6 +1,7 @@
+import { useAuth } from '../auth/useAuth'
 import { api } from '../lib/api'
 import type { Collection, CollectionPiece } from '../types/api'
-import { useApiMutation, useGet } from './query'
+import { useApiMutation, useGet, usePaged } from './query'
 
 export type CollectionFilters = {
   status?: 'draft' | 'active' | 'archived' | 'all'
@@ -10,13 +11,17 @@ export type CollectionFilters = {
   order?: 'asc' | 'desc'
 }
 
-export const useCollections = (filters: CollectionFilters = {}) =>
-  useGet<Collection[]>(['collections'], '/collections', filters)
+export function useCollections(filters: CollectionFilters = {}) {
+  const { me, firebaseUser, status } = useAuth()
+  const staff = !!me?.permissions.includes('collections:write')
+  return useGet<Collection[]>(['collections', staff ? firebaseUser?.uid : 'public'], '/collections', { ...filters, publicOnly: !staff }, { enabled: status !== 'loading' })
+}
 
-export const useCollection = (idOrSlug: string | undefined) =>
-  useGet<{ collection: Collection; pieces: CollectionPiece[] }>(['collection', idOrSlug], `/collections/${idOrSlug}`, undefined, {
-    enabled: !!idOrSlug,
-  })
+export function useCollection(idOrSlug: string | undefined) {
+  const { me, firebaseUser, status } = useAuth()
+  const staff = !!me?.permissions.includes('collections:write')
+  return useGet<{ collection: Collection; pieces: CollectionPiece[] }>(['collection', staff ? firebaseUser?.uid : 'public', idOrSlug], `/collections/${idOrSlug}`, { publicOnly: !staff }, { enabled: !!idOrSlug && status !== 'loading' })
+}
 
 export type CollectionInput = {
   title: string
@@ -29,7 +34,7 @@ export type CollectionInput = {
 
 export type CollectionUpdate = Partial<CollectionInput> & { restore?: boolean; restoreLegacyPieces?: boolean }
 
-const refresh = [['collections'], ['collection'], ['products'], ['product']]
+const refresh = [['catalog-trash'], ['collections'], ['collection'], ['products'], ['product']]
 
 export const useCreateCollection = () =>
   useApiMutation((body: CollectionInput) => api.post<Collection>('/collections', body), refresh)
@@ -45,3 +50,8 @@ export const useArchiveCollection = () =>
 
 export const useDeleteCollection = () =>
   useApiMutation((id: string) => api.del<{ deleted: boolean }>(`/collections/${id}`), [...refresh, ['site']])
+
+export function useStaffCollections() {
+  const { me, firebaseUser, status } = useAuth()
+  return usePaged<Collection>(['collections', firebaseUser?.uid, 'staff-page'], '/collections/_page', { limit: 50 }, status === 'signedIn' && !!me?.permissions.includes('collections:write'))
+}

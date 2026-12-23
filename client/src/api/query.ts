@@ -5,6 +5,8 @@ import type { ApiEnvelope } from '../types/api'
 interface GetOptions {
   enabled?: boolean
   refetchInterval?: number | false
+  refetchIntervalInBackground?: boolean
+  refetchOnWindowFocus?: boolean
   staleTime?: number
   refetchOnMount?: boolean | 'always'
 }

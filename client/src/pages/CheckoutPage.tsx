@@ -9,12 +9,12 @@ import HelpLink from '../components/ui/HelpLink'
 import Loading, { PendingLabel } from '../components/ui/Loading'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { toAddress, toDraft, type AddressDraft } from '../lib/address'
-import { ApiError, errorMessage } from '../lib/api'
+import { api, ApiError, errorMessage } from '../lib/api'
 import { formatNaira } from '../lib/format'
-import type { Address } from '../types/api'
+import type { Address, Product } from '../types/api'
 
 function CheckoutForm({ initialAddress }: { initialAddress: Address | null | undefined }) {
-  const { items, subtotalNgn, clear } = useCart()
+  const { items, subtotalNgn, clear, replace } = useCart()
   const createOrder = useCreateOrder()
   const [address, setAddress] = useState<AddressDraft>(() => toDraft(initialAddress))
   const [notes, setNotes] = useState('')
@@ -32,7 +32,7 @@ function CheckoutForm({ initialAddress }: { initialAddress: Address | null | und
     setError(null)
     try {
       const body = {
-        items: items.map((i) => ({ productId: i.productId, quantity: i.quantity, ...(i.size ? { size: i.size } : {}) })),
+        items: items.map((i) => ({ productId: i.productId, quantity: i.quantity, expectedUnitPriceNgn: i.priceNgn, ...(i.size ? { size: i.size } : {}) })),
         shippingAddress: toAddress(address),
         notes: notes.trim() || undefined,
       }
@@ -46,6 +46,18 @@ function CheckoutForm({ initialAddress }: { initialAddress: Address | null | und
       submitting.current = false
       setBusy(false)
     }
+  }
+
+  async function refreshBag() {
+    if (submitting.current) return
+    submitting.current = true; setBusy(true)
+    try {
+      const unique = [...new Set(items.map(i => i.productId))]
+      const latest = new Map(await Promise.all(unique.map(async id => [id, (await api.get<Product>(`/products/${encodeURIComponent(id)}`, { publicOnly: true })).data] as const)))
+      replace(items.map(i => { const p = latest.get(i.productId)!; return { ...i, priceNgn: p.priceNgn, title: p.title, imageUrl: p.imageUrls[0] ?? null } }))
+      setError(null)
+    } catch (err) { setError(err) }
+    finally { submitting.current = false; setBusy(false) }
   }
 
   const showHelp = error instanceof ApiError && error.code === 'COLLECTION_ARCHIVED'
@@ -62,9 +74,9 @@ function CheckoutForm({ initialAddress }: { initialAddress: Address | null | und
         <button type="submit" disabled={busy} className="btn btn-block">
           {busy ? <PendingLabel label="Placing your order…">Place order</PendingLabel> : 'Place order'}
         </button>
-        {error ? <p role="alert">{errorMessage(error)}</p> : null}
+        {error ? <div role="alert"><p>{errorMessage(error)}</p><button type="button" disabled={busy} onClick={() => void refreshBag()} className="btn btn-outline btn-sm">Refresh bag prices</button> <Link to="/cart" className="underline">Edit bag</Link></div> : null}
         {showHelp ? <div><HelpLink /></div> : null}
-        <p className="mt-2 text-[11px] text-ink-soft">Pay from your saved order in My orders.</p>
+        <p className="mt-2 text-[11px] text-ink-soft">Pay promptly from your saved order in My orders. Unpaid reservations can expire.</p>
       </form>
 
       <aside aria-label="Order summary" className="card mt-8 h-fit p-4 lg:mt-0">

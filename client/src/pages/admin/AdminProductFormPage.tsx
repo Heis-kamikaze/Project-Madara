@@ -126,7 +126,7 @@ function ProductForm({ initial }: { initial: Product | null }) {
           {create.isPending || update.isPending ? <PendingLabel label="Saving…">Save</PendingLabel> : 'Save'}
         </button>
       </form>
-      {initial && canDelete && <div className="mt-5 border-t border-line pt-4"><DeleteAction name={initial.title} pending={remove.isPending || create.isPending || update.isPending} detail="Permanently removes a piece without order or authenticity references. Otherwise archive it. This cannot be undone." onDelete={() => void remove.mutateAsync(initial.id).then(() => navigate('/admin/pieces', { replace: true })).catch(() => undefined)} /></div>}
+      {initial && canDelete && <div className="mt-5 border-t border-line pt-4"><DeleteAction name={initial.title} pending={remove.isPending || create.isPending || update.isPending} detail="Moves this record to Recently deleted. Existing records and media are retained. Active reservations, authenticity codes or linked pieces may prevent deletion." onDelete={() => void remove.mutateAsync(initial.id).then(() => navigate('/admin/pieces', { replace: true })).catch(() => undefined)} /></div>}
       <ErrorMessage error={remove.error ?? create.error ?? update.error} />
     </div>
   )

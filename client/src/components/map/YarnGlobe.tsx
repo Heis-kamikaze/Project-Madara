@@ -8,21 +8,33 @@ const SIZE = 720
 const RADIUS_RATIO = .465
 const RAD = Math.PI / 180
 // A real spherical surface, sampled with inverse orthographic projection. No WebGL or external tiles required.
+type GlobeBuffer = { size: number; frame: ImageData; pixels: Float32Array };
+const buffers = new WeakMap<HTMLCanvasElement, GlobeBuffer>();
 function paint(canvas: HTMLCanvasElement, texture: ImageData, view: GlobeView, size: number) {
   if (canvas.width !== size) { canvas.width = size; canvas.height = size }
   const radius = size * RADIUS_RATIO
   const ctx = canvas.getContext('2d'); if (!ctx) return
-  const frame = ctx.createImageData(size, size), dest = frame.data, source = texture.data
+  let buffer = buffers.get(canvas)
+  if (!buffer || buffer.size !== size) {
+    // Precompute screen-space sphere geometry, lighting and coverage once per resolution.
+    const pixels = new Float32Array(size * size * 5)
+    for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
+      const x = (px + .5 - size / 2) / radius, y = (size / 2 - py - .5) / radius, q = x*x+y*y
+      if (q >= 1) continue
+      const z = Math.sqrt(1-q), i = (py*size+px)*5
+      pixels[i]=x; pixels[i+1]=y; pixels[i+2]=z; pixels[i+3]=.65+.47*Math.max(0,-.35*x+.38*y+.85*z); pixels[i+4]=Math.min(255,(1-Math.sqrt(q))*radius*255)
+    }
+    buffer = { size, frame: ctx.createImageData(size,size), pixels }; buffers.set(canvas,buffer)
+  }
+  const { frame, pixels } = buffer, dest = frame.data, source = texture.data
   const tilt = view.latitude * RAD, lon = view.longitude * RAD, c = Math.cos(tilt), s = Math.sin(tilt)
-  for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
-    const x = (px + .5 - size / 2) / radius, y = (size / 2 - py - .5) / radius, q = x*x + y*y
-    if (q >= 1) continue
-    const z = Math.sqrt(1-q), sy = Math.max(-1, Math.min(1, y*c + z*s)), sz = z*c-y*s
-    const u = ((Math.atan2(x,sz)+lon+Math.PI)/(2*Math.PI)%1+1)%1, v = .5-Math.asin(sy)/Math.PI
-    const si = (Math.min(texture.height-1,Math.floor(v*texture.height))*texture.width+Math.floor(u*texture.width))*4
-    const di = (py*size+px)*4, light = .65+.47*Math.max(0, -.35*x+.38*y+.85*z)
-    dest[di] = source[si]*light; dest[di+1] = source[si+1]*light; dest[di+2] = source[si+2]*light
-    dest[di+3] = Math.min(255,(1-Math.sqrt(q))*radius*255)
+  for (let i=0, di=0; i<pixels.length; i+=5, di+=4) {
+    const alpha=pixels[i+4]; if (!alpha) continue
+    const x=pixels[i], y=pixels[i+1], z=pixels[i+2], light=pixels[i+3]
+    const sy=Math.max(-1,Math.min(1,y*c+z*s)), sz=z*c-y*s
+    const u=((Math.atan2(x,sz)+lon+Math.PI)/(2*Math.PI)%1+1)%1, v=.5-Math.asin(sy)/Math.PI
+    const si=(Math.min(texture.height-1,Math.floor(v*texture.height))*texture.width+Math.floor(u*texture.width))*4
+    dest[di]=source[si]*light; dest[di+1]=source[si+1]*light; dest[di+2]=source[si+2]*light; dest[di+3]=alpha
   }
   ctx.putImageData(frame,0,0)
 }
@@ -34,6 +46,15 @@ export default function YarnGlobe({ markers, precise }: { markers: readonly MapM
   const drag = useRef<{ id: number; x: number; y: number; time: number; vx: number; vy: number } | null>(null)
   const stage = useRef<HTMLDivElement>(null)
   const [moving, setMoving] = useState(false)
+  const [renderSize, setRenderSize] = useState(SIZE)
+  useEffect(() => {
+    const node = stage.current; if (!node || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) => {
+      const width = entry.contentRect.width
+      if (width > 0) setRenderSize(Math.max(300, Math.min(SIZE, Math.round(width * Math.min(window.devicePixelRatio || 1, 1.5)))))
+    })
+    observer.observe(node); return () => observer.disconnect()
+  }, [])
   const dragFrame = useRef<number | null>(null)
   const currentView = useRef(initialGlobeView), targetView = useRef(initialGlobeView), turnFrame = useRef<number | null>(null)
   const selected = markers.find(m => m.key === selectedKey)
@@ -54,8 +75,8 @@ export default function YarnGlobe({ markers, precise }: { markers: readonly MapM
   }, [])
   // Canvas and marker positions commit in the same frame.
   useLayoutEffect(() => {
-    if (texture && canvas.current) paint(canvas.current, texture, view, moving ? 480 : SIZE)
-  }, [texture,view,moving])
+    if (texture && canvas.current) paint(canvas.current, texture, view, moving ? Math.min(renderSize, renderSize <= 480 ? 300 : 420) : renderSize)
+  }, [texture,view,moving,renderSize])
   useEffect(() => () => { if (turnFrame.current !== null) cancelAnimationFrame(turnFrame.current); if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current) }, [])
   const commitView = (next: GlobeView) => { currentView.current = next; setView(next) }
   const cancelTurn = () => {
@@ -123,7 +144,7 @@ export default function YarnGlobe({ markers, precise }: { markers: readonly MapM
     return () => node.removeEventListener('wheel', wheel)
   }, [])
   return <div className="yarn-experience">
-    <div ref={stage} className="yarn-stage" data-zoomed={zoom>1} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
+    <div ref={stage} className="yarn-stage" style={{ touchAction: 'pan-y pinch-zoom' }} data-zoomed={zoom>1} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
       <div className="yarn-sphere" style={{ transform:`scale(${zoom})` }}>
         <canvas ref={canvas} width={SIZE} height={SIZE} aria-label="Rotatable three-dimensional earth made of yarn" role="img" />
         {!texture && <div className={`yarn-placeholder${unavailable ? '' : ' aradam-skeleton'}`} role="status">{unavailable ? 'Globe unavailable. Explore destinations using the list.' : <span className="sr-only">Preparing the globe…</span>}</div>}

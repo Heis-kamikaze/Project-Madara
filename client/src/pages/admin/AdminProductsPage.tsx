@@ -1,3 +1,5 @@
+import LoadMore from '../../components/ui/LoadMore'
+import CatalogTrash from '../../components/ui/CatalogTrash'
 import { useAuth } from '../../auth/useAuth'
 import '../../styles/admin-actions.css'
 import { atelierConfirm } from '../../lib/atelierConfirm'
@@ -6,7 +8,7 @@ import AtelierSelect from '../../components/ui/AtelierSelect'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCollections } from '../../api/collections'
-import { useDeleteProduct, useProducts, useUpdateProduct } from '../../api/products'
+import { useDeleteProduct, useStaffProducts, useUpdateProduct } from '../../api/products'
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import Loading, { TableSkeletonRows } from '../../components/ui/Loading'
 import StatusBadge from '../../components/ui/StatusBadge'
@@ -17,7 +19,8 @@ export default function AdminProductsPage() {
   usePageTitle('Pieces · Admin')
   const [collectionId, setCollectionId] = useState('')
   const collections = useCollections({ status: 'all' })
-  const { data, isLoading, error } = useProducts({ status: 'all', collectionId: collectionId || undefined, sort: 'date', order: 'desc', limit: 200 })
+  const page = useStaffProducts(collectionId || undefined)
+  const { items: data, isLoading, error } = page
   const remove = useDeleteProduct()
   const update = useUpdateProduct()
   const { me } = useAuth()
@@ -66,7 +69,7 @@ export default function AdminProductsPage() {
               </div></td>
               <td role="cell" data-label="Collection"><div className="admin-cell-value">{p.collection?.title ?? '—'}</div></td>
               <td role="cell" data-label="Price"><div className="admin-cell-value">{formatNaira(p.priceNgn)}</div></td>
-              <td role="cell" data-label="Stock"><div className="admin-cell-value">{p.stock}</div></td>
+              <td role="cell" data-label="Stock"><div className="admin-cell-value">{p.stock}{p.reservedStock ? ` (${p.reservedStock} reserved)` : ''}</div></td>
               <td role="cell" data-label="Status"><div className="admin-cell-value">
                 <StatusBadge status={p.status} />
               </div></td>
@@ -89,7 +92,7 @@ export default function AdminProductsPage() {
                     if (await atelierConfirm(`Restore “${p.title}”? ${detail}`, { confirmLabel: 'Restore' })) update.mutate({ id: p.id, patch: { status: 'active' } })
                   }}>Restore</button>
                 ) : null}
-                {canDelete && <DeleteAction name={p.title} pending={pending} onDelete={()=>remove.mutate(p.id)} detail="Permanently removes this piece if no orders or authenticity codes reference it. Otherwise archive it. This cannot be undone."/>}
+                {canDelete && <DeleteAction name={p.title} pending={pending} onDelete={()=>remove.mutate(p.id)} detail="Moves this record to Recently deleted. Existing records and media are retained. Active reservations, authenticity codes or linked pieces may prevent deletion."/>}
               </div></td>
             </tr>
           ))}
@@ -97,6 +100,8 @@ export default function AdminProductsPage() {
       </table>
       {!isLoading && !error && data?.length === 0 && <p className="admin-empty">No pieces found.</p>}
       </div>
+      <LoadMore hasNextPage={!!page.hasNextPage} isFetchingNextPage={page.isFetchingNextPage} onClick={() => void page.fetchNextPage()} />
+      {canDelete && <CatalogTrash entity="products" />}
     </div>
   )
 }

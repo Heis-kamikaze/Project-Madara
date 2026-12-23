@@ -130,6 +130,7 @@ export interface Product {
   sizes: string[]
   imageUrls: string[]
   stock: number
+  reservedStock?: number
   status: ProductStatus
   releaseAt: string | null
   orderable: boolean
@@ -179,6 +180,11 @@ export interface Order {
   paymentReference: string | null
   paymentProviderStatus?: string | null
   duplicatePaymentReferences?: string[]
+  refundStatus?: string
+  refundReference?: string
+  refundRestock?: boolean
+  refundRestockIssue?: string
+  reservationExpiresAt?: number
   paidAt?: string | null
   createdAt: string
   updatedAt: string

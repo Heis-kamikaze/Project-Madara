@@ -54,6 +54,7 @@ const schema = z.object({
   CRON_SECRET: z.string().min(16),
   ENABLE_INTERNAL_SCHEDULER: bool,
   JOB_INTERVAL_MINUTES: z.coerce.number().int().positive().default(15),
+  RESERVATION_MINUTES: z.coerce.number().int().positive().default(30),
   STALE_ORDER_HOURS: z.coerce.number().int().positive().default(24),
 
   // ── Uploads ───────────────────────────────────────────────────────────

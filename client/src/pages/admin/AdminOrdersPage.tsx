@@ -17,11 +17,11 @@ import type { Order, OrderStatus } from '../../types/api'
 
 const NEXT: Record<OrderStatus, StaffOrderStatus[]> = {
   pending_payment: ['cancelled'],
-  paid: ['processing', 'cancelled', 'refunded'],
-  processing: ['shipped', 'cancelled', 'refunded'],
+  paid: ['processing', 'refunded'],
+  processing: ['shipped', 'refunded'],
   shipped: ['delivered', 'refunded'],
   delivered: ['refunded'],
-  needs_attention: ['processing', 'cancelled', 'refunded'],
+  needs_attention: ['refunded'],
   cancelled: [],
   refunded: [],
 }
@@ -39,6 +39,7 @@ function OrderRow({ order }: { order: Order }) {
   const { can } = useAuth()
   const update = useUpdateOrderStatus()
   const [note, setNote] = useState('')
+  const [restock, setRestock] = useState(false)
   const a = order.shippingAddress
 
   return (
@@ -68,21 +69,24 @@ function OrderRow({ order }: { order: Order }) {
           {order.paymentProviderStatus ? ` · Paystack: ${order.paymentProviderStatus}` : ''}
         </p>
         {order.duplicatePaymentReferences?.length ? <p role="alert">Additional successful payment references require manual reconciliation in Paystack: {order.duplicatePaymentReferences.join(', ')}</p> : null}
-        {order.status === 'needs_attention' ? <p role="alert">Payment received but the order could not be fulfilled automatically. Resolve it or refund it from the Paystack dashboard, then update the status.</p> : null}
+        {order.status === 'needs_attention' ? <p role="alert">Payment received but the order could not be fulfilled automatically. Review the payment or request a provider refund.</p> : null}
+        {order.refundStatus && <p role="status">Refund: {humanize(order.refundStatus)} · {order.refundReference}</p>}
+        {order.refundRestockIssue && <p role="alert">{order.refundRestockIssue}</p>}
         {can('orders:write') && NEXT[order.status].length > 0 ? (
           <div>
             <input aria-label="Note (optional)" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
-            {NEXT[order.status].map((s) => (
+            {NEXT[order.status].includes('refunded') && !order.refundReference && <label><input type="checkbox" checked={restock} onChange={e => setRestock(e.target.checked)} /> Restock only if physically returned or never shipped</label>}
+            {NEXT[order.status].filter(s => !order.refundReference || s === 'refunded').map((s) => (
               <button
                 key={s}
                 type="button"
                 disabled={update.isPending}
                 onClick={async () => {
-                  if ((s === 'cancelled' || s === 'refunded') && !await atelierConfirm(`Mark this order as ${s}?`)) return
-                  update.mutate({ id: order.id, status: s, note: note.trim() || undefined })
+                  if ((s === 'cancelled' || s === 'refunded') && !await atelierConfirm(s === 'refunded' ? 'Request a full refund through Paystack? This freezes fulfilment while the provider processes it.' : `Mark this order as ${s}?`)) return
+                  update.mutate({ id: order.id, status: s, note: note.trim() || undefined, ...(s === 'refunded' ? { restock: order.refundRestock ?? restock } : {}) })
                 }}
               >
-                {update.isPending ? <PendingLabel label="Updating order">Mark {humanize(s).toLowerCase()}</PendingLabel> : <>Mark {humanize(s).toLowerCase()}</>}
+                {update.isPending ? <PendingLabel label="Updating order">{s === 'refunded' ? 'Request / refresh refund' : `Mark ${humanize(s).toLowerCase()}`}</PendingLabel> : <>{s === 'refunded' ? 'Request / refresh refund' : `Mark ${humanize(s).toLowerCase()}`}</>}
               </button>
             ))}
           </div>

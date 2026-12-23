@@ -1,6 +1,7 @@
+import { useAuth } from '../auth/useAuth'
 import { api } from '../lib/api'
 import type { Product, ProductStatus } from '../types/api'
-import { useApiMutation, useGet } from './query'
+import { useApiMutation, useGet, usePaged } from './query'
 
 export type ProductFilters = {
   collectionId?: string
@@ -15,11 +16,17 @@ export type ProductFilters = {
   limit?: number
 }
 
-export const useProducts = (filters: ProductFilters = {}, enabled = true) =>
-  useGet<Product[]>(['products'], '/products', filters, { enabled })
+export function useProducts(filters: ProductFilters = {}, enabled = true) {
+  const { me, firebaseUser, status } = useAuth()
+  const staff = !!me?.permissions.includes('products:write')
+  return useGet<Product[]>(['products', staff ? firebaseUser?.uid : 'public'], '/products', { ...filters, publicOnly: !staff }, { enabled: enabled && status !== 'loading' })
+}
 
-export const useProduct = (idOrSlug: string | undefined) =>
-  useGet<Product>(['product', idOrSlug], `/products/${idOrSlug}`, undefined, { enabled: !!idOrSlug })
+export function useProduct(idOrSlug: string | undefined) {
+  const { me, firebaseUser, status } = useAuth()
+  const staff = !!me?.permissions.includes('products:write')
+  return useGet<Product>(['product', staff ? firebaseUser?.uid : 'public', idOrSlug], `/products/${idOrSlug}`, { publicOnly: !staff }, { enabled: !!idOrSlug && status !== 'loading' })
+}
 
 export type ProductInput = {
   collectionId: string | null
@@ -36,7 +43,7 @@ export type ProductInput = {
   releaseAt: string | null
 }
 
-const refresh = [['products'], ['product'], ['collection']]
+const refresh = [['catalog-trash'], ['products'], ['product'], ['collection']]
 
 export const useCreateProduct = () => useApiMutation((body: ProductInput) => api.post<Product>('/products', body), refresh)
 
@@ -45,3 +52,8 @@ export const useUpdateProduct = () =>
 
 export const useDeleteProduct = () =>
   useApiMutation((id: string) => api.del<{ deleted: boolean }>(`/products/${id}`), refresh)
+
+export function useStaffProducts(collectionId?: string) {
+  const { me, firebaseUser, status } = useAuth()
+  return usePaged<Product>(['products', firebaseUser?.uid, 'staff-page'], '/products/_page', { limit: 50, collectionId }, status === 'signedIn' && !!me?.permissions.includes('products:write'))
+}

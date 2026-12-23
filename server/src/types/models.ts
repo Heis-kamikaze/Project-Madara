@@ -33,6 +33,8 @@ export type ArchiveReason = 'expired' | 'sold_out' | 'manual';
 export interface Collection {
   id: string;
   slug: string;
+  deletedAt?: string | null;
+  deletedBy?: string | null;
   title: string;
   story: string;
   coverImageUrl: string | null;
@@ -51,6 +53,8 @@ export interface Product {
   id: string;
   collectionId: string | null;
   slug: string;
+  deletedAt?: string | null;
+  deletedBy?: string | null;
   title: string;
   story: string;
   priceNgn: number;
@@ -60,6 +64,7 @@ export interface Product {
   sizes: string[];
   imageUrls: string[];
   stock: number;
+  reservedStock?: number;
   status: ProductStatus;
   /** null = independent archive; absent = legacy unknown; ID = collection cascade. */
   archivedByCollectionId?: string | null;
@@ -110,6 +115,15 @@ export interface Order {
   paymentInitStartedAt?: number | null;
   duplicatePaymentReferences?: string[];
   stockDeducted: boolean;
+  reservationActive?: boolean;
+  reservationExpiresAt?: number;
+  paidAmountKobo?: number;
+  paidCurrency?: string;
+  refundReference?: string;
+  refundId?: number;
+  refundStatus?: string;
+  refundRestock?: boolean;
+  refundRestockIssue?: string;
   paidAt?: string | null;
   createdAt: string;
   updatedAt: string;

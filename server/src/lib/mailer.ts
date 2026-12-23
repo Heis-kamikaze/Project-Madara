@@ -14,6 +14,7 @@ function getTransporter(): Transporter | null {
     host: env.SMTP_HOST,
     port: env.SMTP_PORT,
     secure: env.SMTP_SECURE,
+    connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 30000,
     auth: env.SMTP_USER && env.SMTP_PASS ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
   });
   return transporter;
@@ -35,7 +36,7 @@ export function renderEmail(title: string, body: string, link?: string): { html:
 }
 
 /** Returns true if the email was handed to the SMTP server. */
-export async function sendEmail(opts: { to: string; subject: string; html: string; text: string }): Promise<boolean> {
+export async function sendEmail(opts: { to: string; subject: string; html: string; text: string; messageId?: string }): Promise<boolean> {
   const t = getTransporter();
   if (!t) {
     logger.warn('SMTP is not configured; email skipped', { to: opts.to, subject: opts.subject });

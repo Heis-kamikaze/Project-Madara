@@ -5,19 +5,19 @@ import { useApiMutation, useGet, usePaged } from './query'
 
 export type NewOrder = {
   requestId?: string
-  items: { productId: string; quantity: number; size?: string }[]
+  items: { productId: string; quantity: number; size?: string; expectedUnitPriceNgn?: number }[]
   shippingAddress: Address
   notes?: string
 }
 
-export const useCreateOrder = () => useApiMutation((body: NewOrder) => api.post<Order>('/orders', body), [['orders'], ['order-map'], ['order-map-private']], 'Order created')
+export const useCreateOrder = () => useApiMutation((body: NewOrder) => api.post<Order>('/orders', body), [['orders'], ['order-map'], ['order-map-private'], ['products'], ['product'], ['collection'], ['collections']], 'Order created')
 
 export const useMyOrders = (enabled = true) => usePaged<Order>(['orders', 'mine'], '/orders/mine', { limit: 20 }, enabled)
 
 export const useOrder = (id: string | undefined) =>
   useGet<Order>(['orders', 'one', id], `/orders/${id}`, undefined, { enabled: !!id })
 
-export const useCancelOrder = () => useApiMutation((id: string) => api.post<Order>(`/orders/${id}/cancel`), [['orders'], ['order-map'], ['order-map-private']], 'Order cancelled')
+export const useCancelOrder = () => useApiMutation((id: string) => api.post<Order>(`/orders/${id}/cancel`), [['orders'], ['order-map'], ['order-map-private'], ['products'], ['product'], ['collection'], ['collections']], 'Order cancelled')
 
 /** Starts a Paystack checkout. Redirect the browser to `authorizationUrl`. */
 export const startPayment = async (orderId: string): Promise<InitializedPayment> => {
@@ -40,7 +40,7 @@ export type StaffOrderStatus = 'processing' | 'shipped' | 'delivered' | 'cancell
 
 export const useUpdateOrderStatus = () =>
   useApiMutation(
-    (v: { id: string; status: StaffOrderStatus; note?: string }) =>
-      api.patch<Order>(`/orders/${v.id}/status`, { status: v.status, note: v.note }),
-    [['orders'], ['order-map'], ['order-map-private']],
+    (v: { id: string; status: StaffOrderStatus; note?: string; restock?: boolean }) =>
+      api.patch<Order>(`/orders/${v.id}/status`, { status: v.status, note: v.note, restock: v.restock }),
+    [['orders'], ['order-map'], ['order-map-private'], ['products'], ['product'], ['collection'], ['collections']],
   )

@@ -8,19 +8,19 @@ const { createHmac } = require('node:crypto')
 let ts; try { ts = require('typescript') } catch { ts = require(path.join(execFileSync('npm', ['root', '-g'], {encoding:'utf8'}).trim(),'typescript')) }
 const oldLoad = Module._load, oldTs = require.extensions['.ts'], oldFetch = global.fetch
 require.extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,file)
-const rows = { orders: new Map(), products: new Map([['p',{title:'Piece',collectionId:null,status:'active',stock:50,sizes:[],priceNgn:2500,imageUrls:[]}]]), collections:new Map() }
-let counter=0, messages=[], initCalls=0, failInit=false, txQueue=Promise.resolve(), provider=new Map()
+const rows = { orders: new Map(), products: new Map([['p',{title:'Piece',collectionId:null,status:'active',stock:50,sizes:[],priceNgn:2500,imageUrls:[]}]]), collections:new Map(), reservationGuards:new Map(), auditLogs:new Map(), jobState:new Map() }
+let counter=0, messages=[], initCalls=0, failInit=false, refunds=new Map(), refundCalls=0, txQueue=Promise.resolve(), provider=new Map()
 class Ref {
   constructor(group,id){this.group=group;this.id=id}
   async get(){const value=rows[this.group].get(this.id);return {id:this.id,ref:this,exists:value!==undefined,data:()=>value && structuredClone(value)}}
 }
 class Query {
-  constructor(group, filters=[]){this.group=group;this.filters=filters}
+  constructor(group, filters=[], max=Infinity){this.group=group;this.filters=filters;this.max=max}
   doc(id){return new Ref(this.group,id??`auto-${++counter}`)}
-  where(field,op,value){return new Query(this.group,[...this.filters,[field,op,value]])}
-  limit(){return this}
+  where(field,op,value){return new Query(this.group,[...this.filters,[field,op,value]],this.max)}
+  limit(n){return new Query(this.group,this.filters,n)}
   orderBy(){return this}
-  async get(){const docs=[];for(const [id,row] of rows[this.group])if(this.filters.every(([f,op,v])=>op==='=='?row[f]===v:op==='array-contains'?row[f]?.includes(v):false))docs.push(await this.doc(id).get());return {docs,empty:!docs.length}}
+  async get(){const docs=[];for(const [id,row] of rows[this.group])if(this.filters.every(([f,op,v])=>op==='=='?row[f]===v:op==='array-contains'?row[f]?.includes(v):false))docs.push(await this.doc(id).get());return {docs:docs.slice(0,this.max),empty:!docs.length}}
 }
 const fieldValue={serverTimestamp:()=>new Date().toISOString(),arrayUnion:(...values)=>({union:values})}
 const db={collection:g=>new Query(g),getAll:(...refs)=>Promise.all(refs.map(r=>r.get())),runTransaction(fn){const work=txQueue.then(async()=>{const writes=[];const result=await fn({get:r=>r.get(),getAll:(...refs)=>db.getAll(...refs),update:(r,p)=>writes.push([r,p]),set:(r,p)=>writes.push([r,p])});for(const [r,p] of writes){const old=rows[r.group].get(r.id)??{};const patch={};for(const [key,value] of Object.entries(p))patch[key]=value?.union?[...new Set([...(old[key]??[]),...value.union])]:value;rows[r.group].set(r.id,{...old,...patch})}return result});txQueue=work.catch(()=>{});return work}}
@@ -31,10 +31,13 @@ Module._load=function(request,parent,isMain){
   if(request.endsWith('/lib/logger'))return {logger:{warn(){},error(){}}}
   if(request.endsWith('/middleware/authorize'))return {can:()=>false}
   if(request.endsWith('/collections/collections.service'))return {archiveIfSoldOut:async()=>{}}
-  if(request.endsWith('/inbox/inbox.service'))return {sendMessage:async(uid,msg)=>messages.push({uid,...msg})}
+  if(request.endsWith('/inbox/inbox.service'))return {sendMessage:async(uid,msg)=>messages.push({uid,...msg}),enqueueMessage:(_tx,uid,msg)=>messages.push({uid,...msg})}
   return oldLoad.apply(this,arguments)
 }
 global.fetch=async(url,init)=>{
+  if(url.includes('/refund?reference=')){const r=refunds.get(decodeURIComponent(url.split('reference=')[1]));return {ok:true,json:async()=>({status:true,data:r?[r]:[]})}}
+  if(url.endsWith('/refund')){refundCalls++;const body=JSON.parse(init.body);const r={id:1,reference:body.reference,currency:body.currency,amount:body.amount,status:'pending'};refunds.set(r.reference,r);return {ok:true,json:async()=>({status:true,data:r})}}
+
   if(url.endsWith('/transaction/initialize')){
     initCalls++;const body=JSON.parse(init.body);assert.equal(body.amount,300000);assert.equal(body.currency,'NGN');assert.equal(body.callback_url,'https://client.invalid/checkout/complete');
     if(failInit){failInit=false;throw Error('offline')}
@@ -66,6 +69,18 @@ async function run(){
   provider.get(first.reference).status='success';await payments.handleWebhookEvent({event:'charge.success',data:provider.get(first.reference)});assert.equal(rows.products.get('p').stock,49);assert.deepEqual((await orders.getRaw(a.id)).duplicatePaymentReferences,[first.reference]);assert.equal((await payments.verify(first.reference,user)).paid,false)
   const b=await orders.createOrder(user,input);const third=await payments.initialize(b.id,user);provider.get(third.reference).status='success';provider.get(third.reference).amount=1;const mismatch=await payments.verify(third.reference,user);assert.equal(mismatch.paid,false);assert.equal(mismatch.order.status,'needs_attention');assert.equal((await payments.verify(third.reference,user)).paid,false);assert.equal(rows.products.get('p').stock,49);assert.equal(messages.length,2)
   const c=await orders.createOrder(user,input);failInit=true;await assert.rejects(payments.initialize(c.id,user),e=>e.code==='PAYMENT_PROVIDER_UNREACHABLE');assert.equal((await orders.getRaw(c.id)).paymentReference,null);const fourth=await payments.initialize(c.id,user);provider.get(fourth.reference).status='success';await payments.handleWebhookEvent({event:'charge.success',data:provider.get(fourth.reference)});assert.equal((await orders.getRaw(c.id)).status,'paid');assert.equal(rows.products.get('p').stock,48)
+  // Actual service concurrency: one last unit may be held by exactly one customer.
+  rows.products.set('last',{title:'Last',collectionId:null,status:'active',stock:1,sizes:[],priceNgn:2500,imageUrls:[]});
+  const lastInput={...input,items:[{productId:'last',quantity:1}]};
+  const race=await Promise.allSettled([orders.createOrder(user,lastInput),orders.createOrder(other,lastInput)]);
+  assert.equal(race.filter(x=>x.status==='fulfilled').length,1);assert.equal(rows.products.get('last').reservedStock,1);assert.equal(rows.products.get('last').stock,1);
+  const winning=race.find(x=>x.status==='fulfilled').value;const owner=winning.userId===user.uid?user:other;
+  await orders.cancelOwn(winning.id,owner);assert.equal(rows.products.get('last').reservedStock,0);
+  await assert.rejects(orders.createOrder(other,{...lastInput,items:[{productId:'last',quantity:1,expectedUnitPriceNgn:1}]}),e=>e.code==='PRICE_CHANGED');assert.equal(rows.products.get('last').reservedStock,0);
+  const staff={uid:'admin',role:'admin'};
+  const refund=await payments.requestRefund(c.id,staff,true);assert.equal(refund.refundStatus,'pending');assert.equal(refund.paymentStatus,'paid');assert.equal(rows.products.get('p').stock,48);
+  await payments.requestRefund(c.id,staff,true);assert.equal(refundCalls,1);
+  refunds.get(refund.refundReference).status='processed';await payments.reconcileRefund(refund);await payments.reconcileRefund(refund);assert.equal((await orders.getRaw(c.id)).paymentStatus,'refunded');assert.equal(rows.products.get('p').stock,49);
   const raw=Buffer.from('{"event":"charge.success"}');assert(payments.isValidSignature(raw,createHmac('sha512','test-secret').update(raw).digest('hex')));assert(!payments.isValidSignature(raw,'invalid'))
   console.log('Payment service scenarios passed: create, idempotency, ownership, concurrent initialization, retry, pending, callback, webhook-only, duplicate success, amount mismatch, provider failure, signature.')
 }

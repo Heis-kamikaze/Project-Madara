@@ -13,6 +13,7 @@ const router = Router();
 const dateTime = z.string().datetime({ offset: true });
 
 const listQuery = z.object({
+  publicOnly: z.enum(["true", "false"]).optional(),
   status: z.enum(['draft', 'active', 'archived', 'all']).optional(),
   releaseFrom: dateTime.optional(),
   releaseTo: dateTime.optional(),
@@ -26,15 +27,32 @@ router.get(
   validate({ query: listQuery }),
   asyncHandler(async (req, res) => {
     const filters = req.query as unknown as z.infer<typeof listQuery>;
-    ok(res, await collections.list(filters, can(req.user, 'collections:write')));
+    ok(res, await collections.list(filters, req.query.publicOnly !== 'true' && can(req.user, 'collections:write')));
   }),
 );
+
+router.get('/_page', authenticate, requirePermission('collections:write'),
+  validate({ query: z.object({ limit: z.coerce.number().int().min(1).max(100).default(50), cursor: z.string().optional() }) }),
+  asyncHandler(async (req, res) => {
+    const q = req.query as unknown as { limit: number; cursor?: string };
+    const page = await collections.listStaffPage(q.limit, q.cursor);
+    ok(res, page.items, { nextCursor: page.nextCursor });
+  }));
+router.get('/_trash', authenticate, requireRole('owner', 'admin'),
+  validate({ query: z.object({ limit: z.coerce.number().int().min(1).max(100).default(50), cursor: z.string().optional() }) }),
+  asyncHandler(async (req, res) => {
+    const q = req.query as unknown as { limit: number; cursor?: string };
+    const page = await collections.listTrash(q.limit, q.cursor);
+    ok(res, page.items, { nextCursor: page.nextCursor });
+  }));
+router.post('/:id/restore-deleted', authenticate, requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => ok(res, await collections.restoreDeleted(req.params.id, req.user!))));
 
 router.get(
   '/:idOrSlug',
   optionalAuth,
   asyncHandler(async (req, res) => {
-    ok(res, await collections.getWithPieces(req.params.idOrSlug, can(req.user, 'collections:write')));
+    ok(res, await collections.getWithPieces(req.params.idOrSlug, req.query.publicOnly !== 'true' && can(req.user, 'collections:write')));
   }),
 );
 
@@ -113,8 +131,7 @@ router.delete(
   authenticate,
   requireRole('owner', 'admin'),
   asyncHandler(async (req, res) => {
-    await collections.remove(req.params.id);
-    audit(req.user, 'collection.delete', 'collection', req.params.id);
+    await collections.remove(req.params.id, req.user!);
     ok(res, { deleted: true });
   }),
 );

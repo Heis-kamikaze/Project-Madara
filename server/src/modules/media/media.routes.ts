@@ -6,9 +6,9 @@ import { z } from 'zod';
 import { env } from '../../config/env';
 import { asyncHandler } from '../../lib/asyncHandler';
 import { audit } from '../../lib/audit';
-import { badRequest } from '../../lib/errors';
+import { badRequest, conflict } from '../../lib/errors';
 import { created, ok } from '../../lib/response';
-import { buildPublicId, deleteAsset, newAssetName, signUpload, uploadLocalFile } from '../../lib/storage';
+import { buildPublicId, newAssetName, signUpload, uploadLocalFile } from '../../lib/storage';
 import { authenticate } from '../../middleware/authenticate';
 import { requirePermission } from '../../middleware/authorize';
 import { strictLimiter } from '../../middleware/rateLimit';
@@ -108,9 +108,9 @@ router.delete(
   requirePermission('media:upload'),
   validate({ body: deleteBody }),
   asyncHandler(async (req, res) => {
-    const deleted = await deleteAsset(req.body.path);
-    audit(req.user, 'media.delete', 'media', req.body.path);
-    ok(res, { deleted });
+    // URLs can be retained in order snapshots, authenticity records and trash.
+    // Until an authoritative reference registry exists, fail closed rather than deleting shared media.
+    throw conflict('Direct media deletion is disabled. Use a reviewed offline cleanup after checking all references.', 'MEDIA_DELETE_REVIEW_REQUIRED');
   }),
 );
 

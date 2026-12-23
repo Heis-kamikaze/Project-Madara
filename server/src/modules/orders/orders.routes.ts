@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../../lib/asyncHandler';
-import { audit } from '../../lib/audit';
+import * as payments from '../payments/payments.service';
 import { created, ok } from '../../lib/response';
 import { authenticate } from '../../middleware/authenticate';
 import { requirePermission } from '../../middleware/authorize';
@@ -15,6 +15,8 @@ function publicOrder(order: Order) {
   delete result.paymentAuthorizationUrl;
   delete result.paymentAccessCode;
   delete result.requestFingerprint;
+  const internal = result as unknown as Record<string, unknown>;
+  for (const key of ['refundNote', 'refundNextCheckAt', 'refundId', 'productIds', 'collectionIds']) delete internal[key];
   return result;
 }
 
@@ -32,6 +34,7 @@ const createBody = z
           .object({
             productId: z.string().min(1),
             quantity: z.number().int().min(1).max(10),
+            expectedUnitPriceNgn: z.number().int().min(0).max(100_000_000).optional(),
             size: z.string().trim().min(1).max(20).optional(),
           })
           .strict(),
@@ -99,6 +102,7 @@ const statusBody = z
   .object({
     status: z.enum(['processing', 'shipped', 'delivered', 'cancelled', 'refunded']),
     note: z.string().trim().max(500).optional(),
+    restock: z.boolean().optional(),
   })
   .strict();
 
@@ -107,8 +111,9 @@ router.patch(
   requirePermission('orders:write'),
   validate({ params: idParams, body: statusBody }),
   asyncHandler(async (req, res) => {
-    const order = await orders.updateStatus(req.params.id, req.body.status, req.body.note);
-    audit(req.user, 'order.status', 'order', order.id, { status: req.body.status });
+    const order = req.body.status === 'refunded'
+      ? await payments.requestRefund(req.params.id, req.user!, req.body.restock === true, req.body.note)
+      : await orders.updateStatus(req.params.id, req.body.status, req.body.note, req.user!);
     ok(res, publicOrder(order));
   }),
 );

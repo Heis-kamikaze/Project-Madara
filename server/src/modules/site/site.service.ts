@@ -41,7 +41,7 @@ export async function updateLanding(patch: Partial<LandingConfig>): Promise<Land
   await db.runTransaction(async tx => {
     if (patch.featuredCollectionId !== undefined && patch.featuredCollectionId !== null) {
       const collection = await tx.get(db.collection('collections').doc(patch.featuredCollectionId));
-      if (!collection.exists) throw badRequest('Featured collection no longer exists', undefined, 'UNKNOWN_COLLECTION');
+      if (!collection.exists || collection.data()?.deletedAt) throw badRequest('Featured collection no longer exists', undefined, 'UNKNOWN_COLLECTION');
     }
     tx.set(doc, { ...patch, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   });

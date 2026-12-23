@@ -52,6 +52,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     notify('info', 'Piece removed from your bag')
   }, [])
 
+  const replace = useCallback((next: CartItem[]) => setItems(next), [])
   const clear = useCallback(() => setItems([]), [])
 
   const value = useMemo<CartState>(
@@ -63,8 +64,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setQuantity,
       remove,
       clear,
+      replace,
     }),
-    [items, add, setQuantity, remove, clear],
+    [items, add, setQuantity, remove, clear, replace],
   )
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>

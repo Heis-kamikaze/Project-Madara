@@ -12,6 +12,7 @@ const router = Router();
 const dateTime = z.string().datetime({ offset: true });
 
 const listQuery = z.object({
+  publicOnly: z.enum(["true", "false"]).optional(),
   collectionId: z.string().min(1).optional(),
   status: z.enum(['draft', 'active', 'sold_out', 'archived', 'all']).optional(),
   minPrice: z.coerce.number().int().min(0).optional(),
@@ -30,14 +31,31 @@ router.get(
   validate({ query: listQuery }),
   asyncHandler(async (req, res) => {
     const filters = req.query as unknown as z.infer<typeof listQuery>;
-    ok(res, await products.list(filters, can(req.user, 'products:write')));
+    ok(res, await products.list(filters, req.query.publicOnly !== 'true' && can(req.user, 'products:write')));
   }),
 );
+
+router.get('/_page', authenticate, requirePermission('products:write'),
+  validate({ query: z.object({ limit: z.coerce.number().int().min(1).max(100).default(50), cursor: z.string().optional(), collectionId: z.string().min(1).optional() }) }),
+  asyncHandler(async (req, res) => {
+    const q = req.query as unknown as { limit: number; cursor?: string; collectionId?: string };
+    const page = await products.listStaffPage(q.limit, q.cursor, q.collectionId);
+    ok(res, page.items, { nextCursor: page.nextCursor });
+  }));
+router.get('/_trash', authenticate, requireRole('owner', 'admin'),
+  validate({ query: z.object({ limit: z.coerce.number().int().min(1).max(100).default(50), cursor: z.string().optional() }) }),
+  asyncHandler(async (req, res) => {
+    const q = req.query as unknown as { limit: number; cursor?: string };
+    const page = await products.listTrash(q.limit, q.cursor);
+    ok(res, page.items, { nextCursor: page.nextCursor });
+  }));
+router.post('/:id/restore-deleted', authenticate, requireRole('owner', 'admin'),
+  asyncHandler(async (req, res) => ok(res, await products.restoreDeleted(req.params.id, req.user!))));
 
 router.get(
   '/:idOrSlug',
   optionalAuth,
-  asyncHandler(async (req, res) => ok(res, await products.get(req.params.idOrSlug, can(req.user, 'products:write')))),
+  asyncHandler(async (req, res) => ok(res, await products.get(req.params.idOrSlug, req.query.publicOnly !== 'true' && can(req.user, 'products:write')))),
 );
 
 // ── Staff ─────────────────────────────────────────────────────────────
@@ -90,7 +108,7 @@ router.patch(
   requirePermission('products:write'),
   validate({ params: idParams, body: updateBody }),
   asyncHandler(async (req, res) => {
-    const p = await products.update(req.params.id, req.body);
+    const p = await products.update(req.params.id, req.body, req.user!);
     audit(req.user, 'product.update', 'product', p.id);
     ok(res, p);
   }),
@@ -101,8 +119,7 @@ router.delete(
   authenticate,
   requireRole('owner', 'admin'),
   asyncHandler(async (req, res) => {
-    await products.remove(req.params.id);
-    audit(req.user, 'product.delete', 'product', req.params.id);
+    await products.remove(req.params.id, req.user!);
     ok(res, { deleted: true });
   }),
 );

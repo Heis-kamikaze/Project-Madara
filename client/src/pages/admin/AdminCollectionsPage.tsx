@@ -1,9 +1,11 @@
+import LoadMore from '../../components/ui/LoadMore'
+import CatalogTrash from '../../components/ui/CatalogTrash'
 import { useAuth } from '../../auth/useAuth'
 import '../../styles/admin-actions.css'
 import { DeleteAction } from '../../components/ui/AdminRecord'
 import { atelierConfirm } from '../../lib/atelierConfirm'
 import { Link } from 'react-router-dom'
-import { useArchiveCollection, useCollections, useDeleteCollection, usePublishCollection, useUpdateCollection } from '../../api/collections'
+import { useArchiveCollection, useStaffCollections, useDeleteCollection, usePublishCollection, useUpdateCollection } from '../../api/collections'
 import ErrorMessage from '../../components/ui/ErrorMessage'
 import { TableSkeletonRows } from '../../components/ui/Loading'
 import StatusBadge from '../../components/ui/StatusBadge'
@@ -12,7 +14,8 @@ import { formatDate } from '../../lib/format'
 
 export default function AdminCollectionsPage() {
   usePageTitle('Collections · Admin')
-  const { data, isLoading, error } = useCollections({ status: 'all', sort: 'created', order: 'desc' })
+  const page = useStaffCollections()
+  const { items: data, isLoading, error } = page
   const publish = usePublishCollection()
   const archive = useArchiveCollection()
   const remove = useDeleteCollection()
@@ -76,7 +79,7 @@ export default function AdminCollectionsPage() {
                     }}>Restore</button>
                   )
                 ) : null}
-                {canDelete && <DeleteAction name={c.title} pending={pending} onDelete={()=>remove.mutate(c.id)} detail="Permanently removes an empty collection without order history. Move or delete its pieces first. If featured, the landing selection is cleared. This cannot be undone."/>}
+                {canDelete && <DeleteAction name={c.title} pending={pending} onDelete={()=>remove.mutate(c.id)} detail="Moves this record to Recently deleted. Existing records and media are retained. Active reservations, authenticity codes or linked pieces may prevent deletion."/>}
               </div></td>
             </tr>
           ))}
@@ -84,6 +87,8 @@ export default function AdminCollectionsPage() {
       </table>
       {!isLoading && !error && data?.length === 0 && <p className="admin-empty">No collections found.</p>}
       </div>
+      <LoadMore hasNextPage={!!page.hasNextPage} isFetchingNextPage={page.isFetchingNextPage} onClick={() => void page.fetchNextPage()} />
+      {canDelete && <CatalogTrash entity="collections" />}
     </div>
   )
 }

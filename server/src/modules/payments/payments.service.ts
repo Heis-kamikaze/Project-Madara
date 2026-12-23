@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'crypto';
+import { db } from '../../config/firebase';
 import { env } from '../../config/env';
 import { AppError, badRequest, conflict, forbidden } from '../../lib/errors';
 import { randomCode } from '../../lib/ids';
@@ -153,4 +154,69 @@ export async function handleWebhookEvent(event: PaystackEvent): Promise<void> {
     return;
   }
   await orders.markPaid(order.id, { reference, amountKobo: amount, currency });
+}
+
+
+interface ProviderRefund { id: number; reference: string; amount: number; currency: string; status: string }
+/** Lookup before creating and use the same provider reference even after a network timeout. */
+export async function reconcileRefund(order: Order): Promise<Order> {
+  if (!order.refundReference || !order.paymentReference || order.paymentStatus === 'refunded') return order;
+  const reference = order.refundReference;
+  const lookup = async () => (await paystack<ProviderRefund[]>(`/refund?reference=${encodeURIComponent(reference)}`)).find(r => r.reference === reference);
+  let result = await lookup();
+  if (!result && order.refundStatus === 'requested') {
+    try {
+      result = await paystack<ProviderRefund>('/refund', { method: 'POST', body: { transaction: order.paymentReference, reference, amount: order.paidAmountKobo, currency: 'NGN' } });
+    } catch (error) {
+      result = await lookup();
+      if (!result) throw error;
+    }
+  }
+  if (!result) throw new AppError(502, 'REFUND_NOT_FOUND', 'The refund could not yet be found at Paystack.');
+  return orders.applyRefund(order.id, result);
+}
+
+export async function requestRefund(id: string, actor: AuthUser, restock: boolean, note?: string): Promise<Order> {
+  const order = await orders.claimRefund(id, actor, restock, note);
+  try { return await reconcileRefund(order); }
+  catch (err) { logger.warn(`Refund ${order.refundReference} requires reconciliation`, err); return orders.getRaw(id); }
+}
+
+export async function reconcilePendingRefunds() {
+  const pending = await orders.dueRefunds();
+  let failures = 0, checked = 0;
+  const deadline = Date.now() + 20_000;
+  for (const order of pending) {
+    if (Date.now() >= deadline) break;
+    checked++;
+    try { await reconcileRefund(order); }
+    catch (err) { failures++; logger.warn(`Refund reconciliation failed for ${order.id}`, err); await orders.deferRefund(order.id); }
+  }
+  return { checked, failures };
+}
+
+export async function reconcilePendingPayments() {
+  const checkpoint = db.collection('jobState').doc('pendingPayments');
+  const cursor = (await checkpoint.get()).data()?.cursor as string | undefined;
+  const page = await orders.pendingPaymentPage(cursor || undefined);
+  let checked = 0, failures = 0, last: string | null = null, capped = false;
+  const deadline = Date.now() + 35_000;
+  for (const order of page.items) {
+    if (Date.now() >= deadline) { capped = true; break; }
+    last = order.id;
+    if (!order.paymentReference) continue;
+    if (order.paymentInitStartedAt) {
+      if (Date.now() - order.paymentInitStartedAt > 120_000 && !order.paymentAuthorizationUrl) await orders.releasePaymentInitialization(order.id, order.paymentReference);
+      continue;
+    }
+    try {
+      const tx = await paystack<PaystackTransaction>(`/transaction/verify/${encodeURIComponent(order.paymentReference)}`);
+      if (tx.reference !== order.paymentReference || !Number.isSafeInteger(tx.amount) || typeof tx.currency !== 'string') throw Error('Invalid payment verification response');
+      if (tx.status === 'success') await orders.markPaid(order.id, { reference: tx.reference, amountKobo: tx.amount, currency: tx.currency });
+      else await orders.recordPaymentStatus(order.id, tx.reference, tx.status);
+      checked++;
+    } catch (err) { failures++; logger.warn(`Payment reconciliation failed for ${order.id}`, err); }
+  }
+  await checkpoint.set({ cursor: capped ? last : page.nextCursor });
+  return { checked, failures };
 }

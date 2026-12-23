@@ -1,9 +1,11 @@
 import type { DocumentSnapshot } from 'firebase-admin/firestore';
 import { FieldValue, db } from '../../config/firebase';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors';
-import { compareValues, snapToObject, toTimestamp } from '../../lib/firestore';
+import { paginate, compareValues, snapToObject, toTimestamp } from '../../lib/firestore';
 import { assertNoOrderReferences } from '../../lib/catalogDeletion';
-import { uniqueSlug } from '../../lib/slug';
+import { auditInTransaction } from '../../lib/audit';
+import type { AuthUser } from '../../types/express';
+import { claimSlug } from '../../lib/slug';
 import type { Collection, Product, ProductStatus } from '../../types/models';
 import { availabilityOf, isOrderable } from '../collections/collections.service';
 
@@ -37,10 +39,10 @@ async function decorate(items: Product[], staff: boolean): Promise<ProductView[]
   const out: ProductView[] = [];
   for (const p of items) {
     const c = p.collectionId ? cols.get(p.collectionId) ?? null : null;
-    if (!staff && p.collectionId && (!c || c.status === 'draft')) continue;
+    if (p.deletedAt || (!staff && p.collectionId && (!c || c.deletedAt || c.status === 'draft'))) continue;
     out.push({
       ...p,
-      orderable: p.status === 'active' && p.stock > 0 && (c ? isOrderable(c) : true),
+      orderable: p.status === 'active' && p.stock - (p.reservedStock ?? 0) > 0 && (c ? isOrderable(c) : true),
       collection: c ? { id: c.id, title: c.title, slug: c.slug, status: c.status, availability: availabilityOf(c) } : null,
     });
   }
@@ -110,7 +112,7 @@ export async function getRaw(idOrSlug: string): Promise<Product> {
 
 export async function get(idOrSlug: string, staff: boolean): Promise<ProductView> {
   const p = await getRaw(idOrSlug);
-  if (p.status === 'draft' && !staff) throw notFound('Piece not found');
+  if (p.deletedAt || (p.status === 'draft' && !staff)) throw notFound('Piece not found');
   const [view] = await decorate([p], staff);
   if (!view) throw notFound('Piece not found');
   return view;
@@ -138,12 +140,15 @@ function normalizeStatus(status: ProductStatus, stock: number): ProductStatus {
 }
 
 export async function create(input: ProductInput, actorUid: string): Promise<ProductView> {
-  const slug = await uniqueSlug(products, input.slug ?? input.title);
+
   const ref = products.doc();
   await db.runTransaction(async tx => {
-    if (input.collectionId && !(await tx.get(collections.doc(input.collectionId))).exists) {
+    const parent = input.collectionId ? await tx.get(collections.doc(input.collectionId)) : null;
+    if (parent && (!parent.exists || parent.data()?.deletedAt)) {
       throw badRequest('collectionId does not match any collection', undefined, 'UNKNOWN_COLLECTION');
     }
+    const { slug, lock } = await claimSlug(tx, products, input.slug ?? input.title, ref.id);
+    tx.set(lock, { ownerId: ref.id });
     tx.create(ref, {
       collectionId: input.collectionId,
       slug,
@@ -167,19 +172,19 @@ export async function create(input: ProductInput, actorUid: string): Promise<Pro
   return get(ref.id, true);
 }
 
-export async function update(id: string, patch: Partial<ProductInput>): Promise<ProductView> {
+export async function update(id: string, patch: Partial<ProductInput>, actor?: AuthUser): Promise<ProductView> {
   const ref = products.doc(id);
-  const slug = patch.slug !== undefined ? await uniqueSlug(products, patch.slug, id) : undefined;
+
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
-    if (!snap.exists) throw notFound('Piece not found');
+    if (!snap.exists || snap.data()?.deletedAt) throw notFound('Piece not found');
     const current = snapToObject<Product>(snap);
     const collectionId = patch.collectionId !== undefined ? patch.collectionId : current.collectionId;
     const restoring = current.status === 'archived' && patch.status === 'active';
     if (current.status !== 'draft' && patch.status === 'draft') throw conflict('Published pieces cannot be returned to draft. Archive them instead.', 'INVALID_STATE');
     if (collectionId && (patch.collectionId !== undefined || restoring)) {
       const parent = await tx.get(collections.doc(collectionId));
-      if (!parent.exists) throw badRequest('collectionId does not match any collection', undefined, 'UNKNOWN_COLLECTION');
+      if (!parent.exists || parent.data()?.deletedAt) throw badRequest('collectionId does not match any collection', undefined, 'UNKNOWN_COLLECTION');
       if (restoring) {
         const c = snapToObject<Collection>(parent);
         if (c.status !== 'active' || availabilityOf(c) === 'ended') throw conflict('Restore or reopen the parent collection first, or move the piece to an available collection.', 'COLLECTION_UNAVAILABLE');
@@ -190,27 +195,65 @@ export async function update(id: string, patch: Partial<ProductInput>): Promise<
       if (patch[k] !== undefined) next[k] = patch[k];
     };
     (['collectionId', 'title', 'story', 'priceNgn', 'colorName', 'colorHex', 'sizes', 'imageUrls', 'stock'] as const).forEach(assign);
-    if (slug !== undefined) next.slug = slug;
+
     if (patch.releaseAt !== undefined) next.releaseAt = toTimestamp(patch.releaseAt);
     const stock = patch.stock ?? current.stock;
+    if (stock < (current.reservedStock ?? 0)) throw conflict('Stock cannot be reduced below the reserved quantity.', 'STOCK_RESERVED');
+    if (patch.slug !== undefined) {
+      const { slug, lock } = await claimSlug(tx, products, patch.slug, id);
+      next.slug = slug; tx.set(lock, { ownerId: id });
+    }
     const status = normalizeStatus((patch.status ?? current.status) as ProductStatus, stock);
     next.status = status;
     // An independent archive must not be resurrected by a later collection restore.
     // An ordinary edit to an already archived piece preserves existing provenance.
     if (status !== 'archived' || current.status !== 'archived' || collectionId !== current.collectionId) next.archivedByCollectionId = null;
     tx.update(ref, next);
+    if (patch.stock !== undefined && patch.stock !== current.stock) auditInTransaction(tx, actor, 'product.stock.adjust', 'product', id, { from: current.stock, to: stock, reserved: current.reservedStock ?? 0 });
   });
   return get(id, true);
 }
 
-export async function remove(id: string): Promise<void> {
+export async function remove(id: string, actor?: AuthUser): Promise<void> {
   const ref = products.doc(id);
   await db.runTransaction(async tx => {
     const snap = await tx.get(ref);
-    if (!snap.exists) throw notFound('Piece not found');
+    if (!snap.exists || snap.data()?.deletedAt) throw notFound('Piece not found');
+    if ((snap.data()?.reservedStock ?? 0) > 0) throw conflict('This piece has active reservations. Wait for payment or cancellation.', 'STOCK_RESERVED');
     const codes = await tx.get(db.collection('authenticityCodes').where('productId', '==', id).limit(1));
-    if (!codes.empty) throw conflict('This piece has authenticity codes. Archive it instead to keep verification and closet records valid.', 'PRODUCT_HAS_AUTHENTICITY');
+    if (!codes.empty) throw conflict('This piece has authenticity codes. Archive it instead.', 'PRODUCT_HAS_AUTHENTICITY');
     await assertNoOrderReferences(tx, 'productId', id);
-    tx.delete(ref);
+    tx.update(ref, { previousStatus: snap.data()!.status, status: 'deleted', deletedAt: FieldValue.serverTimestamp(), deletedBy: actor?.uid ?? null, updatedAt: FieldValue.serverTimestamp() });
+    auditInTransaction(tx, actor, 'product.delete', 'product', id);
   });
+}
+
+export async function restoreDeleted(id: string, actor: AuthUser): Promise<ProductView> {
+  const ref = products.doc(id);
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || !snap.data()?.deletedAt) throw notFound('Deleted piece not found');
+    const data = snap.data()!;
+    if (data.collectionId) {
+      const parent = await tx.get(collections.doc(data.collectionId));
+      if (!parent.exists || parent.data()?.deletedAt) throw conflict('Restore the parent collection first.', 'COLLECTION_UNAVAILABLE');
+    }
+    // Published records restore as archived, never silently reopen sales.
+    tx.update(ref, { status: data.previousStatus === 'draft' ? 'draft' : 'archived', deletedAt: null, deletedBy: null, archivedByCollectionId: null, updatedAt: FieldValue.serverTimestamp() });
+    auditInTransaction(tx, actor, 'product.restore', 'product', id);
+  });
+  return get(id, true);
+}
+
+export async function listTrash(limit = 100, cursor?: string) {
+  const page = await paginate<Product>(products.where('status', '==', 'deleted').orderBy('deletedAt', 'desc'), products, limit, cursor);
+  return page;
+}
+
+/** Staff catalogue page: indexed status/collection filters and stable created-date cursor. */
+export async function listStaffPage(limit: number, cursor?: string, collectionId?: string) {
+  let query = products.where('status', 'in', ['draft','active','sold_out','archived']);
+  if (collectionId) query = query.where('collectionId', '==', collectionId);
+  const page = await paginate<Product>(query.orderBy('createdAt', 'desc'), products, limit, cursor);
+  return { items: await decorate(page.items, true), nextCursor: page.nextCursor };
 }

@@ -6,7 +6,7 @@ export const useInbox = () => useGetEnvelope<InboxMessage[]>(['inbox', 'list'], 
 
 /** Poll the unread badge once a minute while signed in. */
 export const useUnreadCount = (enabled: boolean) =>
-  useGet<{ unread: number }>(['inbox', 'unread'], '/inbox/unread-count', undefined, { enabled, refetchInterval: 60_000 })
+  useGet<{ unread: number }>(['inbox', 'unread'], '/inbox/unread-count', undefined, { enabled, refetchInterval: 60_000, refetchIntervalInBackground: false, refetchOnWindowFocus: true })
 
 export const useMarkRead = () => useApiMutation((id: string) => api.patch<{ read: boolean }>(`/inbox/${id}/read`, {}), [['inbox']], false)
 export const useMarkAllRead = () => useApiMutation(() => api.post<{ updated: number }>('/inbox/read-all'), [['inbox']], false)

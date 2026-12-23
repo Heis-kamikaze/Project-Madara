@@ -1,3 +1,4 @@
+import { auditInTransaction } from '../../lib/audit';
 import { FieldValue, adminAuth, db } from '../../config/firebase';
 import { type Role, isRole } from '../../config/permissions';
 import { conflict, forbidden, notFound } from '../../lib/errors';
@@ -79,6 +80,8 @@ export async function setRole(actor: AuthUser, targetUid: string, role: Role): P
   }
   if (currentRole === role) throw conflict(`User already has the ${role} role`, 'ROLE_UNCHANGED');
 
+  // Auth and Firestore are separate systems: persist an intent before the external mutation.
+  await db.runTransaction(async tx => auditInTransaction(tx, actor, 'user.role.request', 'user', targetUid, { from: currentRole, to: role }));
   await adminAuth.setCustomUserClaims(targetUid, { ...(target.customClaims ?? {}), role });
   const ref = users.doc(targetUid);
   await db.runTransaction(async (tx) => {
@@ -89,6 +92,7 @@ export async function setRole(actor: AuthUser, targetUid: string, role: Role): P
       ...(!profile.data()?.createdAt ? { createdAt: FieldValue.serverTimestamp() } : {}),
       updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
+    auditInTransaction(tx, actor, 'user.role.set', 'user', targetUid, { from: currentRole, to: role });
   });
   return snapToObject<UserProfile>(await users.doc(targetUid).get());
 }

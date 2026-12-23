@@ -32,7 +32,7 @@ export async function createCode(input: NewCode): Promise<AuthenticityCode> {
     const ref = codes.doc(code);
     try {
       await db.runTransaction(async tx => {
-        if (input.productId && !(await tx.get(products.doc(input.productId))).exists) throw notFound('Piece not found');
+        if (input.productId) { const product = await tx.get(products.doc(input.productId)); if (!product.exists || product.data()?.deletedAt) throw notFound('Piece not found'); }
         tx.create(ref, {
           code,
           productId: input.productId ?? null,
@@ -71,7 +71,7 @@ export async function createCode(input: NewCode): Promise<AuthenticityCode> {
 /** Staff: a batch of codes for a standard collection piece, ready to print on packaging. */
 export async function generateForProduct(productId: string, quantity: number): Promise<AuthenticityCode[]> {
   const snap = await products.doc(productId).get();
-  if (!snap.exists) throw notFound('Piece not found');
+  if (!snap.exists || snap.data()?.deletedAt) throw notFound('Piece not found');
   const p = snapToObject<Product>(snap);
   const out: AuthenticityCode[] = [];
   for (let i = 0; i < quantity; i += 1) {

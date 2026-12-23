@@ -86,7 +86,6 @@ router.patch(
   validate({ body: roleBody }),
   asyncHandler(async (req, res) => {
     const profile = await users.setRole(req.user!, req.params.uid, req.body.role);
-    audit(req.user, 'user.role.set', 'user', req.params.uid, { role: req.body.role });
     ok(res, profile);
   }),
 );

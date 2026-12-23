@@ -1,3 +1,4 @@
+import type { Transaction } from "firebase-admin/firestore";
 import { createHash } from 'crypto';
 import { FieldValue, Timestamp, db } from '../../config/firebase';
 import { env } from '../../config/env';
@@ -9,6 +10,7 @@ import type { AuthUser } from '../../types/express';
 import type { Address, Collection, Order, OrderItem, OrderStatus, Product } from '../../types/models';
 import { can } from '../../middleware/authorize';
 import * as collectionsService from '../collections/collections.service';
+import { auditInTransaction } from "../../lib/audit";
 import * as inbox from '../inbox/inbox.service';
 
 const orders = db.collection('orders');
@@ -17,7 +19,7 @@ const collections = db.collection('collections');
 
 export interface CreateOrderInput {
   requestId?: string;
-  items: { productId: string; quantity: number; size?: string }[];
+  items: { productId: string; quantity: number; size?: string; expectedUnitPriceNgn?: number }[];
   shippingAddress: Address;
   notes?: string;
 }
@@ -28,10 +30,22 @@ function quantities(items: Pick<OrderItem, 'productId' | 'quantity'>[]): Map<str
   return map;
 }
 
+function available(p: Product): number { return p.stock - (p.reservedStock ?? 0); }
+
+async function releaseReservation(tx: Transaction, order: Order): Promise<void> {
+  if (!order.reservationActive) return;
+  const qty = quantities(order.items);
+  const snaps = await tx.getAll(...[...qty.keys()].map(id => products.doc(id)));
+  for (const snap of snaps) {
+    if (!snap.exists || (snap.data()?.reservedStock ?? 0) < qty.get(snap.id)!) throw conflict('Inventory reservation is inconsistent; contact support.', 'RESERVATION_INCONSISTENT');
+  }
+  for (const snap of snaps) tx.update(snap.ref, { reservedStock: snap.data()!.reservedStock - qty.get(snap.id)!, updatedAt: FieldValue.serverTimestamp() });
+}
+
 /**
  * Creates an order in `pending_payment`. Prices, names and availability are always
  * read from the database — the client only says WHICH pieces and HOW MANY.
- * Stock is checked here but only deducted once payment is confirmed.
+ * Available stock is reserved atomically; physical stock is deducted on payment.
  */
 export async function createOrder(user: AuthUser, input: CreateOrderInput): Promise<Order> {
   const { requestId, ...body } = input;
@@ -43,6 +57,10 @@ export async function createOrder(user: AuthUser, input: CreateOrderInput): Prom
       if (existing.data()?.requestFingerprint !== fingerprint) throw conflict('Order request was already used for different details', 'IDEMPOTENCY_CONFLICT');
       return;
     }
+    const holdGuard = db.collection('reservationGuards').doc(user.uid);
+    await tx.get(holdGuard);
+    const pending = await tx.get(orders.where('userId', '==', user.uid).where('status', '==', 'pending_payment').limit(3));
+    if (pending.docs.length >= 3) throw conflict('You have three unpaid orders. Pay or cancel an existing order before placing another.', 'TOO_MANY_UNPAID_ORDERS');
     const qty = quantities(input.items);
     const productIds = [...qty.keys()];
 
@@ -65,11 +83,11 @@ export async function createOrder(user: AuthUser, input: CreateOrderInput): Prom
 
     for (const [productId, wanted] of qty) {
       const p = productById.get(productId)!;
-      if (p.status === 'draft') throw notFound(`Piece not found: ${productId}`, 'PRODUCT_NOT_FOUND');
+      if (p.deletedAt || p.status === 'draft') throw notFound(`Piece not found: ${productId}`, 'PRODUCT_NOT_FOUND');
 
       if (p.collectionId) {
         const c = collectionById.get(p.collectionId);
-        if (!c || c.status === 'draft') throw notFound(`Piece not found: ${productId}`, 'PRODUCT_NOT_FOUND');
+        if (!c || c.deletedAt || c.status === 'draft') throw notFound(`Piece not found: ${productId}`, 'PRODUCT_NOT_FOUND');
         if (!collectionsService.isOrderable(c)) {
           if (c.status === 'active' && collectionsService.availabilityOf(c) === 'upcoming') {
             throw conflict(`"${c.title}" is not open for orders yet.`, 'COLLECTION_NOT_LIVE', { collectionId: c.id });
@@ -84,13 +102,14 @@ export async function createOrder(user: AuthUser, input: CreateOrderInput): Prom
 
       if (p.status === 'sold_out' || p.stock <= 0) throw conflict(`"${p.title}" is sold out.`, 'SOLD_OUT', { productId });
       if (p.status !== 'active') throw conflict(`"${p.title}" is not available.`, 'PRODUCT_UNAVAILABLE', { productId });
-      if (wanted > p.stock) {
-        throw conflict(`Only ${p.stock} of "${p.title}" left.`, 'INSUFFICIENT_STOCK', { productId, available: p.stock });
+      if (wanted > available(p)) {
+        throw conflict(`Only ${available(p)} of "${p.title}" left.`, 'INSUFFICIENT_STOCK', { productId, available: available(p) });
       }
     }
 
     const items: OrderItem[] = input.items.map((line) => {
       const p = productById.get(line.productId)!;
+      if (line.expectedUnitPriceNgn !== undefined && line.expectedUnitPriceNgn !== p.priceNgn) throw conflict(`The price of "${p.title}" changed. Refresh your bag before placing the order.`, 'PRICE_CHANGED', { productId: p.id, priceNgn: p.priceNgn });
       if (p.sizes.length > 0) {
         if (!line.size || !p.sizes.includes(line.size)) {
           throw conflict(`Choose a size for "${p.title}": ${p.sizes.join(', ')}`, 'SIZE_REQUIRED', { productId: p.id, sizes: p.sizes });
@@ -132,7 +151,10 @@ export async function createOrder(user: AuthUser, input: CreateOrderInput): Prom
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     };
-    tx.set(ref, newOrder);
+    for (const [id, wanted] of qty) tx.update(products.doc(id), { reservedStock: (productById.get(id)!.reservedStock ?? 0) + wanted, updatedAt: FieldValue.serverTimestamp() });
+    tx.set(holdGuard, { updatedAt: FieldValue.serverTimestamp() });
+    tx.set(ref, { ...newOrder, reservationActive: true, reservationExpiresAt: Date.now() + (env.RESERVATION_MINUTES ?? 30) * 60000,
+      productIds, collectionIds });
   });
   return snapToObject<Order>(await ref.get());
 }
@@ -166,6 +188,22 @@ export async function claimPayment(id: string, expectedReference: string | null,
     const order = snapToObject<Order>(snap);
     if (order.status !== 'pending_payment' || order.paymentStatus !== 'unpaid' || order.paymentReference !== expectedReference) {
       throw conflict('The payment state changed. Refresh the order before trying again.', 'PAYMENT_STATE_CHANGED');
+    }
+    if (!order.reservationActive) {
+      // Legacy pending orders must reserve before receiving a new checkout URL.
+      const qty = quantities(order.items);
+      const snaps = await tx.getAll(...[...qty.keys()].map(pid => products.doc(pid)));
+      for (const snap of snaps) {
+        const p = snapToObject<Product>(snap);
+        if (!snap.exists || p.deletedAt || p.status !== 'active' || available(p) < qty.get(snap.id)!) throw conflict('Stock is no longer available. Create a new order.', 'INSUFFICIENT_STOCK');
+      }
+      const parentIds = [...new Set(snaps.map(s => s.data()?.collectionId).filter((x): x is string => !!x))];
+      const parents = parentIds.length ? await tx.getAll(...parentIds.map(cid => collections.doc(cid))) : [];
+      if (parents.some(s => !s.exists || !collectionsService.isOrderable(snapToObject<Collection>(s)))) throw conflict('Collection is no longer available.', 'COLLECTION_ARCHIVED');
+      for (const snap of snaps) tx.update(snap.ref, { reservedStock: (snap.data()?.reservedStock ?? 0) + qty.get(snap.id)! });
+      tx.update(ref, { reservationActive: true, reservationExpiresAt: Date.now() + (env.RESERVATION_MINUTES ?? 30) * 60000 });
+    } else if ((order.reservationExpiresAt ?? 0) <= Date.now()) {
+      throw conflict('Your reservation expired. Cancel this order and create a new one.', 'RESERVATION_EXPIRED');
     }
     const history = [reference, ...(expectedReference ? [expectedReference] : [])];
     tx.update(ref, { paymentReference: reference, paymentReferences: FieldValue.arrayUnion(...history),
@@ -233,7 +271,8 @@ export async function cancelOwn(id: string, user: AuthUser): Promise<Order> {
     if (order.paymentReference && !['failed', 'abandoned'].includes(order.paymentProviderStatus ?? '')) {
       throw conflict('Check the payment status before cancelling this order.', 'PAYMENT_IN_PROGRESS');
     }
-    tx.update(ref, { status: 'cancelled', cancelReason: 'customer', updatedAt: FieldValue.serverTimestamp() });
+    await releaseReservation(tx, order);
+    tx.update(ref, { reservationActive: false, status: 'cancelled', cancelReason: 'customer', updatedAt: FieldValue.serverTimestamp() });
   });
   return getRaw(id);
 }
@@ -281,7 +320,7 @@ export async function markPaid(
       for (const s of productSnaps) {
         const wanted = qty.get(s.id) ?? 0;
         const p = s.exists ? snapToObject<Product>(s) : null;
-        if (!p || p.stock < wanted || (p.status !== 'active' && p.status !== 'sold_out' && p.status !== 'archived')) {
+        if (!p || p.deletedAt || (order.reservationActive ? p.stock < wanted || (p.reservedStock ?? 0) < wanted : available(p) < wanted) || (p.status !== 'active' && p.status !== 'sold_out' && p.status !== 'archived')) {
           problem = 'stock_conflict';
           break;
         }
@@ -294,12 +333,21 @@ export async function markPaid(
       paymentInitStartedAt: null,
       paymentReference: payment.reference,
       paidAmountKobo: payment.amountKobo,
+      paidCurrency: payment.currency,
       paidAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     };
 
     if (problem) {
-      tx.update(orderRef, { ...base, status: 'needs_attention', attentionReason: problem, stockDeducted: false });
+      // Release only this order's reservation; never borrow stock reserved for other buyers.
+      if (order.reservationActive) {
+        for (const s of productSnaps) {
+          if (!s.exists || (s.data()?.reservedStock ?? 0) < qty.get(s.id)!) continue;
+          tx.update(s.ref, { reservedStock: s.data()!.reservedStock - qty.get(s.id)! });
+        }
+      }
+      inbox.enqueueMessage(tx, order.userId, { type: 'order', title: `We are reviewing your order — ${order.orderNumber}`, body: 'We received your payment but need to review your order. Contact support if needed.', link: `/account/orders/${order.id}` }, `payment-${order.id}`);
+      tx.update(orderRef, { ...base, reservationActive: false, status: 'needs_attention', attentionReason: problem, stockDeducted: false });
       return { outcome: 'needs_attention', reason: problem };
     }
 
@@ -308,23 +356,19 @@ export async function markPaid(
       const remaining = p.stock - (qty.get(s.id) ?? 0);
       tx.update(s.ref, {
         stock: remaining,
+        reservedStock: (p.reservedStock ?? 0) - (order.reservationActive ? qty.get(s.id)! : 0),
         status: remaining === 0 && p.status === 'active' ? 'sold_out' : p.status,
         updatedAt: FieldValue.serverTimestamp(),
       });
     }
-    tx.update(orderRef, { ...base, status: 'paid', stockDeducted: true });
+    inbox.enqueueMessage(tx, order.userId, { type: 'order', title: `Payment received — ${order.orderNumber}`, body: 'Thank you! Your payment was successful and your order is confirmed.', link: `/account/orders/${order.id}` }, `payment-${order.id}`);
+    tx.update(orderRef, { ...base, reservationActive: false, status: 'paid', stockDeducted: true });
     return { outcome: 'paid' };
   });
 
   const order = await getRaw(orderId);
 
   if (outcome.outcome === 'paid') {
-    await inbox.sendMessage(order.userId, {
-      type: 'order',
-      title: `Payment received — ${order.orderNumber}`,
-      body: 'Thank you! Your payment was successful and your order is confirmed. We will update you here as it moves along.',
-      link: `/account/orders/${order.id}`,
-    });
     const affected = [...new Set(order.items.map((i) => i.collectionId).filter((x): x is string => !!x))];
     for (const collectionId of affected) {
       try {
@@ -335,12 +379,7 @@ export async function markPaid(
     }
   } else if (outcome.outcome === 'needs_attention' && outcome.reason) {
     logger.warn(`Order ${order.orderNumber} needs attention: ${outcome.reason}`);
-    await inbox.sendMessage(order.userId, {
-      type: 'order',
-      title: `We are reviewing your order — ${order.orderNumber}`,
-      body: 'We received your payment but need to check something on your order. Our team will contact you shortly; you will not be charged twice.',
-      link: `/account/orders/${order.id}`,
-    });
+
   }
 
   return { outcome: outcome.outcome, order };
@@ -350,11 +389,11 @@ export async function markPaid(
 
 const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   pending_payment: ['cancelled'],
-  paid: ['processing', 'cancelled', 'refunded'],
-  processing: ['shipped', 'cancelled', 'refunded'],
+  paid: ['processing', 'refunded'],
+  processing: ['shipped', 'refunded'],
   shipped: ['delivered', 'refunded'],
   delivered: ['refunded'],
-  needs_attention: ['processing', 'cancelled', 'refunded'],
+  needs_attention: ['refunded'],
   cancelled: [],
   refunded: [],
 };
@@ -367,7 +406,7 @@ const NOTIFY: Partial<Record<OrderStatus, (o: Order) => { title: string; body: s
   refunded: (o) => ({ title: `Order refunded — ${o.orderNumber}`, body: 'Your order has been marked as refunded.' }),
 };
 
-export async function updateStatus(id: string, next: OrderStatus, note?: string): Promise<Order> {
+export async function updateStatus(id: string, next: OrderStatus, note?: string, actor?: AuthUser): Promise<Order> {
   const ref = orders.doc(id);
 
   await db.runTransaction(async (tx) => {
@@ -378,32 +417,20 @@ export async function updateStatus(id: string, next: OrderStatus, note?: string)
       throw conflict(`An order cannot move from "${order.status}" to "${next}"`, 'INVALID_TRANSITION', { allowed: TRANSITIONS[order.status] });
     }
 
-    const restock = (next === 'cancelled' || next === 'refunded') && order.stockDeducted;
-    const qty = quantities(order.items);
-    const productSnaps = restock ? await tx.getAll(...[...qty.keys()].map((pid) => products.doc(pid))) : [];
-
-    for (const s of productSnaps) {
-      if (!s.exists) continue;
-      const p = snapToObject<Product>(s);
-      const stock = p.stock + (qty.get(s.id) ?? 0);
-      tx.update(s.ref, {
-        stock,
-        status: p.status === 'sold_out' && stock > 0 ? 'active' : p.status,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
-    }
-
+    if (next === 'refunded') throw conflict('Use the provider refund workflow.', 'REFUND_REQUIRED');
+    if (order.refundReference) throw conflict('A refund is being reconciled.', 'REFUND_IN_PROGRESS');
+    if (next === 'cancelled' && order.paymentReference && !['failed','abandoned'].includes(order.paymentProviderStatus ?? '')) throw conflict('Check the payment status before cancellation.', 'PAYMENT_IN_PROGRESS');
+    if (next === 'cancelled') await releaseReservation(tx, order);
     const patch: Record<string, unknown> = { status: next, updatedAt: FieldValue.serverTimestamp() };
-    if (restock) patch.stockDeducted = false;
-    if (next === 'refunded') patch.paymentStatus = 'refunded';
+    if (next === 'cancelled') patch.reservationActive = false;
     if (note) patch.staffNote = note;
     tx.update(ref, patch);
+    auditInTransaction(tx, actor, "order.status", "order", id, { status: next });
+    const message = NOTIFY[next]?.(order);
+    if (message) inbox.enqueueMessage(tx, order.userId, { type: "order", ...message, link: `/account/orders/${id}` }, `status-${id}-${next}`);
   });
 
-  const order = await getRaw(id);
-  const message = NOTIFY[next]?.(order);
-  if (message) await inbox.sendMessage(order.userId, { type: 'order', ...message, link: `/account/orders/${order.id}` });
-  return order;
+  return getRaw(id);
 }
 
 // ── Job ───────────────────────────────────────────────────────────────
@@ -411,25 +438,87 @@ export async function updateStatus(id: string, next: OrderStatus, note?: string)
 /** Cancels orders that were never paid within STALE_ORDER_HOURS. */
 export async function cancelStale(): Promise<number> {
   const cutoff = Timestamp.fromDate(new Date(Date.now() - env.STALE_ORDER_HOURS * 3600 * 1000));
-  const snaps = await orders
-    .where('status', '==', 'pending_payment')
-    .where('createdAt', '<', cutoff)
-    .orderBy('createdAt', 'desc')
-    .limit(200)
-    .get();
-  if (snaps.empty) return 0;
+  const checkpoint = db.collection('jobState').doc('staleOrders');
+  const state = (await checkpoint.get()).data() ?? {};
+  const [expired, legacy] = await Promise.all([
+    paginate<Order>(orders.where('status', '==', 'pending_payment').where('reservationExpiresAt', '<=', Date.now()).orderBy('reservationExpiresAt'), orders, 30, state.expired || undefined),
+    paginate<Order>(orders.where('status', '==', 'pending_payment').where('createdAt', '<', cutoff).orderBy('createdAt', 'desc'), orders, 30, state.legacy || undefined),
+  ]);
+  const ids = [...new Set([...expired.items, ...legacy.items].map(o => o.id))];
   let cancelled = 0;
-  for (const doc of snaps.docs) {
+  for (const id of ids) {
+    const ref = orders.doc(id);
     const changed = await db.runTransaction(async (tx) => {
-      const snap = await tx.get(doc.ref);
+      const snap = await tx.get(ref);
       if (!snap.exists) return false;
       const order = snapToObject<Order>(snap);
       if (order.status !== 'pending_payment' || order.paymentStatus !== 'unpaid') return false;
       if (order.paymentReference && !['failed', 'abandoned'].includes(order.paymentProviderStatus ?? '')) return false;
-      tx.update(doc.ref, { status: 'cancelled', cancelReason: 'payment_timeout', updatedAt: FieldValue.serverTimestamp() });
+      if (order.reservationActive && (order.reservationExpiresAt ?? 0) > Date.now()) return false;
+      await releaseReservation(tx, order);
+      tx.update(ref, { reservationActive: false, status: 'cancelled', cancelReason: 'payment_timeout', updatedAt: FieldValue.serverTimestamp() });
       return true;
     });
     if (changed) cancelled++;
   }
+  await checkpoint.set({ expired: expired.nextCursor, legacy: legacy.nextCursor });
   return cancelled;
+}
+
+/** Freeze order fulfilment while a full refund is outstanding. The reference is stable across retries. */
+export async function claimRefund(id: string, actor: AuthUser, restock: boolean, note?: string): Promise<Order> {
+  const ref = orders.doc(id);
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw notFound('Order not found');
+    const order = snapToObject<Order>(snap);
+    if (order.paymentStatus === 'refunded' && order.refundReference) return;
+    if (order.paymentStatus !== 'paid' || !order.paymentReference || !order.paidAmountKobo || (order.paidCurrency && order.paidCurrency !== 'NGN') || !['paid','processing','shipped','delivered','needs_attention'].includes(order.status)) throw conflict('Only a recorded paid order can be refunded.', 'INVALID_STATE');
+    if (order.refundReference) {
+      if (order.refundRestock !== restock) throw conflict('A refund already exists with a different restock choice.', 'REFUND_IN_PROGRESS');
+      return;
+    }
+    const reference = 'aradam-' + createHash('sha256').update(id + ':' + order.paymentReference).digest('hex').slice(0,48);
+    tx.update(ref, { refundReference: reference, refundStatus: 'requested', refundRestock: restock, refundNote: note ?? null, refundNextCheckAt: Date.now(), updatedAt: FieldValue.serverTimestamp() });
+    auditInTransaction(tx, actor, 'order.refund.request', 'order', id, { restock, reference });
+  });
+  return getRaw(id);
+}
+
+export async function applyRefund(id: string, result: { reference: string; id: number; amount: number; currency: string; status: string }): Promise<Order> {
+  const ref = orders.doc(id);
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    const order = snapToObject<Order>(snap);
+    if (!snap.exists || !Number.isSafeInteger(result.id) || result.id <= 0 || typeof result.status !== 'string' || order.refundReference !== result.reference || result.amount !== order.paidAmountKobo || result.currency !== 'NGN') throw conflict('Refund does not match the order.', 'REFUND_MISMATCH');
+    if (order.paymentStatus === 'refunded') return;
+    const patch: Record<string, unknown> = { refundId: result.id, refundStatus: result.status, refundNextCheckAt: Date.now() + 15*60000, updatedAt: FieldValue.serverTimestamp() };
+    if (result.status === 'processed') {
+      const qty = quantities(order.items);
+      const snaps = order.refundRestock && order.stockDeducted ? await tx.getAll(...[...qty.keys()].map(pid => products.doc(pid))) : [];
+      const restockIssue = snaps.some(p => !p.exists);
+      // Record the confirmed financial outcome even if legacy inventory needs repair.
+      for (const p of restockIssue ? [] : snaps) {
+        const stock = p.data()!.stock + qty.get(p.id)!;
+        tx.update(p.ref, { stock, status: p.data()!.status === 'sold_out' ? 'archived' : p.data()!.status, updatedAt: FieldValue.serverTimestamp() });
+      }
+      Object.assign(patch, { status: 'refunded', paymentStatus: 'refunded', refundNextCheckAt: null, ...(restockIssue ? { refundRestockIssue: 'Missing inventory record; manual reconciliation required.' } : snaps.length ? { stockDeducted: false } : {}) });
+      inbox.enqueueMessage(tx, order.userId, { type: 'order', title: `Refund processed — ${order.orderNumber}`, body: 'The payment provider has processed your refund. Bank settlement may take additional time.', link: `/account/orders/${id}` }, `refund-${id}`);
+      auditInTransaction(tx, undefined, 'order.refund.processed', 'order', id, { reference: result.reference, restock: order.refundRestock ?? false, restockIssue });
+    }
+    tx.update(ref, patch);
+  });
+  return getRaw(id);
+}
+
+export async function dueRefunds(): Promise<Order[]> {
+  const snaps = await orders.where('refundNextCheckAt', '<=', Date.now()).where('refundNextCheckAt', '>', 0).orderBy('refundNextCheckAt').limit(20).get();
+  return snaps.docs.map(d => snapToObject<Order>(d));
+}
+export async function deferRefund(id: string): Promise<void> {
+  const ref = orders.doc(id);
+  await db.runTransaction(async tx => { const snap = await tx.get(ref); if (snap.exists && snap.data()?.paymentStatus !== 'refunded') tx.update(ref, { refundNextCheckAt: Date.now() + 15*60000 }); });
+}
+export async function pendingPaymentPage(cursor?: string) {
+  return paginate<Order>(orders.where('status', '==', 'pending_payment').orderBy('createdAt', 'desc'), orders, 30, cursor);
 }

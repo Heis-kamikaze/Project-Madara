@@ -1,9 +1,11 @@
 import type { DocumentSnapshot } from 'firebase-admin/firestore';
-import { FieldValue, db } from '../../config/firebase';
+import { FieldValue, Timestamp, db } from '../../config/firebase';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors';
-import { compareValues, snapToObject, toTimestamp } from '../../lib/firestore';
+import { paginate, compareValues, snapToObject, toTimestamp } from '../../lib/firestore';
 import { assertNoOrderReferences } from '../../lib/catalogDeletion';
-import { uniqueSlug } from '../../lib/slug';
+import { auditInTransaction } from '../../lib/audit';
+import type { AuthUser } from '../../types/express';
+import { claimSlug } from '../../lib/slug';
 import type { ArchiveReason, Collection, CollectionStatus, Product } from '../../types/models';
 
 const collections = db.collection('collections');
@@ -19,7 +21,7 @@ export function availabilityOf(c: Pick<Collection, 'availableFrom' | 'availableU
 
 /** A collection accepts orders only while it is active AND inside its availability window. */
 export function isOrderable(c: Collection, now = new Date()): boolean {
-  return c.status === 'active' && availabilityOf(c, now) === 'live';
+  return !c.deletedAt && c.status === 'active' && availabilityOf(c, now) === 'live';
 }
 
 export type CollectionView = Collection & { availability: Availability; orderable: boolean };
@@ -80,11 +82,11 @@ export async function getRaw(idOrSlug: string): Promise<Collection> {
 /** Collection plus its pieces. Drafts (and draft pieces) are hidden from the public. */
 export async function getWithPieces(idOrSlug: string, staff: boolean): Promise<{ collection: CollectionView; pieces: Product[] }> {
   const c = await getRaw(idOrSlug);
-  if (c.status === 'draft' && !staff) throw notFound('Collection not found');
+  if (c.deletedAt || (c.status === 'draft' && !staff)) throw notFound('Collection not found');
   const snaps = await products.where('collectionId', '==', c.id).get();
   const pieces = snaps.docs
     .map((d) => snapToObject<Product>(d))
-    .filter((p) => staff || p.status !== 'draft')
+    .filter((p) => !p.deletedAt && (staff || p.status !== 'draft'))
     .sort((a, b) => compareValues(a.releaseAt ?? a.createdAt, b.releaseAt ?? b.createdAt));
   return { collection: withDerived(c), pieces };
 }
@@ -99,8 +101,12 @@ export interface CollectionInput {
 }
 
 export async function create(input: CollectionInput, actorUid: string): Promise<CollectionView> {
-  const slug = await uniqueSlug(collections, input.slug ?? input.title);
-  const ref = await collections.add({
+
+  const ref = collections.doc();
+  await db.runTransaction(async tx => {
+    const { slug, lock } = await claimSlug(tx, collections, input.slug ?? input.title, ref.id);
+    tx.set(lock, { ownerId: ref.id });
+    tx.create(ref, {
     slug,
     title: input.title,
     story: input.story,
@@ -114,6 +120,7 @@ export async function create(input: CollectionInput, actorUid: string): Promise<
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
   });
+  });
   return withDerived(snapToObject<Collection>(await ref.get()));
 }
 
@@ -126,11 +133,10 @@ export interface CollectionUpdate extends Partial<CollectionInput> {
 
 export async function update(id: string, patch: CollectionUpdate): Promise<CollectionView> {
   const ref = collections.doc(id);
-  // Slug allocation retains the existing uniqueness check outside the transaction.
-  const slug = patch.slug !== undefined ? await uniqueSlug(collections, patch.slug, id) : undefined;
+
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
-    if (!snap.exists) throw notFound('Collection not found');
+    if (!snap.exists || snap.data()?.deletedAt) throw notFound('Collection not found');
     const current = snapToObject<Collection>(snap);
     const now = new Date();
     const from = patch.availableFrom !== undefined ? patch.availableFrom : current.availableFrom;
@@ -141,7 +147,8 @@ export async function update(id: string, patch: CollectionUpdate): Promise<Colle
     if (patch.title !== undefined) next.title = patch.title;
     if (patch.story !== undefined) next.story = patch.story;
     if (patch.coverImageUrl !== undefined) next.coverImageUrl = patch.coverImageUrl;
-    if (slug !== undefined) next.slug = slug;
+    const slugClaim = patch.slug !== undefined ? await claimSlug(tx, collections, patch.slug, id) : null;
+    if (slugClaim) next.slug = slugClaim.slug;
     if (patch.availableFrom !== undefined) next.availableFrom = toTimestamp(patch.availableFrom);
     if (patch.availableUntil !== undefined) next.availableUntil = toTimestamp(patch.availableUntil);
 
@@ -156,17 +163,18 @@ export async function update(id: string, patch: CollectionUpdate): Promise<Colle
       const pieceSnaps = await tx.get(products.where('collectionId', '==', id));
       const restorePieces = pieceSnaps.docs.filter((d) => {
         const p = snapToObject<Product>(d);
-        return p.status === 'archived' && (p.archivedByCollectionId === id ||
+        return !p.deletedAt && p.status === 'archived' && (p.archivedByCollectionId === id ||
           (patch.restoreLegacyPieces === true && p.archivedByCollectionId === undefined));
       });
       // Keep all lifecycle writes atomic, including inventory-sensitive piece status.
-      if (restorePieces.length > 499) throw conflict('Too many pieces for an atomic restore. Restore requires administrator maintenance.', 'COLLECTION_TOO_LARGE');
+      if (restorePieces.length > (slugClaim ? 498 : 499)) throw conflict('Too many pieces for an atomic restore. Restore requires administrator maintenance.', 'COLLECTION_TOO_LARGE');
       for (const d of restorePieces) {
         const p = snapToObject<Product>(d);
         tx.update(d.ref, { status: p.stock > 0 ? 'active' : 'sold_out', archivedByCollectionId: null, updatedAt: FieldValue.serverTimestamp() });
       }
       Object.assign(next, { status: 'active', archivedAt: null, archiveReason: null });
     }
+    if (slugClaim) tx.set(slugClaim.lock, { ownerId: id });
     tx.update(ref, next);
   });
   return withDerived(snapToObject<Collection>(await ref.get()));
@@ -174,12 +182,14 @@ export async function update(id: string, patch: CollectionUpdate): Promise<Colle
 
 export async function publish(id: string): Promise<CollectionView> {
   const ref = collections.doc(id);
-  const snap = await ref.get();
-  if (!snap.exists) throw notFound('Collection not found');
-  const c = snapToObject<Collection>(snap);
-  if (c.status !== 'draft') throw conflict(`Only draft collections can be published (this one is ${c.status})`, 'INVALID_STATE');
-  if (!c.coverImageUrl) throw badRequest('Add cover art before publishing', undefined, 'COVER_REQUIRED');
-  await ref.update({ status: 'active', updatedAt: FieldValue.serverTimestamp() });
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || snap.data()?.deletedAt) throw notFound('Collection not found');
+    const c = snapToObject<Collection>(snap);
+    if (c.status !== 'draft') throw conflict('Only draft collections can be published', 'INVALID_STATE');
+    if (!c.coverImageUrl) throw badRequest('Add cover art before publishing', undefined, 'COVER_REQUIRED');
+    tx.update(ref, { status: 'active', updatedAt: FieldValue.serverTimestamp() });
+  });
   return withDerived(snapToObject<Collection>(await ref.get()));
 }
 
@@ -196,14 +206,14 @@ async function archiveTransition(id: string, reason: ArchiveReason): Promise<boo
       throw notFound('Collection not found');
     }
     const c = snapToObject<Collection>(snap);
-    if (c.status === 'archived') return false;
+    if (c.deletedAt || c.status === 'archived') return false;
     if (c.status === 'draft') {
       if (reason !== 'manual') return false;
       throw conflict('Draft collections cannot be archived; delete them instead', 'INVALID_STATE');
     }
     if (reason === 'expired' && (!c.availableUntil || new Date(c.availableUntil) > new Date())) return false;
     const pieceSnaps = await tx.get(products.where('collectionId', '==', id));
-    const published = pieceSnaps.docs.filter((d) => d.data().status !== 'draft');
+    const published = pieceSnaps.docs.filter((d) => !d.data().deletedAt && d.data().status !== 'draft');
     if (reason === 'sold_out' && (!published.length || !published.every((d) => ['sold_out', 'archived'].includes(d.data().status)))) return false;
     const live = published.filter((d) => d.data().status === 'active');
     if (live.length > 499) throw conflict('Too many pieces for an atomic archive. Archive requires administrator maintenance.', 'COLLECTION_TOO_LARGE');
@@ -227,8 +237,8 @@ export async function archiveIfSoldOut(collectionId: string): Promise<boolean> {
 
 /** Job: archives active collections whose availability window has closed. */
 export async function archiveExpired(): Promise<string[]> {
-  const snaps = await collections.where('status', '==', 'active').get();
   const now = new Date();
+  const snaps = await collections.where('status', '==', 'active').where('availableUntil', '<=', Timestamp.fromDate(now)).orderBy('availableUntil').limit(100).get();
   const archived: string[] = [];
   for (const d of snaps.docs) {
     const c = snapToObject<Collection>(d);
@@ -237,19 +247,39 @@ export async function archiveExpired(): Promise<string[]> {
   return archived;
 }
 
-export async function remove(id: string): Promise<void> {
+export async function remove(id: string, actor?: AuthUser): Promise<void> {
   const ref = collections.doc(id);
   await db.runTransaction(async tx => {
     const snap = await tx.get(ref);
-    if (!snap.exists) throw notFound('Collection not found');
-    const pieces = await tx.get(products.where('collectionId', '==', id).limit(1));
-    if (!pieces.empty) throw conflict('Move or delete all pieces in this collection first. No pieces are deleted automatically.', 'COLLECTION_NOT_EMPTY');
+    if (!snap.exists || snap.data()?.deletedAt) throw notFound('Collection not found');
+    const pieces = await tx.get(products.where('collectionId', '==', id));
+    if (pieces.docs.some(d => !d.data().deletedAt)) throw conflict('Move or delete all pieces first.', 'COLLECTION_NOT_EMPTY');
     await assertNoOrderReferences(tx, 'collectionId', id);
     const landing = db.collection('siteConfig').doc('landing');
     const config = await tx.get(landing);
-    if (config.data()?.featuredCollectionId === id) {
-      tx.update(landing, { featuredCollectionId: null, updatedAt: FieldValue.serverTimestamp() });
-    }
-    tx.delete(ref);
+    if (config.data()?.featuredCollectionId === id) tx.update(landing, { featuredCollectionId: null, updatedAt: FieldValue.serverTimestamp() });
+    tx.update(ref, { previousStatus: snap.data()!.status, status: 'deleted', deletedAt: FieldValue.serverTimestamp(), deletedBy: actor?.uid ?? null, updatedAt: FieldValue.serverTimestamp() });
+    auditInTransaction(tx, actor, 'collection.delete', 'collection', id);
   });
+}
+
+export async function restoreDeleted(id: string, actor: AuthUser): Promise<CollectionView> {
+  const ref = collections.doc(id);
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || !snap.data()?.deletedAt) throw notFound('Deleted collection not found');
+    tx.update(ref, { status: snap.data()!.previousStatus === 'draft' ? 'draft' : 'archived', deletedAt: null, deletedBy: null, archiveReason: 'manual', updatedAt: FieldValue.serverTimestamp() });
+    auditInTransaction(tx, actor, 'collection.restore', 'collection', id);
+  });
+  return withDerived(await getRaw(id));
+}
+
+export async function listTrash(limit = 100, cursor?: string) {
+  const page = await paginate<Collection>(collections.where('status', '==', 'deleted').orderBy('deletedAt', 'desc'), collections, limit, cursor);
+  return page;
+}
+
+export async function listStaffPage(limit: number, cursor?: string) {
+  const page = await paginate<Collection>(collections.where('status', 'in', ['draft','active','archived']).orderBy('createdAt', 'desc'), collections, limit, cursor);
+  return { items: page.items.map(withDerived), nextCursor: page.nextCursor };
 }
