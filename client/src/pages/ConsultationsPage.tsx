@@ -12,7 +12,7 @@ export default function ConsultationsPage() {
   const list = useMyConsultations()
   return (
     <section className="pt-2 lg:mx-auto lg:max-w-2xl lg:pt-6">
-      <div className="atelier-masthead"><p className="eyebrow">Private salon</p><h1>Private salon bookings</h1></div>
+      <div className="atelier-masthead"><p className="eyebrow">Consultation</p><h1>Consultation bookings</h1></div>
       <Link to="/account/consultations/new" className="btn btn-sm">Book a consultation</Link>
       {list.isLoading ? <Loading variant="consultation-list" /> : null}
       <ErrorMessage error={list.error} />

@@ -134,7 +134,7 @@ export default function ProductPage() {
               </p>
             ) : null}
             <p className="mt-5 text-[11px] leading-relaxed text-ink-faint">
-              Pieces in a collection come exactly as shown. To change a colour or design, <Link to="/account/consultations/new" className="underline underline-offset-4">book a private salon</Link>.
+              Pieces in a collection come exactly as shown. To change a colour or design, <Link to="/account/consultations/new" className="underline underline-offset-4">book a consultation</Link>.
             </p>
           </div>
         ) : (

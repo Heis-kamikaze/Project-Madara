@@ -26,7 +26,7 @@ const label = (t: string) => {
 
 /** Private Salon: calendar-first booking for custom measurements, fittings and custom pieces. */
 export default function NewConsultationPage() {
-  usePageTitle('Private Salon')
+  usePageTitle('Consultation')
   const navigate = useNavigate()
   const create = useCreateConsultation()
   const [type, setType] = useState<ConsultationType>('custom_piece')
@@ -75,7 +75,7 @@ export default function NewConsultationPage() {
 
   return (
     <section ref={motionRoot} className="pt-2 lg:mx-auto lg:max-w-xl lg:pt-6">
-      <p className="eyebrow">Private Salon</p>
+      <p className="eyebrow">Consultation</p>
       <h1 data-anim="reveal" className="mb-2 mt-2 font-serif text-[22px] lg:text-[32px]">
         Book a Consultation
       </h1>
@@ -131,8 +131,8 @@ export default function NewConsultationPage() {
               </div>
             ))}
           </div>
-          <button type="button" onClick={addRow} className="mt-2">
-            Add a measurement
+          <button type="button" onClick={addRow} className="mt-2 underline text-amber-200 text-center">
+            + Add a measurement
           </button>
         </fieldset>
 

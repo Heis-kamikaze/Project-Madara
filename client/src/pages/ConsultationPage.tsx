@@ -18,7 +18,7 @@ export default function ConsultationPage() {
 
   return (
     <article className="pt-1 lg:mx-auto lg:max-w-xl lg:pt-6">
-      <p className="eyebrow">Private Salon</p>
+      <p className="eyebrow">Consultation</p>
       <h1 data-anim="content" className="mt-1 font-serif text-[24px]">{humanize(c.type)}</h1>
       <p className="mt-2"><StatusBadge status={c.status} /></p>
       <dl className="mt-4">

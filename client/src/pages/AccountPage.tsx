@@ -88,7 +88,7 @@ export default function AccountPage() {
       <nav aria-label="Account" className="mt-6">
         <ul data-anim="content-list" className="divide-y divide-line border-y border-line">
           <li><Link to="/account/orders" className={rowClass}><span className="atelier-row-label"><IconBox /> My orders</span><IconNext /></Link></li>
-          <li><Link to="/account/consultations" className={rowClass}><span className="atelier-row-label"><IconCalendar /> Private salon bookings</span><IconNext /></Link></li>
+          <li><Link to="/account/consultations" className={rowClass}><span className="atelier-row-label"><IconCalendar /> Consultation bookings</span><IconNext /></Link></li>
           <li><Link to="/closet" className={rowClass}><span className="atelier-row-label"><IconCloset /> My closet</span><IconNext /></Link></li>
           <li><Link to="/account/inbox" className={rowClass}><span className="atelier-row-label"><IconInbox /> Inbox</span><IconNext /></Link></li>
         </ul>

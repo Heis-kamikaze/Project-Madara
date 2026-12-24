@@ -6,7 +6,7 @@ import { notify } from './toast'
 const failure = (error: unknown) => error instanceof ApiError && error.status === 0 ? 'Check your connection and try again.' : error instanceof ApiError && error.status === 403 ? 'You do not have permission for this action.' : 'Please check the page for details and try again.'
 
 export const queryClient = new QueryClient({
-  queryCache: new QueryCache({
+  queryCache: new QueryCache({ 
     onError: (error, query) => {
       if (query.meta?.silentError || (error instanceof Error && error.name === 'AbortError')) return
       notify('error', 'Unable to load this information', failure(error), `query:${query.queryHash}`)

@@ -32,16 +32,41 @@ export default function CalendarPicker({ value, onChange }: Props) {
   const isCurrentMonth = cursor.year === today.getFullYear() && cursor.month === today.getMonth()
 
   const root = useRef<HTMLDivElement>(null)
-  useGSAP(() => {
-    const days = root.current?.querySelectorAll('button[aria-pressed]')
-    if (!days?.length) return
+  // useGSAP(() => {
+  //   const days = root.current?.querySelectorAll('button[aria-pressed]')
+  //   if (!days?.length) return
+  //   const mm = gsap.matchMedia()
+  //   mm.add(MOTION_OK, () => {
+  //     gsap.from(days, { opacity: 0, y: 6, duration: 0.3, ease: EASE, stagger: { amount: 0.22 } })
+  //   })
+  //   return () => mm.revert()
+  // }, { scope: root, dependencies: [cursor.year, cursor.month], revertOnUpdate: true })
+
+  useGSAP(
+  () => {
+    const days = gsap.utils.toArray<HTMLButtonElement>('button[aria-pressed]')
+    if (!days.length) return
+
     const mm = gsap.matchMedia()
     mm.add(MOTION_OK, () => {
-      gsap.from(days, { opacity: 0, y: 6, duration: 0.3, ease: EASE, stagger: { amount: 0.22 } })
+      gsap.fromTo(
+        days,
+        { opacity: 0, y: 6 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.3,
+          ease: EASE,
+          stagger: { amount: 0.22 },
+          clearProps: 'opacity,transform',
+        }
+      )
     })
-    return () => mm.revert()
-  }, { scope: root, dependencies: [cursor.year, cursor.month], revertOnUpdate: true })
+  },
+  { scope: root, dependencies: [cursor.year, cursor.month] }
+)
 
+ 
   return (
     <div ref={root} className="card p-4" data-anim="calendar">
       <div className="mb-3 flex items-center justify-between">
